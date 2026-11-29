@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LGS Öğrenci Günlük Soru ve Deneme Takip Sistemi</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #162033;
+      --muted: #5c6b84;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+      --avg-bar: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; }
+    .brand small { display: block; color: #bfdbfe; font-size: 0.8rem; }
+    .container { max-width: 1160px; margin: 20px auto; padding: 0 16px 40px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    h2, h3 { margin-top: 0; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn, button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab-btn.active, button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary-dark); }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 4px;
+      background: #fff;
+    }
+    label { font-size: 0.85rem; font-weight: 600; color: var(--muted); display: block; }
+    .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 12px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-num { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
+    .bar-chart { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .bar-item { display: flex; flex-direction: column; gap: 4px; }
+    .bar-track { position: relative; height: 22px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
+    .bar-avg { position: absolute; top: 0; bottom: 0; background: var(--avg-bar); opacity: 0.75; }
+    .bar-val { position: relative; height: 100%; z-index: 2; border-radius: 6px; }
+    .above { background: rgba(22, 163, 74, 0.85); }
+    .below { background: rgba(220, 38, 38, 0.85); }
+    .bot-log {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+    .bot-msg { margin-bottom: 8px; }
+    .hidden { display: none; }
+    footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="9" fill="#3b82f6"/>
+        <path d="M9 24L15 14L20 20L27 10" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="27" cy="10" r="3" fill="#fde047"/>
+      </svg>
+      <div>
+        <h1>LGS Günlük Soru ve Deneme Takip Sistemi</h1>
+        <small>Yakup Gürpınar — Fen ve Matematik Öğretmeni &amp; Bilgisayar Mühendisliği Öğrencisi</small>
+      </div>
+    </div>
+    <div id="userBadge" class="hidden"></div>
+  </header>
+
+  <div class="container">
+    <section id="loginSection" class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" onclick="switchLoginTab('student')">Öğrenci Girişi</button>
+        <button type="button" class="tab-btn" onclick="switchLoginTab('teacher')">Öğretmen Girişi</button>
+      </div>
+
+      <div id="studentLoginForm">
+        <h3>Öğrenci Paneli Girişi</h3>
+        <div class="grid">
+          <div>
+            <label>Hızlı Seçim</label>
+            <select id="quickStudentSelect" onchange="fillQuickStudent()">
+              <option value="">-- Öğrenci Seçin --</option>
+            </select>
+          </div>
+          <div>
+            <label>Kullanıcı Adı</label>
+            <input id="stuUsername" placeholder="örnek: ahmet" />
+          </div>
+          <div>
+            <label>Şifre</label>
+            <input id="stuPassword" type="password" placeholder="Şifre" />
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="loginStudent()">Öğrenci Girişi Yap</button>
+        </div>
+      </div>
+
+      <div id="teacherLoginForm" class="hidden">
+        <h3>Öğretmen / Yönetici Girişi</h3>
+        <div class="grid">
+          <div>
+            <label>Kullanıcı Adı</label>
+            <input id="tchUsername" placeholder="Kullanıcı adı" />
+          </div>
+          <div>
+            <label>Şifre</label>
+            <input id="tchPassword" type="password" placeholder="Öğretmen şifresi" />
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="loginTeacher()">Öğretmen Girişi Yap</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="appSection" class="hidden">
+      <div class="card">
+        <div class="row-actions" style="justify-content:space-between; margin-top:0;">
+          <div>
+            <h2 id="welcomeTitle" style="margin:0;">Panel</h2>
+            <small id="welcomeSub" style="color:var(--muted);"></small>
+          </div>
+          <div class="row-actions" style="margin-top:0;">
+            <button type="button" onclick="toggleSection('mainPanel')">Takip Paneli</button>
+            <button type="button" onclick="toggleSection('botPanel')">Telegram Botu</button>
+            <button type="button" onclick="logout()">Çıkış Yap</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mainPanel">
+        <div id="studentControls" class="card hidden">
+          <h3>Günlük Soru Sayısı Girişi &amp; Düzenleme</h3>
+          <div class="row-actions" style="margin-top:0; margin-bottom:10px;">
+            <button type="button" onclick="setQuickDate(0)">Bugün</button>
+            <button type="button" onclick="setQuickDate(-1)">Dün</button>
+            <input id="logDate" type="date" style="max-width:200px;" onchange="loadStudentDateForm()" />
+          </div>
+          <div id="subjectInputs" class="grid"></div>
+          <div class="row-actions">
+            <button type="button" class="primary" onclick="saveStudentLogs()">Soru Kaydını Kaydet</button>
+          </div>
+          <div class="stats" id="studentStats"></div>
+        </div>
+
+        <div id="teacherControls" class="card hidden">
+          <h3>Öğretmen Yönetimi, Şube ve Deneme Sınavı</h3>
+          <div class="grid">
+            <div>
+              <label>Şube Filtresi</label>
+              <select id="branchFilter" onchange="renderDashboard()">
+                <option value="ALL">Tüm Şubeler</option>
+              </select>
+            </div>
+            <div>
+              <label>Yeni Şube Ekle</label>
+              <div style="display:flex; gap:6px; margin-top:4px;">
+                <input id="newBranchName" placeholder="örnek: 8-C" style="margin-top:0;" />
+                <button type="button" onclick="addBranch()">Ekle</button>
+              </div>
+            </div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+          <h4>Yeni Deneme Sınavı Ekle (3 Yanlış 1 Doğruyu Götürür)</h4>
+          <div class="grid">
+            <div>
+              <label>Öğrenci</label>
+              <select id="examStudentSelect"></select>
+            </div>
+            <div>
+              <label>Deneme Adı</label>
+              <input id="examName" placeholder="örnek: Türkiye Geneli 1" />
+            </div>
+            <div>
+              <label>Doğru Sayısı</label>
+              <input id="examCorrect" type="number" min="0" max="90" value="70" />
+            </div>
+            <div>
+              <label>Yanlış Sayısı</label>
+              <input id="examWrong" type="number" min="0" max="90" value="10" />
+            </div>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="primary" onclick="addExamResult()">Deneme Kaydet</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-actions" style="justify-content:space-between; margin-top:0;">
+            <h3 style="margin:0;">Ders Bazlı Performans &amp; Gri Sütun Şube Ortalaması</h3>
+            <select id="periodSelect" style="max-width:180px;" onchange="renderDashboard()">
+              <option value="all">Tüm Zamanlar</option>
+              <option value="week">Haftalık</option>
+              <option value="month">Aylık</option>
+            </select>
+          </div>
+          <small style="color:var(--muted);">Gri katman şube/grup ortalamasını gösterir; yeşil çubuk ortalamanın üzerini, kırmızı çubuk altını belirtir.</small>
+          <div id="chartContainer" class="bar-chart"></div>
+        </div>
+
+        <div class="card">
+          <h3>Sıralama ve Deneme Sonuçları</h3>
+          <div id="rankingBox"></div>
+          <div id="examsBox"></div>
+        </div>
+      </div>
+
+      <div id="botPanel" class="card hidden">
+        <h3>Telegram Bot Simülasyonu</h3>
+        <p style="color:var(--muted); margin-top:0;">
+          Öğrenci komutları: <code>/soru mat:40 fen:30 par:25</code>, <code>/durum</code>, <code>/denemelerim</code><br />
+          Öğretmen komutları: <code>/bugun</code>, <code>/eksikler</code>, <code>/rapor</code>, <code>/deneme</code>
+        </p>
+        <div class="row-actions" style="margin-top:0;">
+          <input id="botCommandInput" placeholder="/soru mat:40 fen:30 par:25" style="flex:1;" onkeydown="if(event.key==='Enter') runBotCommand()" />
+          <button type="button" class="primary" onclick="runBotCommand()">Gönder</button>
+        </div>
+        <div id="botLog" class="bot-log"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    LGS Öğrenci Günlük Soru ve Deneme Takip Sistemi — Hazırlayan: Yakup Gürpınar (Fen ve Matematik Öğretmeni &amp; Bilgisayar Mühendisliği Öğrencisi)
+  </footer>
+
+  <script>
+    const SUBJECTS = ["Matematik", "Fen Bilimleri", "Türkçe", "Paragraf", "İnkılap Tarihi", "Din Kültürü", "İngilizce"];
+    const ALIASES = {
+      mat: "Matematik", matematik: "Matematik",
+      fen: "Fen Bilimleri", tur: "Türkçe", turkce: "Türkçe", türkçe: "Türkçe",
+      par: "Paragraf", paragraf: "Paragraf",
+      ink: "İnkılap Tarihi", din: "Din Kültürü", ing: "İngilizce"
+    };
+    const STORAGE_KEY = "lgs_takip_state_v1";
+
+    function todayStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function defaultState() {
+      const today = todayStr(0);
+      return {
+        branches: ["8-A", "8-B"],
+        students: [
+          { id: "s1", username: "ahmet", password: "123", name: "Ahmet Yılmaz", branch: "8-A" },
+          { id: "s2", username: "zeynep", password: "123", name: "Zeynep Kaya", branch: "8-A" },
+          { id: "s3", username: "kerem", password: "123", name: "Kerem Demir", branch: "8-B" }
+        ],
+        teachers: [
+          { id: "t1", username: "yakup", password: "123", name: "Yakup Gürpınar", superAdmin: true }
+        ],
+        logs: [
+          { studentId: "s1", date: today, counts: { Matematik: 40, "Fen Bilimleri": 30, Türkçe: 25, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, İngilizce: 10 } },
+          { studentId: "s2", date: today, counts: { Matematik: 30, "Fen Bilimleri": 25, Türkçe: 20, Paragraf: 25, "İnkılap Tarihi": 10, "Din Kültürü": 10, İngilizce: 10 } }
+        ],
+        exams: [
+          { id: "e1", studentId: "s1", name: "Deneme 1", date: today, correct: 72, wrong: 8, net: 69.33, score: 452.5 }
+        ],
+        botMessages: [
+          "Bot hazır. Örnek komut: /soru mat:35 fen:25 par:20"
+        ]
+      };
+    }
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultState();
+    let currentUser = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function switchLoginTab(mode) {
+      const btns = document.querySelectorAll("#loginSection .tab-btn");
+      btns[0].classList.toggle("active", mode === "student");
+      btns[1].classList.toggle("active", mode === "teacher");
+      document.getElementById("studentLoginForm").classList.toggle("hidden", mode !== "student");
+      document.getElementById("teacherLoginForm").classList.toggle("hidden", mode !== "teacher");
+    }
+
+    function initLoginOptions() {
+      const sel = document.getElementById("quickStudentSelect");
+      sel.innerHTML = '<option value="">-- Öğrenci Seçin --</option>' +
+        state.students.map(s => `<option value="${s.username}">${s.name} (${s.branch})</option>`).join("");
+    }
+
+    function fillQuickStudent() {
+      const val = document.getElementById("quickStudentSelect").value;
+      if (val) document.getElementById("stuUsername").value = val;
+    }
+
+    function loginStudent() {
+      const u = document.getElementById("stuUsername").value.trim().toLowerCase();
+      const p = document.getElementById("stuPassword").value;
+      const stu = state.students.find(s => s.username === u && (!p || s.password === p));
+      if (!stu) return alert("Öğrenci bulunamadı veya şifre hatalı.");
+      currentUser = { role: "student", ...stu };
+      afterLogin();
+    }
+
+    function loginTeacher() {
+      const u = document.getElementById("tchUsername").value.trim().toLowerCase();
+      const p = document.getElementById("tchPassword").value;
+      const tch = state.teachers.find(t => t.username === u && (!p || t.password === p));
+      if (!tch) return alert("Öğretmen hesabı bulunamadı veya şifre hatalı.");
+      currentUser = { role: "teacher", ...tch };
+      afterLogin();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById("appSection").classList.add("hidden");
+      document.getElementById("loginSection").classList.remove("hidden");
+      document.getElementById("userBadge").classList.add("hidden");
+    }
+
+    function afterLogin() {
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("appSection").classList.remove("hidden");
+      const badge = document.getElementById("userBadge");
+      badge.classList.remove("hidden");
+      badge.textContent = `${currentUser.name} (${currentUser.role === "student" ? "Öğrenci" : "Öğretmen"})`;
+
+      document.getElementById("welcomeTitle").textContent = `Hoş geldiniz, ${currentUser.name}`;
+      document.getElementById("welcomeSub").textContent = currentUser.role === "student"
+        ? `Şube: ${currentUser.branch} • Bugün: ${todayStr(0)}`
+        : "Öğretmen Yönetim ve Analiz Paneli";
+
+      document.getElementById("studentControls").classList.toggle("hidden", currentUser.role !== "student");
+      document.getElementById("teacherControls").classList.toggle("hidden", currentUser.role !== "teacher");
+
+      if (currentUser.role === "student") {
+        setQuickDate(0);
+      } else {
+        populateTeacherSelectors();
+      }
+      renderDashboard();
+      renderBotLog();
+    }
+
+    function toggleSection(id) {
+      document.getElementById("mainPanel").classList.toggle("hidden", id !== "mainPanel");
+      document.getElementById("botPanel").classList.toggle("hidden", id !== "botPanel");
+    }
+
+    function setQuickDate(offset) {
+      document.getElementById("logDate").value = todayStr(offset);
+      loadStudentDateForm();
+    }
+
+    function loadStudentDateForm() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const dateVal = document.getElementById("logDate").value || todayStr(0);
+      const existing = state.logs.find(l => l.studentId === currentUser.id && l.date === dateVal);
+      const container = document.getElementById("subjectInputs");
+      container.innerHTML = SUBJECTS.map(sub => {
+        const val = existing?.counts?.[sub] ?? 0;
+        return `<div><label>${sub}</label><input type="number" min="0" max="500" data-sub="${sub}" value="${val}" /></div>`;
+      }).join("");
+      updateStudentStats();
+    }
+
+    function saveStudentLogs() {
+      const dateVal = document.getElementById("logDate").value || todayStr(0);
+      const counts = {};
+      let total = 0;
+      document.querySelectorAll("#subjectInputs input").forEach(inp => {
+        const n = Math.max(0, parseInt(inp.value, 10) || 0);
+        counts[inp.dataset.sub] = n;
+        total += n;
+      });
+      const idx = state.logs.findIndex(l => l.studentId === currentUser.id && l.date === dateVal);
+      if (idx >= 0) state.logs[idx].counts = counts;
+      else state.logs.push({ studentId: currentUser.id, date: dateVal, counts });
+      saveState();
+      updateStudentStats();
+      renderDashboard();
+      alert(`${dateVal} tarihi için ${total} soru kaydedildi.`);
+    }
+
+    function updateStudentStats() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const today = todayStr(0);
+      const todayLog = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
+      const todayTotal = todayLog ? Object.values(todayLog.counts).reduce((a, b) => a + b, 0) : 0;
+
+      const branchStudents = state.students.filter(s => s.branch === currentUser.branch);
+      const branchTotals = branchStudents.map(s => {
+        const l = state.logs.find(x => x.studentId === s.id && x.date === today);
+        return { id: s.id, total: l ? Object.values(l.counts).reduce((a, b) => a + b, 0) : 0 };
+      }).sort((a, b) => b.total - a.total);
+
+      const branchRank = branchTotals.findIndex(x => x.id === currentUser.id) + 1;
+      document.getElementById("studentStats").innerHTML = `
+        <div class="stat-box"><small>Bugünkü Toplam</small><div class="stat-num">${todayTotal}</div></div>
+        <div class="stat-box"><small>Şube Sıralaması (${currentUser.branch})</small><div class="stat-num">${branchRank || "-"} / ${branchStudents.length}</div></div>
+        <div class="stat-box"><small>Kayıtlı Deneme</small><div class="stat-num">${state.exams.filter(e => e.studentId === currentUser.id).length}</div></div>
+      `;
+    }
+
+    function populateTeacherSelectors() {
+      const bf = document.getElementById("branchFilter");
+      bf.innerHTML = '<option value="ALL">Tüm Şubeler</option>' +
+        state.branches.map(b => `<option value="${b}">${b}</option>`).join("");
+      const es = document.getElementById("examStudentSelect");
+      es.innerHTML = state.students.map(s => `<option value="${s.id}">${s.name} (${s.branch})</option>`).join("");
+    }
+
+    function addBranch() {
+      const name = document.getElementById("newBranchName").value.trim();
+      if (!name) return;
+      if (!state.branches.includes(name)) {
+        state.branches.push(name);
+        saveState();
+        populateTeacherSelectors();
+        renderDashboard();
+      }
+      document.getElementById("newBranchName").value = "";
+    }
+
+    function addExamResult() {
+      const studentId = document.getElementById("examStudentSelect").value;
+      const name = document.getElementById("examName").value.trim() || "Deneme Sınavı";
+      const correct = Math.max(0, parseInt(document.getElementById("examCorrect").value, 10) || 0);
+      const wrong = Math.max(0, parseInt(document.getElementById("examWrong").value, 10) || 0);
+      const net = Number(Math.max(0, correct - wrong / 3).toFixed(2));
+      const score = Number(Math.min(500, Math.max(100, 200 + net * 3.33)).toFixed(2));
+      state.exams.push({ id: "e_" + Date.now(), studentId, name, date: todayStr(0), correct, wrong, net, score });
+      saveState();
+      renderDashboard();
+      alert(`Deneme kaydedildi: ${net} Net • Tahmini Puan: ${score}`);
+    }
+
+    function filteredLogsByPeriod() {
+      const period = document.getElementById("periodSelect")?.value || "all";
+      const now = new Date();
+      const cutoff = new Date(now);
+      if (period === "week") cutoff.setDate(now.getDate() - 7);
+      if (period === "month") cutoff.setDate(now.getDate() - 30);
+      const cutStr = cutoff.toISOString().slice(0, 10);
+      return state.logs.filter(l => period === "all" || l.date >= cutStr);
+    }
+
+    function renderDashboard() {
+      const logs = filteredLogsByPeriod();
+      const branch = currentUser?.role === "student" ? currentUser.branch : (document.getElementById("branchFilter")?.value || "ALL");
+      const targetStudents = state.students.filter(s => branch === "ALL" || s.branch === branch);
+      const targetIds = new Set(targetStudents.map(s => s.id));
+
+      const focusStudentId = currentUser?.role === "student" ? currentUser.id : targetStudents[0]?.id;
+      const chartBox = document.getElementById("chartContainer");
+      const maxVal = 120;
+
+      chartBox.innerHTML = SUBJECTS.map(sub => {
+        const groupVals = targetStudents.map(s =>
+          logs.filter(l => l.studentId === s.id).reduce((acc, l) => acc + (l.counts[sub] || 0), 0)
+        );
+        const avg = groupVals.length ? groupVals.reduce((a, b) => a + b, 0) / groupVals.length : 0;
+        const focusVal = logs.filter(l => l.studentId === focusStudentId).reduce((acc, l) => acc + (l.counts[sub] || 0), 0);
+
+        const avgPct = Math.min(100, (avg / maxVal) * 100);
+        const valPct = Math.min(100, (focusVal / maxVal) * 100);
+        const cls = focusVal >= avg ? "above" : "below";
+
+        return `
+          <div class="bar-item">
+            <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+              <strong>${sub}</strong>
+              <span>Soru: <strong>${focusVal}</strong> • Ortalama: ${avg.toFixed(1)}</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-avg" style="width:${avgPct}%"></div>
+              <div class="bar-val ${cls}" style="width:${valPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const rankRows = targetStudents.map(s => {
+        const total = logs.filter(l => l.studentId === s.id).reduce(
+          (acc, l) => acc + Object.values(l.counts).reduce((a, b) => a + b, 0), 0
+        );
+        return { ...s, total };
+      }).sort((a, b) => b.total - a.total);
+
+      document.getElementById("rankingBox").innerHTML = `
+        <h4>Soru Sıralaması (${branch === "ALL" ? "Tüm Şubeler" : branch})</h4>
+        <table>
+          <thead><tr><th>#</th><th>Öğrenci</th><th>Şube</th><th>Toplam Soru</th></tr></thead>
+          <tbody>
+            ${rankRows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${r.branch}</td><td><strong>${r.total}</strong></td></tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+
+      const visibleExams = state.exams.filter(e => {
+        if (currentUser?.role === "student") return e.studentId === currentUser.id;
+        return targetIds.has(e.studentId);
+      });
+
+      document.getElementById("examsBox").innerHTML = `
+        <h4 style="margin-top:18px;">Deneme Sınavları</h4>
+        <table>
+          <thead><tr><th>Öğrenci</th><th>Deneme</th><th>Tarih</th><th>Net</th><th>Tahmini Puan</th></tr></thead>
+          <tbody>
+            ${visibleExams.length ? visibleExams.map(e => {
+              const stu = state.students.find(s => s.id === e.studentId);
+              return `<tr><td>${stu?.name || "-"}</td><td>${e.name}</td><td>${e.date}</td><td><strong>${e.net}</strong></td><td>${e.score}</td></tr>`;
+            }).join("") : '<tr><td colspan="5">Kayıtlı deneme bulunmuyor.</td></tr>'}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function runBotCommand() {
+      const inp = document.getElementById("botCommandInput");
+      const raw = inp.value.trim();
+      if (!raw) return;
+      state.botMessages.push(`> ${raw}`);
+
+      const parts = raw.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const today = todayStr(0);
+
+      if (cmd === "/soru") {
+        if (!currentUser || currentUser.role !== "student") {
+          state.botMessages.push("Bot: /soru komutu öğrenci oturumunda çalışır.");
+        } else {
+          let log = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
+          if (!log) {
+            log = { studentId: currentUser.id, date: today, counts: {} };
+            state.logs.push(log);
+          }
+          for (const token of parts.slice(1)) {
+            const [k, v] = token.split(":");
+            const sub = ALIASES[k?.toLowerCase()];
+            const num = parseInt(v, 10);
+            if (sub && !Number.isNaN(num) && num >= 0) log.counts[sub] = num;
+          }
+          const sum = Object.values(log.counts).reduce((a, b) => a + b, 0);
+          state.botMessages.push(`Bot: ${today} için soru kaydınız güncellendi. Bugünkü toplam: ${sum} soru.`);
+          loadStudentDateForm();
+          renderDashboard();
+        }
+      } else if (cmd === "/durum") {
+        if (!currentUser || currentUser.role !== "student") {
+          state.botMessages.push("Bot: Öğrenci özeti için öğrenci oturumu açın.");
+        } else {
+          const log = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
+          const sum = log ? Object.values(log.counts).reduce((a, b) => a + b, 0) : 0;
+          state.botMessages.push(`Bot: ${currentUser.name} (${today}) — Bugünkü soru: ${sum}.`);
+        }
+      } else if (cmd === "/denemelerim") {
+        const list = state.exams.filter(e => currentUser?.role === "student" ? e.studentId === currentUser.id : true);
+        state.botMessages.push(list.length
+          ? "Bot: " + list.map(e => `${e.name}: ${e.net} Net (${e.score} Puan)`).join(" | ")
+          : "Bot: Kayıtlı deneme bulunamadı.");
+      } else if (cmd === "/bugun" || cmd === "/rapor") {
+        const lines = state.students.map(s => {
+          const l = state.logs.find(x => x.studentId === s.id && x.date === today);
+          const sum = l ? Object.values(l.counts).reduce((a, b) => a + b, 0) : 0;
+          return `${s.name} (${s.branch}): ${sum}`;
+        });
+        state.botMessages.push("Bot: " + lines.join(" • "));
+      } else if (cmd === "/eksikler") {
+        const missing = state.students.filter(s => {
+          const l = state.logs.find(x => x.studentId === s.id && x.date === today);
+          const sum = l ? Object.values(l.counts).reduce((a, b) => a + b, 0) : 0;
+          return sum === 0;
+        });
+        state.botMessages.push(missing.length
+          ? "Bot: Bugün soru girmeyenler: " + missing.map(m => m.name).join(", ")
+          : "Bot: Bugün soru girmeyen öğrenci yok.");
+      } else {
+        state.botMessages.push("Bot: Tanınmayan komut. Kullanılabilir: /soru, /durum, /denemelerim, /bugun, /eksikler, /rapor, /deneme");
+      }
+
+      saveState();
+      inp.value = "";
+      renderBotLog();
+    }
+
+    function renderBotLog() {
+      const box = document.getElementById("botLog");
+      box.innerHTML = state.botMessages.map(m => `<div class="bot-msg">${m}</div>`).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    initLoginOptions();
+  </script>
+</body>
+</html>

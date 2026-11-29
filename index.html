@@ -14,6 +14,9 @@
       --primary-dark: #1d4ed8;
       --success: #16a34a;
       --danger: #dc2626;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
       --border: #e2e8f0;
       --avg-bar: #cbd5e1;
     }
@@ -41,7 +44,7 @@
       margin-bottom: 16px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
-    h2, h3 { margin-top: 0; }
+    h2, h3, h4 { margin-top: 0; }
     .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .tab-btn, button {
@@ -59,7 +62,8 @@
       border-color: var(--primary);
     }
     button.primary:hover { background: var(--primary-dark); }
-    input, select, textarea {
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input, select {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border);
@@ -67,8 +71,18 @@
       margin-top: 4px;
       background: #fff;
     }
+    input[readonly] { background: #f8fafc; color: var(--muted); }
     label { font-size: 0.85rem; font-weight: 600; color: var(--muted); display: block; }
     .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    .alert-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
     .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 12px; }
     .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
     .stat-num { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
@@ -86,12 +100,12 @@
       color: #e2e8f0;
       border-radius: 10px;
       padding: 12px;
-      max-height: 240px;
+      max-height: 260px;
       overflow-y: auto;
       font-size: 0.88rem;
       margin-top: 10px;
     }
-    .bot-msg { margin-bottom: 8px; }
+    .bot-msg { margin-bottom: 8px; white-space: pre-line; }
     .hidden { display: none; }
     footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 20px; }
   </style>
@@ -113,6 +127,8 @@
   </header>
 
   <div class="container">
+    <div id="liveNotice" class="alert-box hidden"></div>
+
     <section id="loginSection" class="card">
       <div class="tabs">
         <button type="button" class="tab-btn active" onclick="switchLoginTab('student')">Öğrenci Girişi</button>
@@ -177,21 +193,38 @@
 
       <div id="mainPanel">
         <div id="studentControls" class="card hidden">
-          <h3>Günlük Soru Sayısı Girişi &amp; Düzenleme</h3>
-          <div class="row-actions" style="margin-top:0; margin-bottom:10px;">
-            <button type="button" onclick="setQuickDate(0)">Bugün</button>
-            <button type="button" onclick="setQuickDate(-1)">Dün</button>
-            <input id="logDate" type="date" style="max-width:200px;" onchange="loadStudentDateForm()" />
+          <h3>Günlük Soru ve Okuduğu Kitap Girişi (Yalnızca Bugün)</h3>
+          <div class="alert-box">
+            <strong>Kural Uyarısı:</strong> Öğrenci olarak yalnızca <strong>bugünün tarihi</strong> için soru ve okuduğu kitap girişi/güncellemesi yapabilirsiniz. Geçmiş gün değişiklikleri yalnızca öğretmen tarafından yapılır ve her güncellemede öğretmene Telegram bildirimi gönderilir.
           </div>
+
+          <div class="row-actions" style="margin-top:0; margin-bottom:12px;">
+            <label style="margin:0;">Tarih (Güncel Gün):</label>
+            <input id="stuLogDate" type="date" readonly style="max-width:190px;" />
+          </div>
+
           <div id="subjectInputs" class="grid"></div>
+
+          <h4 style="margin-top:16px;">Bugün Okuduğu Kitap</h4>
+          <div class="grid">
+            <div>
+              <label>Kitap Adı</label>
+              <input id="bookTitle" placeholder="örnek: Çalıkuşu / LGS Paragraf" />
+            </div>
+            <div>
+              <label>Okunan Sayfa Sayısı</label>
+              <input id="bookPages" type="number" min="0" max="500" value="0" />
+            </div>
+          </div>
+
           <div class="row-actions">
-            <button type="button" class="primary" onclick="saveStudentLogs()">Soru Kaydını Kaydet</button>
+            <button type="button" class="primary" onclick="saveStudentTodayLogs()">Bugünkü Kaydı Kaydet / Güncelle</button>
           </div>
           <div class="stats" id="studentStats"></div>
         </div>
 
         <div id="teacherControls" class="card hidden">
-          <h3>Öğretmen Yönetimi, Şube ve Deneme Sınavı</h3>
+          <h3>Öğretmen Yönetimi, Geçmiş Gün Düzenleme ve Deneme Sınavı</h3>
           <div class="grid">
             <div>
               <label>Şube Filtresi</label>
@@ -206,6 +239,32 @@
                 <button type="button" onclick="addBranch()">Ekle</button>
               </div>
             </div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+          <h4>Geçmiş / Seçili Gün Öğrenci Kaydını Düzenle (Yalnızca Öğretmen)</h4>
+          <div class="grid">
+            <div>
+              <label>Öğrenci</label>
+              <select id="tchEditStudent" onchange="loadTeacherDateEditor()"></select>
+            </div>
+            <div>
+              <label>Tarih (Geçmiş Gün Dahil)</label>
+              <input id="tchEditDate" type="date" onchange="loadTeacherDateEditor()" />
+            </div>
+            <div>
+              <label>Okunan Kitap</label>
+              <input id="tchBookTitle" placeholder="Kitap adı" />
+            </div>
+            <div>
+              <label>Okunan Sayfa</label>
+              <input id="tchBookPages" type="number" min="0" max="500" value="0" />
+            </div>
+          </div>
+          <div id="tchSubjectInputs" class="grid" style="margin-top:10px;"></div>
+          <div class="row-actions">
+            <button type="button" class="primary" onclick="saveTeacherDateLog()">Seçili Gün Kaydını Güncelle</button>
           </div>
 
           <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
@@ -248,16 +307,16 @@
         </div>
 
         <div class="card">
-          <h3>Sıralama ve Deneme Sonuçları</h3>
+          <h3>Sıralama, Okunan Kitap ve Deneme Sonuçları</h3>
           <div id="rankingBox"></div>
           <div id="examsBox"></div>
         </div>
       </div>
 
       <div id="botPanel" class="card hidden">
-        <h3>Telegram Bot Simülasyonu</h3>
+        <h3>Telegram Botu &amp; Öğretmen Bildirim Akışı</h3>
         <p style="color:var(--muted); margin-top:0;">
-          Öğrenci komutları: <code>/soru mat:40 fen:30 par:25</code>, <code>/durum</code>, <code>/denemelerim</code><br />
+          Öğrenci komutları (yalnızca bugün): <code>/soru mat:40 fen:30 par:25</code>, <code>/durum</code>, <code>/denemelerim</code><br />
           Öğretmen komutları: <code>/bugun</code>, <code>/eksikler</code>, <code>/rapor</code>, <code>/deneme</code>
         </p>
         <div class="row-actions" style="margin-top:0;">
@@ -281,7 +340,14 @@
       par: "Paragraf", paragraf: "Paragraf",
       ink: "İnkılap Tarihi", din: "Din Kültürü", ing: "İngilizce"
     };
-    const STORAGE_KEY = "lgs_takip_state_v1";
+    const STORAGE_KEY = "lgs_takip_state_v2";
+
+    // Gerçek Telegram gönderimi için sunucu/bot ayarları (isteğe bağlı doldurulur)
+    const TELEGRAM_CONFIG = {
+      enabled: false,
+      botToken: "",
+      teacherChatId: ""
+    };
 
     function todayStr(offsetDays = 0) {
       const d = new Date();
@@ -302,14 +368,19 @@
           { id: "t1", username: "yakup", password: "123", name: "Yakup Gürpınar", superAdmin: true }
         ],
         logs: [
-          { studentId: "s1", date: today, counts: { Matematik: 40, "Fen Bilimleri": 30, Türkçe: 25, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, İngilizce: 10 } },
-          { studentId: "s2", date: today, counts: { Matematik: 30, "Fen Bilimleri": 25, Türkçe: 20, Paragraf: 25, "İnkılap Tarihi": 10, "Din Kültürü": 10, İngilizce: 10 } }
+          {
+            studentId: "s1",
+            date: today,
+            bookTitle: "LGS Matematik Soru Bankası",
+            bookPages: 24,
+            counts: { Matematik: 40, "Fen Bilimleri": 30, Türkçe: 25, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, İngilizce: 10 }
+          }
         ],
         exams: [
           { id: "e1", studentId: "s1", name: "Deneme 1", date: today, correct: 72, wrong: 8, net: 69.33, score: 452.5 }
         ],
         botMessages: [
-          "Bot hazır. Örnek komut: /soru mat:35 fen:25 par:20"
+          "Bot hazır. Öğrenciler yalnızca bugünün tarihine kayıt girebilir; güncellemede öğretmene Telegram bildirimi üretilir."
         ]
       };
     }
@@ -319,6 +390,38 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showNotice(msg) {
+      const box = document.getElementById("liveNotice");
+      box.classList.remove("hidden");
+      box.innerHTML = `<strong>Uyarı:</strong> ${msg}`;
+    }
+
+    async function sendTeacherTelegramAlert(student, dateStr, totalQuestions, bookTitle, bookPages, isUpdate) {
+      const actionText = isUpdate ? "GÜNCELLENDİ" : "YENİ EKLENDİ";
+      const alertText =
+        `📣 Öğretmen Telegram Uyarısı (${actionText})\n` +
+        `Öğrenci: ${student.name} (${student.branch})\n` +
+        `Tarih: ${dateStr}\n` +
+        `Toplam Soru: ${totalQuestions}\n` +
+        `Kitap: ${bookTitle || "-"} (${bookPages || 0} sayfa)`;
+
+      state.botMessages.push(alertText);
+      renderBotLog();
+      showNotice(`${student.name} (${dateStr}) kaydını ${isUpdate ? "güncelledi" : "kaydetti"}. Öğretmene Telegram uyarı mesajı gönderildi.`);
+
+      if (TELEGRAM_CONFIG.enabled && TELEGRAM_CONFIG.botToken && TELEGRAM_CONFIG.teacherChatId) {
+        try {
+          await fetch(`https://api.telegram.org/bot${TELEGRAM_CONFIG.botToken}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: TELEGRAM_CONFIG.teacherChatId, text: alertText })
+          });
+        } catch (err) {
+          console.error("Telegram API bildirimi iletilemedi:", err);
+        }
+      }
     }
 
     function switchLoginTab(mode) {
@@ -363,6 +466,7 @@
       document.getElementById("appSection").classList.add("hidden");
       document.getElementById("loginSection").classList.remove("hidden");
       document.getElementById("userBadge").classList.add("hidden");
+      document.getElementById("liveNotice").classList.add("hidden");
     }
 
     function afterLogin() {
@@ -374,16 +478,17 @@
 
       document.getElementById("welcomeTitle").textContent = `Hoş geldiniz, ${currentUser.name}`;
       document.getElementById("welcomeSub").textContent = currentUser.role === "student"
-        ? `Şube: ${currentUser.branch} • Bugün: ${todayStr(0)}`
-        : "Öğretmen Yönetim ve Analiz Paneli";
+        ? `Şube: ${currentUser.branch} • Bugün: ${todayStr(0)} (Geçmiş gün düzenleme kapalı)`
+        : "Öğretmen Yönetim, Geçmiş Gün Düzenleme ve Analiz Paneli";
 
       document.getElementById("studentControls").classList.toggle("hidden", currentUser.role !== "student");
       document.getElementById("teacherControls").classList.toggle("hidden", currentUser.role !== "teacher");
 
       if (currentUser.role === "student") {
-        setQuickDate(0);
+        loadStudentTodayForm();
       } else {
         populateTeacherSelectors();
+        loadTeacherDateEditor();
       }
       renderDashboard();
       renderBotLog();
@@ -394,25 +499,37 @@
       document.getElementById("botPanel").classList.toggle("hidden", id !== "botPanel");
     }
 
-    function setQuickDate(offset) {
-      document.getElementById("logDate").value = todayStr(offset);
-      loadStudentDateForm();
-    }
-
-    function loadStudentDateForm() {
+    function loadStudentTodayForm() {
       if (!currentUser || currentUser.role !== "student") return;
-      const dateVal = document.getElementById("logDate").value || todayStr(0);
-      const existing = state.logs.find(l => l.studentId === currentUser.id && l.date === dateVal);
-      const container = document.getElementById("subjectInputs");
-      container.innerHTML = SUBJECTS.map(sub => {
+      const today = todayStr(0);
+      const dateInp = document.getElementById("stuLogDate");
+      dateInp.value = today;
+      dateInp.min = today;
+      dateInp.max = today;
+
+      const existing = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
+      document.getElementById("subjectInputs").innerHTML = SUBJECTS.map(sub => {
         const val = existing?.counts?.[sub] ?? 0;
         return `<div><label>${sub}</label><input type="number" min="0" max="500" data-sub="${sub}" value="${val}" /></div>`;
       }).join("");
+
+      document.getElementById("bookTitle").value = existing?.bookTitle || "";
+      document.getElementById("bookPages").value = existing?.bookPages ?? 0;
       updateStudentStats();
     }
 
-    function saveStudentLogs() {
-      const dateVal = document.getElementById("logDate").value || todayStr(0);
+    function saveStudentTodayLogs() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const today = todayStr(0);
+      const selectedDate = document.getElementById("stuLogDate").value;
+
+      // Geçmiş veya farklı güne öğrenci müdahalesi engeli
+      if (selectedDate !== today) {
+        alert("Uyarı: Öğrenciler yalnızca bugünün tarihi için giriş/güncelleme yapabilir. Geçmiş gün değişiklikleri yalnızca öğretmene aittir.");
+        loadStudentTodayForm();
+        return;
+      }
+
       const counts = {};
       let total = 0;
       document.querySelectorAll("#subjectInputs input").forEach(inp => {
@@ -420,13 +537,24 @@
         counts[inp.dataset.sub] = n;
         total += n;
       });
-      const idx = state.logs.findIndex(l => l.studentId === currentUser.id && l.date === dateVal);
-      if (idx >= 0) state.logs[idx].counts = counts;
-      else state.logs.push({ studentId: currentUser.id, date: dateVal, counts });
+
+      const bookTitle = document.getElementById("bookTitle").value.trim();
+      const bookPages = Math.max(0, parseInt(document.getElementById("bookPages").value, 10) || 0);
+
+      const idx = state.logs.findIndex(l => l.studentId === currentUser.id && l.date === today);
+      const isUpdate = idx >= 0;
+
+      if (isUpdate) {
+        state.logs[idx] = { ...state.logs[idx], counts, bookTitle, bookPages };
+      } else {
+        state.logs.push({ studentId: currentUser.id, date: today, counts, bookTitle, bookPages });
+      }
+
       saveState();
       updateStudentStats();
       renderDashboard();
-      alert(`${dateVal} tarihi için ${total} soru kaydedildi.`);
+      sendTeacherTelegramAlert(currentUser, today, total, bookTitle, bookPages, isUpdate);
+      alert(`${today} tarihi kaydedildi. Öğretmene Telegram bildirimi gönderildi.`);
     }
 
     function updateStudentStats() {
@@ -434,6 +562,7 @@
       const today = todayStr(0);
       const todayLog = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
       const todayTotal = todayLog ? Object.values(todayLog.counts).reduce((a, b) => a + b, 0) : 0;
+      const pages = todayLog?.bookPages || 0;
 
       const branchStudents = state.students.filter(s => s.branch === currentUser.branch);
       const branchTotals = branchStudents.map(s => {
@@ -443,9 +572,9 @@
 
       const branchRank = branchTotals.findIndex(x => x.id === currentUser.id) + 1;
       document.getElementById("studentStats").innerHTML = `
-        <div class="stat-box"><small>Bugünkü Toplam</small><div class="stat-num">${todayTotal}</div></div>
+        <div class="stat-box"><small>Bugünkü Soru</small><div class="stat-num">${todayTotal}</div></div>
+        <div class="stat-box"><small>Bugün Okunan Kitap</small><div class="stat-num">${pages} sf</div></div>
         <div class="stat-box"><small>Şube Sıralaması (${currentUser.branch})</small><div class="stat-num">${branchRank || "-"} / ${branchStudents.length}</div></div>
-        <div class="stat-box"><small>Kayıtlı Deneme</small><div class="stat-num">${state.exams.filter(e => e.studentId === currentUser.id).length}</div></div>
       `;
     }
 
@@ -453,8 +582,58 @@
       const bf = document.getElementById("branchFilter");
       bf.innerHTML = '<option value="ALL">Tüm Şubeler</option>' +
         state.branches.map(b => `<option value="${b}">${b}</option>`).join("");
+
       const es = document.getElementById("examStudentSelect");
       es.innerHTML = state.students.map(s => `<option value="${s.id}">${s.name} (${s.branch})</option>`).join("");
+
+      const ts = document.getElementById("tchEditStudent");
+      ts.innerHTML = state.students.map(s => `<option value="${s.id}">${s.name} (${s.branch})</option>`).join("");
+
+      if (!document.getElementById("tchEditDate").value) {
+        document.getElementById("tchEditDate").value = todayStr(-1);
+      }
+    }
+
+    function loadTeacherDateEditor() {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const studentId = document.getElementById("tchEditStudent").value;
+      const dateVal = document.getElementById("tchEditDate").value || todayStr(0);
+      const existing = state.logs.find(l => l.studentId === studentId && l.date === dateVal);
+
+      document.getElementById("tchSubjectInputs").innerHTML = SUBJECTS.map(sub => {
+        const val = existing?.counts?.[sub] ?? 0;
+        return `<div><label>${sub}</label><input type="number" min="0" max="500" data-tch-sub="${sub}" value="${val}" /></div>`;
+      }).join("");
+
+      document.getElementById("tchBookTitle").value = existing?.bookTitle || "";
+      document.getElementById("tchBookPages").value = existing?.bookPages ?? 0;
+    }
+
+    function saveTeacherDateLog() {
+      if (!currentUser || currentUser.role !== "teacher") {
+        return alert("Bu işlem yalnızca öğretmen yetkisiyle yapılabilir.");
+      }
+      const studentId = document.getElementById("tchEditStudent").value;
+      const dateVal = document.getElementById("tchEditDate").value;
+      if (!dateVal) return alert("Lütfen bir tarih seçin.");
+
+      const counts = {};
+      document.querySelectorAll("#tchSubjectInputs input").forEach(inp => {
+        counts[inp.dataset.tchSub] = Math.max(0, parseInt(inp.value, 10) || 0);
+      });
+      const bookTitle = document.getElementById("tchBookTitle").value.trim();
+      const bookPages = Math.max(0, parseInt(document.getElementById("tchBookPages").value, 10) || 0);
+
+      const idx = state.logs.findIndex(l => l.studentId === studentId && l.date === dateVal);
+      if (idx >= 0) {
+        state.logs[idx] = { ...state.logs[idx], counts, bookTitle, bookPages };
+      } else {
+        state.logs.push({ studentId, date: dateVal, counts, bookTitle, bookPages });
+      }
+      saveState();
+      renderDashboard();
+      showNotice(`Öğretmen (${currentUser.name}) tarafından ${dateVal} tarihli kayıt güncellendi.`);
+      alert(`${dateVal} tarihli kayıt güncellendi.`);
     }
 
     function addBranch() {
@@ -497,8 +676,8 @@
       const branch = currentUser?.role === "student" ? currentUser.branch : (document.getElementById("branchFilter")?.value || "ALL");
       const targetStudents = state.students.filter(s => branch === "ALL" || s.branch === branch);
       const targetIds = new Set(targetStudents.map(s => s.id));
-
       const focusStudentId = currentUser?.role === "student" ? currentUser.id : targetStudents[0]?.id;
+
       const chartBox = document.getElementById("chartContainer");
       const maxVal = 120;
 
@@ -527,19 +706,24 @@
         `;
       }).join("");
 
+      const today = todayStr(0);
       const rankRows = targetStudents.map(s => {
         const total = logs.filter(l => l.studentId === s.id).reduce(
           (acc, l) => acc + Object.values(l.counts).reduce((a, b) => a + b, 0), 0
         );
-        return { ...s, total };
+        const todayLog = state.logs.find(l => l.studentId === s.id && l.date === today);
+        const bookInfo = todayLog?.bookTitle
+          ? `${todayLog.bookTitle} (${todayLog.bookPages || 0} sf)`
+          : `${todayLog?.bookPages || 0} sf`;
+        return { ...s, total, bookInfo };
       }).sort((a, b) => b.total - a.total);
 
       document.getElementById("rankingBox").innerHTML = `
-        <h4>Soru Sıralaması (${branch === "ALL" ? "Tüm Şubeler" : branch})</h4>
+        <h4>Soru Sıralaması ve Bugünkü Kitap Okuma (${branch === "ALL" ? "Tüm Şubeler" : branch})</h4>
         <table>
-          <thead><tr><th>#</th><th>Öğrenci</th><th>Şube</th><th>Toplam Soru</th></tr></thead>
+          <thead><tr><th>#</th><th>Öğrenci</th><th>Şube</th><th>Toplam Soru</th><th>Bugün Okuduğu Kitap</th></tr></thead>
           <tbody>
-            ${rankRows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${r.branch}</td><td><strong>${r.total}</strong></td></tr>`).join("")}
+            ${rankRows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${r.branch}</td><td><strong>${r.total}</strong></td><td>${r.bookInfo}</td></tr>`).join("")}
           </tbody>
         </table>
       `;
@@ -575,23 +759,36 @@
 
       if (cmd === "/soru") {
         if (!currentUser || currentUser.role !== "student") {
-          state.botMessages.push("Bot: /soru komutu öğrenci oturumunda çalışır.");
+          state.botMessages.push("Bot: /soru komutu yalnızca bugün için öğrenci oturumunda çalışır.");
         } else {
           let log = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
+          const isUpdate = Boolean(log);
           if (!log) {
-            log = { studentId: currentUser.id, date: today, counts: {} };
+            log = { studentId: currentUser.id, date: today, bookTitle: "", bookPages: 0, counts: {} };
             state.logs.push(log);
           }
           for (const token of parts.slice(1)) {
             const [k, v] = token.split(":");
-            const sub = ALIASES[k?.toLowerCase()];
+            if (!k || v === undefined) continue;
+            if (k.toLowerCase() === "kitap") {
+              log.bookTitle = decodeURIComponent(v.replace(/_/g, " "));
+              continue;
+            }
+            if (k.toLowerCase() === "sayfa") {
+              const pg = parseInt(v, 10);
+              if (!Number.isNaN(pg) && pg >= 0) log.bookPages = pg;
+              continue;
+            }
+            const sub = ALIASES[k.toLowerCase()];
             const num = parseInt(v, 10);
             if (sub && !Number.isNaN(num) && num >= 0) log.counts[sub] = num;
           }
           const sum = Object.values(log.counts).reduce((a, b) => a + b, 0);
-          state.botMessages.push(`Bot: ${today} için soru kaydınız güncellendi. Bugünkü toplam: ${sum} soru.`);
-          loadStudentDateForm();
+          saveState();
+          loadStudentTodayForm();
           renderDashboard();
+          state.botMessages.push(`Bot: ${today} için kaydınız güncellendi. Bugünkü toplam: ${sum} soru.`);
+          sendTeacherTelegramAlert(currentUser, today, sum, log.bookTitle, log.bookPages, isUpdate);
         }
       } else if (cmd === "/durum") {
         if (!currentUser || currentUser.role !== "student") {
@@ -599,7 +796,7 @@
         } else {
           const log = state.logs.find(l => l.studentId === currentUser.id && l.date === today);
           const sum = log ? Object.values(log.counts).reduce((a, b) => a + b, 0) : 0;
-          state.botMessages.push(`Bot: ${currentUser.name} (${today}) — Bugünkü soru: ${sum}.`);
+          state.botMessages.push(`Bot: ${currentUser.name} (${today}) — Soru: ${sum} | Kitap: ${log?.bookTitle || "-"} (${log?.bookPages || 0} sf)`);
         }
       } else if (cmd === "/denemelerim") {
         const list = state.exams.filter(e => currentUser?.role === "student" ? e.studentId === currentUser.id : true);
@@ -610,7 +807,7 @@
         const lines = state.students.map(s => {
           const l = state.logs.find(x => x.studentId === s.id && x.date === today);
           const sum = l ? Object.values(l.counts).reduce((a, b) => a + b, 0) : 0;
-          return `${s.name} (${s.branch}): ${sum}`;
+          return `${s.name} (${s.branch}): ${sum} soru, ${l?.bookPages || 0} sf`;
         });
         state.botMessages.push("Bot: " + lines.join(" • "));
       } else if (cmd === "/eksikler") {
@@ -623,7 +820,7 @@
           ? "Bot: Bugün soru girmeyenler: " + missing.map(m => m.name).join(", ")
           : "Bot: Bugün soru girmeyen öğrenci yok.");
       } else {
-        state.botMessages.push("Bot: Tanınmayan komut. Kullanılabilir: /soru, /durum, /denemelerim, /bugun, /eksikler, /rapor, /deneme");
+        state.botMessages.push("Bot: Geçmiş gün değişikliği yalnızca öğretmen panelinden yapılır. Komutlar: /soru, /durum, /denemelerim, /bugun, /eksikler, /rapor, /deneme");
       }
 
       saveState();

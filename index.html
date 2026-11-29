@@ -35,7 +35,7 @@
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand h1 { margin: 0; font-size: 1.15rem; }
     .brand small { display: block; color: #bfdbfe; font-size: 0.8rem; }
-    .container { max-width: 1160px; margin: 20px auto; padding: 0 16px 40px; }
+    .container { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -45,7 +45,7 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     h2, h3, h4 { margin-top: 0; }
-    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .tab-btn, button {
       border: 1px solid var(--border);
@@ -62,7 +62,7 @@
       border-color: var(--primary);
     }
     button.primary:hover { background: var(--primary-dark); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
     input, select {
       width: 100%;
       padding: 8px 10px;
@@ -91,7 +91,7 @@
     .bar-chart { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
     .bar-item { display: flex; flex-direction: column; gap: 4px; }
     .bar-track { position: relative; height: 22px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
-    .bar-avg { position: absolute; top: 0; bottom: 0; background: var(--avg-bar); opacity: 0.75; }
+    .bar-avg { position: absolute; top: 0; bottom: 0; background: var(--avg-bar); opacity: 0.8; }
     .bar-val { position: relative; height: 100%; z-index: 2; border-radius: 6px; }
     .above { background: rgba(22, 163, 74, 0.85); }
     .below { background: rgba(220, 38, 38, 0.85); }
@@ -132,7 +132,7 @@
     <section id="loginSection" class="card">
       <div class="tabs">
         <button type="button" class="tab-btn active" onclick="switchLoginTab('student')">Öğrenci Girişi</button>
-        <button type="button" class="tab-btn" onclick="switchLoginTab('teacher')">Öğretmen Girişi</button>
+        <button type="button" class="tab-btn" onclick="switchLoginTab('teacher')">Öğretmen / Süper Admin Girişi</button>
       </div>
 
       <div id="studentLoginForm">
@@ -150,7 +150,7 @@
           </div>
           <div>
             <label>Şifre</label>
-            <input id="stuPassword" type="password" placeholder="Şifre" />
+            <input id="stuPassword" type="password" placeholder="Şifre (örnek: 123)" />
           </div>
         </div>
         <div class="row-actions">
@@ -159,19 +159,19 @@
       </div>
 
       <div id="teacherLoginForm" class="hidden">
-        <h3>Öğretmen / Yönetici Girişi</h3>
+        <h3>Öğretmen / Süper Admin Girişi</h3>
         <div class="grid">
           <div>
             <label>Kullanıcı Adı</label>
-            <input id="tchUsername" placeholder="Kullanıcı adı" />
+            <input id="tchUsername" placeholder="örnek: yakup" />
           </div>
           <div>
             <label>Şifre</label>
-            <input id="tchPassword" type="password" placeholder="Öğretmen şifresi" />
+            <input id="tchPassword" type="password" placeholder="Şifre" />
           </div>
         </div>
         <div class="row-actions">
-          <button type="button" class="primary" onclick="loginTeacher()">Öğretmen Girişi Yap</button>
+          <button type="button" class="primary" onclick="loginTeacher()">Giriş Yap</button>
         </div>
       </div>
     </section>
@@ -195,11 +195,11 @@
         <div id="studentControls" class="card hidden">
           <h3>Günlük Soru ve Okuduğu Kitap Girişi (Yalnızca Bugün)</h3>
           <div class="alert-box">
-            <strong>Kural Uyarısı:</strong> Öğrenci olarak yalnızca <strong>bugünün tarihi</strong> için soru ve okuduğu kitap girişi/güncellemesi yapabilirsiniz. Geçmiş gün değişiklikleri yalnızca öğretmen tarafından yapılır ve her güncellemede öğretmene Telegram bildirimi gönderilir.
+            <strong>Kural Uyarısı:</strong> Öğrenci olarak yalnızca <strong>bugünün tarihi</strong> için soru ve kitap okuma girişi yapabilirsiniz. Geçmiş gün değişiklikleri yalnızca öğretmene aittir; her kayıtta/güncellemede öğretmene Telegram bildirimi gönderilir.
           </div>
 
           <div class="row-actions" style="margin-top:0; margin-bottom:12px;">
-            <label style="margin:0;">Tarih (Güncel Gün):</label>
+            <label style="margin:0;">Güncel Tarih:</label>
             <input id="stuLogDate" type="date" readonly style="max-width:190px;" />
           </div>
 
@@ -238,6 +238,14 @@
                 <input id="newBranchName" placeholder="örnek: 8-C" style="margin-top:0;" />
                 <button type="button" onclick="addBranch()">Ekle</button>
               </div>
+            </div>
+            <div>
+              <label>Telegram Bot Token (İsteğe Bağlı)</label>
+              <input id="cfgBotToken" placeholder="123456:ABC..." onchange="saveTelegramConfig()" />
+            </div>
+            <div>
+              <label>Öğretmen Telegram Chat ID</label>
+              <input id="cfgChatId" placeholder="örnek: 987654321" onchange="saveTelegramConfig()" />
             </div>
           </div>
 
@@ -302,7 +310,7 @@
               <option value="month">Aylık</option>
             </select>
           </div>
-          <small style="color:var(--muted);">Gri katman şube/grup ortalamasını gösterir; yeşil çubuk ortalamanın üzerini, kırmızı çubuk altını belirtir.</small>
+          <small style="color:var(--muted);">Gri sütun şube/grup ortalamasını gösterir; yeşil çubuk ortalamanın üzerini, kırmızı çubuk altını belirtir.</small>
           <div id="chartContainer" class="bar-chart"></div>
         </div>
 
@@ -316,7 +324,7 @@
       <div id="botPanel" class="card hidden">
         <h3>Telegram Botu &amp; Öğretmen Bildirim Akışı</h3>
         <p style="color:var(--muted); margin-top:0;">
-          Öğrenci komutları (yalnızca bugün): <code>/soru mat:40 fen:30 par:25</code>, <code>/durum</code>, <code>/denemelerim</code><br />
+          Öğrenci komutları (yalnızca bugün): <code>/soru mat:40 fen:30 par:25 kitap:Paragraf sayfa:20</code>, <code>/durum</code>, <code>/denemelerim</code><br />
           Öğretmen komutları: <code>/bugun</code>, <code>/eksikler</code>, <code>/rapor</code>, <code>/deneme</code>
         </p>
         <div class="row-actions" style="margin-top:0;">
@@ -340,19 +348,12 @@
       par: "Paragraf", paragraf: "Paragraf",
       ink: "İnkılap Tarihi", din: "Din Kültürü", ing: "İngilizce"
     };
-    const STORAGE_KEY = "lgs_takip_state_v2";
-
-    // Gerçek Telegram gönderimi için sunucu/bot ayarları (isteğe bağlı doldurulur)
-    const TELEGRAM_CONFIG = {
-      enabled: false,
-      botToken: "",
-      teacherChatId: ""
-    };
+    const STORAGE_KEY = "lgs_github_takip_v1";
 
     function todayStr(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
-      return d.toISOString().slice(0, 10);
+      return d.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
     }
 
     function defaultState() {
@@ -362,11 +363,13 @@
         students: [
           { id: "s1", username: "ahmet", password: "123", name: "Ahmet Yılmaz", branch: "8-A" },
           { id: "s2", username: "zeynep", password: "123", name: "Zeynep Kaya", branch: "8-A" },
-          { id: "s3", username: "kerem", password: "123", name: "Kerem Demir", branch: "8-B" }
+          { id: "s3", username: "kerem", password: "123", name: "Kerem Demir", branch: "8-B" },
+          { id: "s4", username: "elif", password: "123", name: "Elif Şahin", branch: "8-B" }
         ],
         teachers: [
-          { id: "t1", username: "yakup", password: "123", name: "Yakup Gürpınar", superAdmin: true }
+          { id: "t1", username: "yakup", password: "1q2w3e", name: "Yakup Gürpınar", superAdmin: true }
         ],
+        telegram: { botToken: "", teacherChatId: "" },
         logs: [
           {
             studentId: "s1",
@@ -380,7 +383,7 @@
           { id: "e1", studentId: "s1", name: "Deneme 1", date: today, correct: 72, wrong: 8, net: 69.33, score: 452.5 }
         ],
         botMessages: [
-          "Bot hazır. Öğrenciler yalnızca bugünün tarihine kayıt girebilir; güncellemede öğretmene Telegram bildirimi üretilir."
+          "Bot hazır. Öğrenciler yalnızca bugünün tarihine kayıt girebilir; güncellemede öğretmene Telegram uyarısı oluşturulur."
         ]
       };
     }
@@ -398,6 +401,12 @@
       box.innerHTML = `<strong>Uyarı:</strong> ${msg}`;
     }
 
+    function saveTelegramConfig() {
+      state.telegram.botToken = document.getElementById("cfgBotToken").value.trim();
+      state.telegram.teacherChatId = document.getElementById("cfgChatId").value.trim();
+      saveState();
+    }
+
     async function sendTeacherTelegramAlert(student, dateStr, totalQuestions, bookTitle, bookPages, isUpdate) {
       const actionText = isUpdate ? "GÜNCELLENDİ" : "YENİ EKLENDİ";
       const alertText =
@@ -408,15 +417,16 @@
         `Kitap: ${bookTitle || "-"} (${bookPages || 0} sayfa)`;
 
       state.botMessages.push(alertText);
+      saveState();
       renderBotLog();
       showNotice(`${student.name} (${dateStr}) kaydını ${isUpdate ? "güncelledi" : "kaydetti"}. Öğretmene Telegram uyarı mesajı gönderildi.`);
 
-      if (TELEGRAM_CONFIG.enabled && TELEGRAM_CONFIG.botToken && TELEGRAM_CONFIG.teacherChatId) {
+      if (state.telegram?.botToken && state.telegram?.teacherChatId) {
         try {
-          await fetch(`https://api.telegram.org/bot${TELEGRAM_CONFIG.botToken}/sendMessage`, {
+          await fetch(`https://api.telegram.org/bot${state.telegram.botToken}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: TELEGRAM_CONFIG.teacherChatId, text: alertText })
+            body: JSON.stringify({ chat_id: state.telegram.teacherChatId, text: alertText })
           });
         } catch (err) {
           console.error("Telegram API bildirimi iletilemedi:", err);
@@ -455,8 +465,8 @@
     function loginTeacher() {
       const u = document.getElementById("tchUsername").value.trim().toLowerCase();
       const p = document.getElementById("tchPassword").value;
-      const tch = state.teachers.find(t => t.username === u && (!p || t.password === p));
-      if (!tch) return alert("Öğretmen hesabı bulunamadı veya şifre hatalı.");
+      const tch = state.teachers.find(t => t.username === u && t.password === p);
+      if (!tch) return alert("Öğretmen/Süper Admin hesabı bulunamadı veya şifre hatalı.");
       currentUser = { role: "teacher", ...tch };
       afterLogin();
     }
@@ -474,7 +484,7 @@
       document.getElementById("appSection").classList.remove("hidden");
       const badge = document.getElementById("userBadge");
       badge.classList.remove("hidden");
-      badge.textContent = `${currentUser.name} (${currentUser.role === "student" ? "Öğrenci" : "Öğretmen"})`;
+      badge.textContent = `${currentUser.name} (${currentUser.role === "student" ? "Öğrenci" : "Öğretmen/Yönetici"})`;
 
       document.getElementById("welcomeTitle").textContent = `Hoş geldiniz, ${currentUser.name}`;
       document.getElementById("welcomeSub").textContent = currentUser.role === "student"
@@ -487,6 +497,8 @@
       if (currentUser.role === "student") {
         loadStudentTodayForm();
       } else {
+        document.getElementById("cfgBotToken").value = state.telegram?.botToken || "";
+        document.getElementById("cfgChatId").value = state.telegram?.teacherChatId || "";
         populateTeacherSelectors();
         loadTeacherDateEditor();
       }
@@ -523,7 +535,6 @@
       const today = todayStr(0);
       const selectedDate = document.getElementById("stuLogDate").value;
 
-      // Geçmiş veya farklı güne öğrenci müdahalesi engeli
       if (selectedDate !== today) {
         alert("Uyarı: Öğrenciler yalnızca bugünün tarihi için giriş/güncelleme yapabilir. Geçmiş gün değişiklikleri yalnızca öğretmene aittir.");
         loadStudentTodayForm();
@@ -611,7 +622,7 @@
 
     function saveTeacherDateLog() {
       if (!currentUser || currentUser.role !== "teacher") {
-        return alert("Bu işlem yalnızca öğretmen yetkisiyle yapılabilir.");
+        return alert("Bu işlem yalnızca öğretmen/yönetici yetkisiyle yapılabilir.");
       }
       const studentId = document.getElementById("tchEditStudent").value;
       const dateVal = document.getElementById("tchEditDate").value;
@@ -661,13 +672,20 @@
       alert(`Deneme kaydedildi: ${net} Net • Tahmini Puan: ${score}`);
     }
 
+    function deleteExamResult(id) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      state.exams = state.exams.filter(e => e.id !== id);
+      saveState();
+      renderDashboard();
+    }
+
     function filteredLogsByPeriod() {
       const period = document.getElementById("periodSelect")?.value || "all";
       const now = new Date();
       const cutoff = new Date(now);
       if (period === "week") cutoff.setDate(now.getDate() - 7);
       if (period === "month") cutoff.setDate(now.getDate() - 30);
-      const cutStr = cutoff.toISOString().slice(0, 10);
+      const cutStr = cutoff.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
       return state.logs.filter(l => period === "all" || l.date >= cutStr);
     }
 
@@ -736,12 +754,15 @@
       document.getElementById("examsBox").innerHTML = `
         <h4 style="margin-top:18px;">Deneme Sınavları</h4>
         <table>
-          <thead><tr><th>Öğrenci</th><th>Deneme</th><th>Tarih</th><th>Net</th><th>Tahmini Puan</th></tr></thead>
+          <thead><tr><th>Öğrenci</th><th>Deneme</th><th>Tarih</th><th>Net</th><th>Tahmini Puan</th>${currentUser?.role === "teacher" ? "<th>İşlem</th>" : ""}</tr></thead>
           <tbody>
             ${visibleExams.length ? visibleExams.map(e => {
               const stu = state.students.find(s => s.id === e.studentId);
-              return `<tr><td>${stu?.name || "-"}</td><td>${e.name}</td><td>${e.date}</td><td><strong>${e.net}</strong></td><td>${e.score}</td></tr>`;
-            }).join("") : '<tr><td colspan="5">Kayıtlı deneme bulunmuyor.</td></tr>'}
+              const delBtn = currentUser?.role === "teacher"
+                ? `<td><button type="button" class="danger" onclick="deleteExamResult('${e.id}')">Sil</button></td>`
+                : "";
+              return `<tr><td>${stu?.name || "-"}</td><td>${e.name}</td><td>${e.date}</td><td><strong>${e.net}</strong></td><td>${e.score}</td>${delBtn}</tr>`;
+            }).join("") : `<tr><td colspan="${currentUser?.role === "teacher" ? 6 : 5}">Kayıtlı deneme bulunmuyor.</td></tr>`}
           </tbody>
         </table>
       `;

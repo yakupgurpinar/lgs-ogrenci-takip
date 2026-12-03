@@ -205,7 +205,6 @@
     .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
     .clickable-row:hover { background: #f8fafc; }
 
-    /* Modern Çıktı ve Raporlama Merkezi */
     .export-center-card {
       background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
       border: 1px solid #cbd5e1;
@@ -261,7 +260,6 @@
       table { font-size: 0.72rem !important; }
     }
 
-    /* Vertical Column Day-by-Day Chart */
     .vchart-outer {
       display: flex;
       gap: 10px;
@@ -425,7 +423,6 @@
     </div>
   </header>
 
-  <!-- Öğrenci Girişinde İlk Açılan Özel Öğretmen Notu & Koçluk Adımı Penceresi -->
   <div id="studentLoginNoteModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 style="color:#1e3a8a; margin-bottom:6px;">📌 Öğretmen Özel Notu &amp; Haftalık Koçluk Adımı</h3>
@@ -438,7 +435,6 @@
     </div>
   </div>
 
-  <!-- İlk 3 Öğrenci Tebrik Penceresi -->
   <div id="top3Modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 id="top3Title" style="color:#1e3a8a; margin-bottom:8px;">🏆 Tebrikler! İlk 3'tesiniz</h3>
@@ -455,7 +451,6 @@
     </div>
   </div>
 
-  <!-- Öğretmen Öğrenci Detay, Koçluk Şablonu, Aksiyon & Analiz Penceresi -->
   <div id="studentDetailModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="row-actions" style="justify-content:space-between; margin-top:0;">
@@ -466,7 +461,6 @@
         <button type="button" onclick="closeStudentDetailModal()">Kapat</button>
       </div>
 
-      <!-- Öğrenci Rehberlik & Performans Özeti -->
       <div id="detailGuidanceSummary" class="info-box" style="margin-top:12px; margin-bottom:0;"></div>
 
       <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
@@ -525,7 +519,6 @@
   <div class="container">
     <div id="liveNotice" class="alert-box hidden"></div>
 
-    <!-- Giriş Ekranı -->
     <section id="loginSection" class="card login-card">
       <div class="login-brand-hero">
         <svg width="112" height="112" viewBox="0 0 112 112" fill="none" aria-label="Yakup Gürpınar Logo">
@@ -602,7 +595,6 @@
         </div>
       </div>
 
-      <!-- Öğrenci Paneli -->
       <div id="studentControls" class="card hidden">
         <h3>Günlük Soru ve Kitap Girişi</h3>
         <div id="studentCapabilitiesBox" class="info-box"></div>
@@ -633,7 +625,6 @@
         <div class="stats" id="studentStats"></div>
       </div>
 
-      <!-- Öğretmen Rehberlik, Erken Uyarı & Karar Destek Panosu (1., 2. ve 3. Aşama Geliştirmeleri) -->
       <div id="teacherGuidanceCard" class="card hidden">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -663,12 +654,10 @@
         </div>
       </div>
 
-      <!-- Öğretmen / Süper Admin Yönetim Paneli -->
       <div id="teacherControls" class="card hidden">
         <h3>Yönetim Paneli</h3>
         <div id="teacherCapabilitiesBox" class="info-box"></div>
 
-        <!-- Süper Admin Ayarlar Sekmesi (Supabase ve Telegram yalnızca burada) -->
         <div id="superAdminSettingsTab" class="hidden" style="margin-bottom:16px; padding:14px; border:1px solid var(--border); border-radius:12px; background:#f8fafc;">
           <h4 style="margin-bottom:10px;">⚙️ Süper Admin — Ayarlar (Supabase &amp; Telegram)</h4>
           <div class="grid">
@@ -706,7 +695,7 @@
         </div>
 
         <div id="superAdminControls" class="hidden" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
-          <h4>Süper Admin — Yeni Mentör Öğretmen Ekle</h4>
+          <h4>Süper Admin — Mentör Öğretmen Ekle &amp; Yönet</h4>
           <div class="grid">
             <div>
               <label>Öğretmen Ad Soyad</label>
@@ -724,6 +713,7 @@
           <div class="row-actions">
             <button type="button" class="primary" onclick="addTeacherAccount()">Öğretmen Hesabı Ekle</button>
           </div>
+          <div id="superAdminTeacherList" style="margin-top:12px;"></div>
         </div>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
@@ -766,6 +756,7 @@
         <div class="row-actions">
           <button type="button" class="primary" onclick="addOrUpdateStudent()">Öğrenci Ekle / Güncelle</button>
         </div>
+        <div id="superAdminStudentList" style="margin-top:12px;"></div>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
 
@@ -834,7 +825,6 @@
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
 
-        <!-- Telegram Yönetici Özet & Bot Komut Konsolu -->
         <h4>🤖 Telegram Yönetici Bot Özeti &amp; Hızlı Komut Konsolu</h4>
         <div class="row-actions" style="margin-top:4px;">
           <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
@@ -849,7 +839,6 @@
         <div id="telegramBotConsole" class="bot-console">Hazır. Hızlı özet almak için /eksikler, /rapor veya /bugun butonlarına tıklayın.</div>
       </div>
 
-      <!-- Öğretmen Kapsamlı Soru & Deneme Çıktı Merkezi -->
       <div id="teacherExportCenterCard" class="card export-center-card hidden">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -901,7 +890,6 @@
         </div>
       </div>
 
-      <!-- Gün Gün Günlük Soru Sayısı Grafiği (Dikey Sütunlar, Yatay Tarihler) -->
       <div class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -922,7 +910,6 @@
         <div id="chartContainer"></div>
       </div>
 
-      <!-- Günlük Ders Ders Soru Dağılımı & Genel Sıralama -->
       <div class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -937,7 +924,6 @@
         <div id="rankingBox"></div>
       </div>
 
-      <!-- 3 Sekmeli Deneme İstatistikleri -->
       <div class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <h3 style="margin:0;">Deneme İstatistikleri</h3>
@@ -1464,7 +1450,7 @@
       const tchBox = document.getElementById("teacherCapabilitiesBox");
       if (tchBox) {
         tchBox.innerHTML = currentUser?.superAdmin
-          ? `<strong>Süper Admin Yetkileri:</strong> Ayarlar sekmesinden Supabase ve Telegram ayarlarını yönetebilir, öğretmen hesabı ekleyebilir, rehberlik/risk panosunu kullanabilir, tüm şube ve öğrencileri yönetebilir, öğrenciye tıklayarak özel not, hazır koçluk şablonu ve aksiyon atayabilirsiniz.`
+          ? `<strong>Süper Admin Yetkileri:</strong> Ayarlar sekmesinden Supabase ve Telegram ayarlarını yönetebilir, öğretmen ve öğrenci hesabı ekleyebilir/silebilir, rehberlik/risk panosunu kullanabilir, tüm şube ve öğrencileri yönetebilir, öğrenciye tıklayarak özel not, hazır koçluk şablonu ve aksiyon atayabilirsiniz.`
           : `<strong>Öğretmen Yetkileri:</strong> Rehberlik ve karar destek panosundan erken uyarıları izleyebilir, tüm öğrencileri veya kendi mentör öğrencilerinizi görüntüleyebilir, kendi mentör öğrencilerinizde kayıt/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu atayabilirsiniz.`;
       }
     }
@@ -1681,6 +1667,7 @@
       if (ts) {
         ts.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${s.studentNo ? escapeHtml(s.studentNo) + " - " : ""}${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`).join("");
       }
+      renderSuperAdminLists();
       const teDate = document.getElementById("tchEditDate");
       if (teDate && !teDate.value) teDate.value = todayStr(-1);
       const exDate = document.getElementById("examDateInput");
@@ -1727,6 +1714,151 @@
       populateTeacherSelectors();
       renderDashboard();
       alert("Öğrenci kaydı işlendi.");
+    }
+
+    function renderSuperAdminLists() {
+      const tchBox = document.getElementById("superAdminTeacherList");
+      const stuBox = document.getElementById("superAdminStudentList");
+      const isSuperAdmin = !!(currentUser && currentUser.role === "teacher" && currentUser.superAdmin);
+
+      if (tchBox) {
+        if (!isSuperAdmin) {
+          tchBox.innerHTML = "";
+        } else {
+          tchBox.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Öğretmen Ad Soyad</th>
+                    <th>Kullanıcı Adı</th>
+                    <th>Yetki</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.teachers.map(t => {
+                    const isSelfOrRoot = !!t.superAdmin || String(t.username).toLowerCase() === String(currentUser.username).toLowerCase();
+                    return `
+                      <tr>
+                        <td><strong>${escapeHtml(t.name)}</strong></td>
+                        <td>${escapeHtml(t.username)}</td>
+                        <td>${t.superAdmin ? '<span class="pill pill-blue">Süper Admin</span>' : '<span class="pill pill-green">Mentör Öğretmen</span>'}</td>
+                        <td>${isSelfOrRoot
+                          ? '<small style="color:var(--muted);">Korunan Hesap</small>'
+                          : `<button type="button" class="danger" onclick="deleteTeacherAccount('${escapeHtml(t.id)}')">Sil</button>`}</td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+
+      if (stuBox) {
+        if (!isSuperAdmin) {
+          stuBox.innerHTML = "";
+        } else {
+          stuBox.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Ad Soyad</th>
+                    <th>Kullanıcı Adı</th>
+                    <th>Şube</th>
+                    <th>Mentör</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.students.map(s => `
+                    <tr>
+                      <td>${escapeHtml(s.studentNo || "-")}</td>
+                      <td><strong>${escapeHtml(s.name)}</strong></td>
+                      <td>${escapeHtml(s.username)}</td>
+                      <td>${escapeHtml(s.branch || "-")}</td>
+                      <td>${escapeHtml(s.mentorUsername || "-")}</td>
+                      <td><button type="button" class="danger" onclick="deleteStudentRecord('${escapeHtml(s.id)}')">Sil</button></td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+    }
+
+    async function deleteTeacherAccount(teacherId) {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Öğretmen kaydı silme yetkisi yalnızca Süper Admin'e aittir.");
+      }
+      const tch = state.teachers.find(t => t.id === teacherId);
+      if (!tch) return;
+      if (tch.superAdmin || String(tch.username).toLowerCase() === "yakup") {
+        return alert("Ana Süper Admin hesabı silinemez.");
+      }
+      if (!confirm(`${tch.name} (${tch.username}) öğretmen hesabını silmek istediğinize emin misiniz? Mentör olduğu öğrenciler Süper Admin'e (yakup) devredilecektir.`)) {
+        return;
+      }
+
+      state.students.forEach(s => {
+        if (String(s.mentorUsername || "").toLowerCase() === String(tch.username).toLowerCase()) {
+          s.mentorUsername = currentUser.username || "yakup";
+        }
+      });
+      state.teachers = state.teachers.filter(t => t.id !== teacherId);
+
+      saveState();
+      if (supaClient) {
+        try {
+          await supaClient.from("profiles").delete().eq("username", tch.username);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`${tch.name} (${tch.username}) öğretmen hesabı silindi.`);
+    }
+
+    async function deleteStudentRecord(studentId) {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Öğrenci kaydı silme yetkisi yalnızca Süper Admin'e aittir.");
+      }
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      if (!confirm(`${stu.name} (${stu.branch}) öğrenci kaydını ve ilgili günlük/deneme kayıtlarını silmek istediğinize emin misiniz?`)) {
+        return;
+      }
+
+      state.students = state.students.filter(s => s.id !== studentId);
+      state.logs = state.logs.filter(l => l.studentId !== studentId && l.username !== stu.username);
+      state.exams = state.exams.filter(e => e.studentId !== studentId && e.username !== stu.username);
+
+      if (detailTargetStudentId === studentId) {
+        closeStudentDetailModal();
+      }
+
+      saveState();
+      if (supaClient) {
+        try {
+          await Promise.all([
+            supaClient.from("profiles").delete().eq("username", stu.username),
+            supaClient.from("daily_logs").delete().eq("student_username", stu.username),
+            supaClient.from("exam_results").delete().eq("student_username", stu.username)
+          ]);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`${stu.name} öğrenci kaydı silindi.`);
     }
 
     function loadTeacherDateEditor() {
@@ -2450,7 +2582,6 @@
       };
 
       if (mode === "ALL") {
-        // 1. Özet Karşılaştırma Sayfası (Haftalık + Aylık + Tüm Zamanlar Soru & Deneme Tek Tabloda)
         const wMap = new Map(computePeriodQuestionAndExamMetrics(studentsList, "WEEK").map(m => [m.student.id, m]));
         const mMap = new Map(computePeriodQuestionAndExamMetrics(studentsList, "MONTH").map(m => [m.student.id, m]));
         const allMetrics = computePeriodQuestionAndExamMetrics(studentsList, "ALL_TIME");
@@ -2495,7 +2626,6 @@
         addPeriodSheets("ALL_TIME", "Tum_Zamanlar");
       }
 
-      // Ayrıntılı Tüm Denemeler (Ders Bazlı D / Y / Net) Sayfası
       const studentIds = new Set(studentsList.map(s => s.id));
       const studentUsernames = new Set(studentsList.map(s => s.username));
       let filteredExams = state.exams.filter(e => studentIds.has(e.studentId) || studentUsernames.has(e.username));
@@ -2710,6 +2840,7 @@
 
       if (currentUser?.role === "teacher") {
         renderTeacherGuidancePanel(targetStudents);
+        renderSuperAdminLists();
       }
 
       const period = document.getElementById("periodSelect")?.value || "week";

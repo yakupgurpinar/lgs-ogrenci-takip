@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f4f6fb" />
   <title>LGS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -118,6 +119,8 @@
       border-color: var(--primary);
     }
     .tab-btn.active:hover, button.primary:hover { background: var(--primary-dark); }
+    button.success { background: var(--success); color: #ffffff; border-color: var(--success); }
+    button.success:hover { background: #15803d; }
     button.danger { background: var(--danger); color: #ffffff; border-color: var(--danger); }
     button.danger:hover { background: #b91c1c; }
     button.link-btn {
@@ -419,7 +422,7 @@
       </div>
     </div>
     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <span id="modeBadge" class="badge">Yerel Mod (Bağlantı Yok)</span>
+      <span id="dbStatusBadge" class="badge">Supabase: Bağlanıyor...</span>
       <span id="userBadge" class="badge hidden"></span>
     </div>
   </header>
@@ -431,6 +434,7 @@
       <div id="loginNoteBody" class="note-banner"></div>
       <div id="loginActionBox" class="alert-box hidden"></div>
       <div class="row-actions" style="justify-content:flex-end; margin-top:0;">
+        <button type="button" class="success" onclick="markStudentActionCompleted(true)">✅ Görevi Tamamladım</button>
         <button type="button" class="primary" onclick="closeStudentLoginNoteModal()">Notu Okudum</button>
       </div>
     </div>
@@ -590,7 +594,7 @@
             <small id="welcomeSub" style="color:var(--muted);"></small>
           </div>
           <div class="row-actions" style="margin-top:0;">
-            <button type="button" onclick="refreshLocalView()">Görünümü Yenile</button>
+            <button type="button" onclick="syncFromSupabase(true)">Verileri Yenile</button>
             <button type="button" onclick="logout()">Çıkış Yap</button>
           </div>
         </div>
@@ -658,6 +662,27 @@
       <div id="teacherControls" class="card hidden">
         <h3>Yönetim Paneli</h3>
         <div id="teacherCapabilitiesBox" class="info-box"></div>
+
+        <div id="superAdminSettingsTab" class="hidden" style="margin-bottom:16px; padding:14px; border:1px solid var(--border); border-radius:12px; background:#f8fafc;">
+          <h4 style="margin-bottom:10px;">⚙️ Süper Admin — Ayarlar (Supabase &amp; Telegram Hazırlık)</h4>
+          <div class="grid">
+            <div>
+              <label>Supabase Proje URL</label>
+              <input id="cfgSupaUrl" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div>
+              <label>Supabase Publishable / anon Key</label>
+              <input id="cfgSupaKey" placeholder="sb_publishable_... veya anon key" />
+            </div>
+            <div>
+              <label>Öğretmen Telegram Chat ID (İleride Kullanım İçin)</label>
+              <input id="cfgChatId" placeholder="Telegram Chat ID" />
+            </div>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="primary" onclick="activateSupabaseConnection()">Ayarları Kaydet ve Senkronize Et</button>
+          </div>
+        </div>
 
         <h4>Kapsam ve Hedef</h4>
         <div class="grid">
@@ -805,18 +830,22 @@
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
 
-        <h4>🤖 Yönetici Özet Konsolu</h4>
+        <h4>🤖 Yönetici Özet &amp; Telegram Hazırlık Konsolu</h4>
         <div class="row-actions" style="margin-top:4px;">
-          <button type="button" class="chip-btn" onclick="runSummaryCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
-          <button type="button" class="chip-btn" onclick="runSummaryCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
-          <button type="button" class="chip-btn" onclick="runSummaryCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
-          <button type="button" class="primary" onclick="copySummaryOutput()">Çıktıyı Kopyala</button>
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
+          <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
+          <button type="button" class="primary" onclick="recordTelegramDigestDraft()">📌 Telegram Gönderim Kaydı Oluştur</button>
         </div>
         <div style="display:flex; gap:8px; margin-top:8px;">
-          <input id="summaryCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runSummaryCommand()" />
-          <button type="button" class="primary" onclick="runSummaryCommand()">Çalıştır</button>
+          <input id="telegramCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runTelegramBotCommand()" />
+          <button type="button" class="primary" onclick="runTelegramBotCommand()">Çalıştır</button>
         </div>
-        <div id="summaryBotConsole" class="bot-console">Hazır. Hızlı özet almak için /eksikler, /rapor veya /bugun butonlarına tıklayın.</div>
+        <div id="telegramBotConsole" class="bot-console">Hazır. Hızlı özet almak için /eksikler, /rapor veya /bugun butonlarına tıklayın.</div>
+        <div id="telegramDispatchLogBox" class="info-box" style="margin-top:10px; margin-bottom:0;">
+          <strong>Telegram Bildirim Hazırlığı:</strong> Henüz kayıtlı gönderim taslağı yok.
+        </div>
       </div>
 
       <div id="teacherExportCenterCard" class="card export-center-card hidden">
@@ -931,6 +960,9 @@
   </div>
 
   <script>
+    const DEFAULT_SUPABASE_URL = "https://ttrindzvjrwmypjttlyg.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "sb_publishable_s7zZ0dM6GgHPV6acO7Kiiw_mflTAPXI";
+
     const SUBJECTS = ["Matematik", "Fen Bilimleri", "Türkçe", "Paragraf", "İnkılap Tarihi", "Din Kültürü", "İngilizce"];
     const SUBJECT_SHORT = {
       "Matematik": "Mat",
@@ -967,7 +999,7 @@
         action: "Son denemedeki tüm yanlış soruların kazanım analizini çıkar."
       }
     };
-    const STORAGE_KEY = "lgs_yakup_local_v1";
+    const STORAGE_KEY = "lgs_yakup_live_v2";
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -1077,6 +1109,7 @@
         specialNote: "Matematik ve paragraf düzenin çok iyi gidiyor. Bugünkü hedefini tamamlayarak sıralamadaki yerini koruyabilirsin.",
         actionTask: "Her gün 25 paragraf + deneme yanlışlarının çözümü",
         actionDueDate: todayStr(4),
+        actionCompleted: false,
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
       const s2 = {
@@ -1085,17 +1118,18 @@
         specialNote: "Fen bilimleri netlerin gayet istikrarlı. Deneme sonrası yanlışlarını analiz etmeyi unutma.",
         actionTask: "Matematik yeni nesil 20 soru/gün",
         actionDueDate: todayStr(5),
+        actionCompleted: false,
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
       const s3 = {
         id: "s3", studentNo: "103", username: "kerem", password: "123",
         name: "Kerem Demir", branch: "8-B", mentorUsername: "ayse",
-        specialNote: "", actionTask: "", actionDueDate: "", noteUpdatedAt: "", noteAuthor: ""
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, noteUpdatedAt: "", noteAuthor: ""
       };
       const s4 = {
         id: "s4", studentNo: "104", username: "elif", password: "123",
         name: "Elif Şahin", branch: "8-B", mentorUsername: "ayse",
-        specialNote: "", actionTask: "", actionDueDate: "", noteUpdatedAt: "", noteAuthor: ""
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, noteUpdatedAt: "", noteAuthor: ""
       };
 
       const sampleLogs = [
@@ -1155,28 +1189,40 @@
           { id: "t1", username: "yakup", password: "1q2w3e", name: "Yakup Gürpınar", superAdmin: true },
           { id: "t2", username: "ayse", password: "123", name: "Ayşe Demir", superAdmin: false }
         ],
+        supabase: { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_KEY },
+        telegram: { teacherChatId: "", history: [] },
         logs: sampleLogs,
         exams: [e0, e1, e2]
       };
     }
 
     function loadInitialState() {
+      const base = defaultState();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaultState();
+        if (!raw) return base;
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.teachers)) {
-          return defaultState();
+          return base;
         }
-        return { ...defaultState(), ...parsed };
+        return {
+          ...base,
+          ...parsed,
+          supabase: {
+            url: parsed.supabase?.url || DEFAULT_SUPABASE_URL,
+            anonKey: parsed.supabase?.anonKey || DEFAULT_SUPABASE_KEY
+          }
+        };
       } catch (_) {
-        return defaultState();
+        return base;
       }
     }
 
     let state = loadInitialState();
     recomputeInstitutionRanks();
     let currentUser = null;
+    let supaClient = null;
+    let realtimeChannel = null;
     let detailTargetStudentId = null;
 
     function saveState() {
@@ -1188,12 +1234,251 @@
       }
     }
 
-    function refreshLocalView() {
-      populateTeacherSelectors();
-      if (currentUser?.role === "student") loadStudentTodayForm();
-      else if (currentUser?.role === "teacher") loadTeacherDateEditor();
-      renderDashboard();
-      showNotice("Yerel veriler güncellendi.");
+    function updateDbBadge(connected, labelText) {
+      const badge = document.getElementById("dbStatusBadge");
+      if (!badge) return;
+      badge.textContent = labelText || (connected ? "Supabase: Bağlı (Canlı)" : "Supabase: Yerel Mod");
+      badge.style.background = connected ? "rgba(22, 163, 74, 0.35)" : "rgba(255, 255, 255, 0.18)";
+    }
+
+    function setupRealtimeSubscription() {
+      if (realtimeChannel && supaClient?.removeChannel) {
+        supaClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      if (!supaClient || typeof supaClient.channel !== "function") return;
+
+      realtimeChannel = supaClient
+        .channel("lgs-live-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "daily_logs" }, () => {
+          if (currentUser) syncFromSupabase(false, "Yeni günlük soru kaydı algılandı; veriler güncellendi.");
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "exam_results" }, () => {
+          if (currentUser) syncFromSupabase(false, "Yeni deneme kaydı algılandı; veriler güncellendi.");
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "student_coaching" }, () => {
+          if (currentUser) syncFromSupabase(false, "Koçluk notu/görevi güncellendi.");
+        })
+        .subscribe();
+    }
+
+    function initSupabaseClient() {
+      const url = (state.supabase?.url || DEFAULT_SUPABASE_URL).trim();
+      const key = (state.supabase?.anonKey || DEFAULT_SUPABASE_KEY).trim();
+      if (url && key && window.supabase?.createClient) {
+        supaClient = window.supabase.createClient(url, key);
+        updateDbBadge(true, "Supabase: Bağlı (Canlı)");
+        setupRealtimeSubscription();
+        return true;
+      }
+      supaClient = null;
+      updateDbBadge(false, "Supabase: Yerel Mod");
+      return false;
+    }
+
+    async function activateSupabaseConnection() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Supabase ve Telegram ayarları yalnızca Süper Admin ayarlar sekmesinden değiştirilebilir.");
+      }
+      state.supabase.url = (document.getElementById("cfgSupaUrl").value || DEFAULT_SUPABASE_URL).trim();
+      state.supabase.anonKey = (document.getElementById("cfgSupaKey").value || DEFAULT_SUPABASE_KEY).trim();
+      state.telegram.teacherChatId = document.getElementById("cfgChatId").value.trim();
+      saveState();
+
+      if (!initSupabaseClient()) {
+        return alert("Ayarlar yerel olarak kaydedildi.");
+      }
+      await syncFromSupabase(true, "Supabase bağlantısı kuruldu ve veriler senkronize edildi.");
+    }
+
+    async function syncFromSupabase(showAlert = false, customNotice = "") {
+      if (!supaClient) {
+        if (showAlert) alert("Supabase istemcisi başlatılamadı; yerel veriler gösteriliyor.");
+        renderDashboard();
+        return;
+      }
+      try {
+        const [brRes, profRes, coachRes, logRes, exRes] = await Promise.all([
+          supaClient.from("branches").select("name").order("name"),
+          supaClient.from("profiles").select("*"),
+          supaClient.from("student_coaching").select("*"),
+          supaClient.from("daily_logs").select("*").order("log_date", { ascending: false }),
+          supaClient.from("exam_results").select("*").order("exam_date", { ascending: false })
+        ]);
+
+        if (brRes.error || profRes.error || logRes.error || exRes.error) {
+          throw new Error((brRes.error || profRes.error || logRes.error || exRes.error).message);
+        }
+
+        updateDbBadge(true, "Supabase: Bağlı (Canlı)");
+
+        if (brRes.data?.length) {
+          state.branches = Array.from(new Set([...state.branches, ...brRes.data.map(b => b.name)]));
+        }
+
+        if (profRes.data?.length) {
+          profRes.data.forEach(p => {
+            if (p.role === "teacher") {
+              const existingT = state.teachers.find(t => t.username === p.username);
+              if (existingT) {
+                existingT.name = p.full_name || existingT.name;
+                existingT.superAdmin = Boolean(p.is_super_admin || existingT.superAdmin);
+              } else {
+                state.teachers.push({
+                  id: p.id || ("t_" + p.username),
+                  username: p.username,
+                  password: "123",
+                  name: p.full_name || p.username,
+                  superAdmin: Boolean(p.is_super_admin)
+                });
+              }
+            } else if (p.role === "student") {
+              const existingS = state.students.find(s => s.username === p.username);
+              if (existingS) {
+                existingS.studentNo = p.student_no || existingS.studentNo;
+                existingS.name = p.full_name || existingS.name;
+                existingS.branch = p.branch || existingS.branch;
+                existingS.mentorUsername = p.mentor_username || existingS.mentorUsername;
+              } else {
+                state.students.push({
+                  id: p.id || ("s_" + p.username),
+                  studentNo: p.student_no || "",
+                  username: p.username,
+                  password: "123",
+                  name: p.full_name || p.username,
+                  branch: p.branch || "8-A",
+                  mentorUsername: p.mentor_username || "yakup",
+                  specialNote: "",
+                  actionTask: "",
+                  actionDueDate: "",
+                  actionCompleted: false,
+                  noteUpdatedAt: "",
+                  noteAuthor: ""
+                });
+              }
+            }
+          });
+        }
+
+        if (coachRes.data?.length) {
+          coachRes.data.forEach(c => {
+            const stu = state.students.find(s => s.username === c.student_username);
+            if (stu) {
+              stu.specialNote = c.special_note || "";
+              stu.actionTask = c.action_task || "";
+              stu.actionDueDate = c.action_due_date || "";
+              stu.actionCompleted = Boolean(c.action_completed);
+              stu.noteUpdatedAt = c.note_updated_at || "";
+              stu.noteAuthor = c.note_author || "";
+            }
+          });
+        }
+
+        if (logRes.data) {
+          state.logs = logRes.data.map(r => {
+            const stu = state.students.find(s => s.username === r.student_username);
+            return {
+              studentId: stu ? stu.id : r.student_username,
+              studentNo: stu?.studentNo || "",
+              username: r.student_username,
+              studentName: r.student_name,
+              branch: r.branch,
+              date: r.log_date,
+              bookTitle: r.book_title || "",
+              bookPages: r.book_pages || 0,
+              counts: r.counts || {}
+            };
+          });
+        }
+        if (exRes.data) {
+          state.exams = exRes.data.map(e => {
+            const stu = state.students.find(s => s.username === e.student_username);
+            return {
+              id: e.id,
+              studentId: stu ? stu.id : e.student_username,
+              studentNo: stu?.studentNo || "",
+              username: e.student_username,
+              studentName: e.student_name || stu?.name || e.student_username,
+              branch: e.branch || stu?.branch || "8-A",
+              name: e.exam_name,
+              date: e.exam_date,
+              errorTag: e.error_tag || "Genel Değerlendirme",
+              subjects: e.subject_details || {},
+              correct: e.correct_count,
+              wrong: e.wrong_count,
+              net: Number(e.net_total),
+              score: Number(e.estimated_score)
+            };
+          });
+        }
+
+        saveState();
+        populateTeacherSelectors();
+        if (currentUser?.role === "student") loadStudentTodayForm();
+        else if (currentUser?.role === "teacher") loadTeacherDateEditor();
+        renderDashboard();
+        if (customNotice) showNotice(customNotice);
+        else if (showAlert) showNotice("Supabase veritabanı ile senkronizasyon tamamlandı.");
+      } catch (err) {
+        console.error(err);
+        updateDbBadge(false, "Supabase: Bağlantı Hatası");
+        if (showAlert) alert("Supabase senkronizasyonunda hata oluştu: " + (err.message || ""));
+      }
+    }
+
+    async function upsertLogToCloud(student, dateStr, counts, bookTitle, bookPages) {
+      if (!supaClient) return;
+      const { error } = await supaClient.from("daily_logs").upsert({
+        student_username: student.username,
+        student_name: student.name,
+        branch: student.branch,
+        log_date: dateStr,
+        book_title: bookTitle,
+        book_pages: bookPages,
+        counts,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "student_username,log_date" });
+      if (error) console.error("daily_logs upsert error:", error);
+    }
+
+    async function upsertExamToCloud(examObj) {
+      if (!supaClient) return;
+      const { error } = await supaClient.from("exam_results").upsert({
+        id: examObj.id,
+        student_username: examObj.username,
+        student_name: examObj.studentName,
+        branch: examObj.branch,
+        exam_name: examObj.name,
+        exam_date: examObj.date,
+        error_tag: examObj.errorTag || "Genel Değerlendirme",
+        subject_details: examObj.subjects || {},
+        correct_count: examObj.correct,
+        wrong_count: examObj.wrong,
+        net_total: examObj.net,
+        estimated_score: examObj.score
+      }, { onConflict: "student_username,exam_name,exam_date" });
+      if (error) console.error("exam_results upsert error:", error);
+    }
+
+    async function deleteExamFromCloud(examId) {
+      if (!supaClient) return;
+      const { error } = await supaClient.from("exam_results").delete().eq("id", examId);
+      if (error) console.error("exam_results delete error:", error);
+    }
+
+    async function upsertCoachingToCloud(stu) {
+      if (!supaClient || !stu) return;
+      const { error } = await supaClient.from("student_coaching").upsert({
+        student_username: stu.username,
+        special_note: stu.specialNote || "",
+        action_task: stu.actionTask || "",
+        action_due_date: stu.actionDueDate || "",
+        action_completed: Boolean(stu.actionCompleted),
+        note_updated_at: stu.noteUpdatedAt || "",
+        note_author: stu.noteAuthor || "",
+        updated_at: new Date().toISOString()
+      }, { onConflict: "student_username" });
+      if (error) console.error("student_coaching upsert error:", error);
     }
 
     function showNotice(msg) {
@@ -1210,7 +1495,7 @@
       document.getElementById("teacherLoginForm").classList.toggle("hidden", mode !== "teacher");
     }
 
-    function loginStudent() {
+    async function loginStudent() {
       const key = document.getElementById("stuUsername").value.trim().toLowerCase();
       const p = document.getElementById("stuPassword").value;
       const stu = state.students.find(s =>
@@ -1219,7 +1504,7 @@
       );
       if (!stu) return alert("Öğrenci bulunamadı veya şifre hatalı.");
       currentUser = { role: "student", ...stu };
-      afterLogin();
+      await afterLogin();
 
       const freshStu = state.students.find(s => s.id === stu.id) || stu;
       if ((freshStu.specialNote && freshStu.specialNote.trim()) || (freshStu.actionTask && freshStu.actionTask.trim())) {
@@ -1229,13 +1514,13 @@
       }
     }
 
-    function loginTeacher() {
+    async function loginTeacher() {
       const u = document.getElementById("tchUsername").value.trim().toLowerCase();
       const p = document.getElementById("tchPassword").value;
       const tch = state.teachers.find(t => t.username.toLowerCase() === u && (!p || t.password === p));
       if (!tch) return alert("Öğretmen/Süper Admin hesabı bulunamadı veya şifre hatalı.");
       currentUser = { role: "teacher", ...tch };
-      afterLogin();
+      await afterLogin();
     }
 
     function logout() {
@@ -1256,11 +1541,24 @@
       const actBox = document.getElementById("loginActionBox");
       if (stu.actionTask && stu.actionTask.trim()) {
         actBox.classList.remove("hidden");
-        actBox.innerHTML = `<strong>🎯 Haftalık Öğretmen Adımı:</strong> ${escapeHtml(stu.actionTask)}${stu.actionDueDate ? ` (Hedef Tarih: ${escapeHtml(stu.actionDueDate)})` : ""}`;
+        const statusTxt = stu.actionCompleted ? " [Tamamlandı]" : " [Devam Ediyor]";
+        actBox.innerHTML = `<strong>🎯 Haftalık Öğretmen Adımı${escapeHtml(statusTxt)}:</strong> ${escapeHtml(stu.actionTask)}${stu.actionDueDate ? ` (Hedef Tarih: ${escapeHtml(stu.actionDueDate)})` : ""}`;
       } else {
         actBox.classList.add("hidden");
       }
       document.getElementById("studentLoginNoteModal").classList.remove("hidden");
+    }
+
+    async function markStudentActionCompleted(closeAfter = false) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      stu.actionCompleted = true;
+      saveState();
+      await upsertCoachingToCloud(stu);
+      loadStudentTodayForm();
+      showNotice("Haftalık koçluk görevi 'Tamamlandı' olarak işaretlendi.");
+      if (closeAfter) closeStudentLoginNoteModal();
     }
 
     function closeStudentLoginNoteModal() {
@@ -1333,18 +1631,18 @@
       const stuBox = document.getElementById("studentCapabilitiesBox");
       if (stuBox) {
         stuBox.innerHTML =
-          `<strong>Yetkileriniz:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için günlük soru ve okunan kitap girişi/güncellemesi yapabilir; geçmiş günlere müdahale edemezsiniz.`;
+          `<strong>Yetkileriniz:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için günlük soru ve okunan kitap girişi/güncellemesi yapabilir; koçluk görevinizi tamamlandı olarak işaretleyebilirsiniz.`;
       }
 
       const tchBox = document.getElementById("teacherCapabilitiesBox");
       if (tchBox) {
         tchBox.innerHTML = currentUser?.superAdmin
-          ? `<strong>Süper Admin Yetkileri:</strong> Öğretmen ve öğrenci hesabı ekleyebilir/silebilir, rehberlik/risk panosunu kullanabilir, tüm şube ve öğrencileri yönetebilir, öğrenciye tıklayarak özel not, hazır koçluk şablonu ve aksiyon atayabilirsiniz.`
+          ? `<strong>Süper Admin Yetkileri:</strong> Ayarlar sekmesinden Supabase ve Telegram ayarlarını yönetebilir, öğretmen ve öğrenci hesabı ekleyebilir/silebilir, şifre sıfırlayabilir, rehberlik/risk panosunu kullanabilir ve öğrenciye tıklayarak özel not/aksiyon atayabilirsiniz.`
           : `<strong>Öğretmen Yetkileri:</strong> Rehberlik ve karar destek panosundan erken uyarıları izleyebilir, tüm öğrencileri veya kendi mentör öğrencilerinizi görüntüleyebilir, kendi mentör öğrencilerinizde kayıt/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu atayabilirsiniz.`;
       }
     }
 
-    function afterLogin() {
+    async function afterLogin() {
       document.getElementById("loginSection").classList.add("hidden");
       document.getElementById("appSection").classList.remove("hidden");
       const badge = document.getElementById("userBadge");
@@ -1368,6 +1666,7 @@
       document.getElementById("teacherControls").classList.toggle("hidden", !isTeacher);
       document.getElementById("teacherExportCenterCard")?.classList.toggle("hidden", !isTeacher);
       document.getElementById("chartStudentPickerWrap")?.classList.toggle("hidden", !isTeacher);
+      document.getElementById("superAdminSettingsTab").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
 
       const bdInp = document.getElementById("breakdownDateInput");
@@ -1378,13 +1677,20 @@
       if (currentUser.role === "student") {
         loadStudentTodayForm();
       } else {
+        if (isSuperAdmin) {
+          document.getElementById("cfgSupaUrl").value = state.supabase?.url || DEFAULT_SUPABASE_URL;
+          document.getElementById("cfgSupaKey").value = state.supabase?.anonKey || DEFAULT_SUPABASE_KEY;
+          document.getElementById("cfgChatId").value = state.telegram?.teacherChatId || "";
+        }
         document.getElementById("cfgDailyTarget").value = state.dailyTarget || 80;
         populateTeacherSelectors();
         loadTeacherDateEditor();
         initExamSubjectForm();
+        renderTelegramHistoryBox();
       }
 
-      renderDashboard();
+      if (supaClient) await syncFromSupabase(false);
+      else renderDashboard();
     }
 
     function updateDailyTarget() {
@@ -1413,7 +1719,10 @@
       if (actionBanner) {
         if (freshStu.actionTask && freshStu.actionTask.trim()) {
           actionBanner.classList.remove("hidden");
-          actionBanner.innerHTML = `<strong>🎯 Öğretmen Koçluk Adımınız:</strong> ${escapeHtml(freshStu.actionTask)}${freshStu.actionDueDate ? ` <em>(Hedef Tarih: ${escapeHtml(freshStu.actionDueDate)})</em>` : ""}`;
+          const doneBtnHtml = freshStu.actionCompleted
+            ? `<span class="pill pill-green" style="margin-left:8px;">Tamamlandı</span>`
+            : `<button type="button" class="success" style="padding:4px 10px; font-size:0.78rem; margin-left:8px;" onclick="markStudentActionCompleted(false)">Tamamladım</button>`;
+          actionBanner.innerHTML = `<strong>🎯 Öğretmen Koçluk Adımınız:</strong> ${escapeHtml(freshStu.actionTask)}${freshStu.actionDueDate ? ` <em>(Hedef Tarih: ${escapeHtml(freshStu.actionDueDate)})</em>` : ""} ${doneBtnHtml}`;
         } else {
           actionBanner.classList.add("hidden");
         }
@@ -1432,7 +1741,7 @@
       updateStudentStats();
     }
 
-    function saveStudentLogs() {
+    async function saveStudentLogs() {
       if (!currentUser || currentUser.role !== "student") return;
       const todayTr = enforceStudentTodayLock();
       const submittedDate = document.getElementById("stuLogDate").value;
@@ -1470,6 +1779,7 @@
       else state.logs.push(record);
 
       saveState();
+      await upsertLogToCloud(currentUser, todayTr, counts, bookTitle, bookPages);
       updateStudentStats();
       renderDashboard();
       showNotice(`${currentUser.name} (${todayTr}) için ${total} soru ${isUpdate ? "güncellendi" : "kaydedildi"}.`);
@@ -1499,7 +1809,7 @@
       return String(student.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase();
     }
 
-    function addTeacherAccount() {
+    async function addTeacherAccount() {
       if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
         return alert("Yeni öğretmen hesabı ekleme yetkisi Süper Admin'e aittir.");
       }
@@ -1519,11 +1829,36 @@
       };
       state.teachers.push(newTeacher);
       saveState();
+      if (supaClient) {
+        try {
+          await supaClient.from("profiles").upsert({
+            username: newTeacher.username,
+            role: "teacher",
+            full_name: newTeacher.name,
+            is_super_admin: false
+          }, { onConflict: "username" });
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       document.getElementById("newTchName").value = "";
       document.getElementById("newTchUser").value = "";
       document.getElementById("newTchPass").value = "";
       alert(`${name} (${username}) öğretmen hesabı eklendi.`);
+    }
+
+    function resetStudentPassword(studentId) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      if (!canTeacherEditStudent(stu)) {
+        return alert("Bu öğrencinin şifresini yalnızca mentör öğretmeni veya Süper Admin sıfırlayabilir.");
+      }
+      stu.password = "123";
+      saveState();
+      showNotice(`${stu.name} öğrencisinin şifresi varsayılan (123) olarak sıfırlandı.`);
+      alert(`${stu.name} için şifre "123" olarak sıfırlandı.`);
     }
 
     function populateTeacherSelectors() {
@@ -1571,7 +1906,7 @@
       }
     }
 
-    function addOrUpdateStudent() {
+    async function addOrUpdateStudent() {
       if (!currentUser || currentUser.role !== "teacher") return;
       const stuNo = document.getElementById("newStuNo").value.trim();
       const name = document.getElementById("newStuName").value.trim();
@@ -1579,6 +1914,7 @@
       const mentorUsername = document.getElementById("newStuMentor").value;
       if (!name) return alert("Lütfen öğrenci adı soyadı girin.");
 
+      let targetStu = null;
       let existing = state.students.find(s => (stuNo && String(s.studentNo) === stuNo) || s.name.toLowerCase() === name.toLowerCase());
       if (existing) {
         if (!canTeacherEditStudent(existing)) {
@@ -1588,10 +1924,11 @@
         existing.name = name;
         existing.branch = branch;
         existing.mentorUsername = mentorUsername;
+        targetStu = existing;
       } else {
         const baseUser = name.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi, "").slice(0, 12) || ("ogr" + (state.students.length + 1));
         const finalNo = stuNo || String(100 + state.students.length + 1);
-        state.students.push({
+        targetStu = {
           id: "s_" + Date.now(),
           studentNo: finalNo,
           username: baseUser + "_" + finalNo,
@@ -1602,12 +1939,29 @@
           specialNote: "",
           actionTask: "",
           actionDueDate: "",
+          actionCompleted: false,
           noteUpdatedAt: "",
           noteAuthor: ""
-        });
+        };
+        state.students.push(targetStu);
       }
 
       saveState();
+      if (supaClient && targetStu) {
+        try {
+          await supaClient.from("profiles").upsert({
+            username: targetStu.username,
+            role: "student",
+            full_name: targetStu.name,
+            student_no: targetStu.studentNo || "",
+            branch: targetStu.branch || "8-A",
+            mentor_username: targetStu.mentorUsername || "yakup",
+            is_super_admin: false
+          }, { onConflict: "username" });
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       renderDashboard();
       alert("Öğrenci kaydı işlendi.");
@@ -1679,7 +2033,10 @@
                       <td>${escapeHtml(s.username)}</td>
                       <td>${escapeHtml(s.branch || "-")}</td>
                       <td>${escapeHtml(s.mentorUsername || "-")}</td>
-                      <td><button type="button" class="danger" onclick="deleteStudentRecord('${escapeHtml(s.id)}')">Sil</button></td>
+                      <td style="white-space:nowrap;">
+                        <button type="button" class="link-btn" onclick="resetStudentPassword('${escapeHtml(s.id)}')">Şifre Sıfırla (123)</button>
+                        <button type="button" class="danger" onclick="deleteStudentRecord('${escapeHtml(s.id)}')">Sil</button>
+                      </td>
                     </tr>
                   `).join("")}
                 </tbody>
@@ -1690,7 +2047,7 @@
       }
     }
 
-    function deleteTeacherAccount(teacherId) {
+    async function deleteTeacherAccount(teacherId) {
       if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
         return alert("Öğretmen kaydı silme yetkisi yalnızca Süper Admin'e aittir.");
       }
@@ -1711,12 +2068,19 @@
       state.teachers = state.teachers.filter(t => t.id !== teacherId);
 
       saveState();
+      if (supaClient) {
+        try {
+          await supaClient.from("profiles").delete().eq("username", tch.username);
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       renderDashboard();
       showNotice(`${tch.name} (${tch.username}) öğretmen hesabı silindi.`);
     }
 
-    function deleteStudentRecord(studentId) {
+    async function deleteStudentRecord(studentId) {
       if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
         return alert("Öğrenci kaydı silme yetkisi yalnızca Süper Admin'e aittir.");
       }
@@ -1735,6 +2099,18 @@
       }
 
       saveState();
+      if (supaClient) {
+        try {
+          await Promise.all([
+            supaClient.from("profiles").delete().eq("username", stu.username),
+            supaClient.from("student_coaching").delete().eq("student_username", stu.username),
+            supaClient.from("daily_logs").delete().eq("student_username", stu.username),
+            supaClient.from("exam_results").delete().eq("student_username", stu.username)
+          ]);
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       renderDashboard();
       showNotice(`${stu.name} öğrenci kaydı silindi.`);
@@ -1755,7 +2131,7 @@
       document.getElementById("tchBookPages").value = existing?.bookPages ?? 0;
     }
 
-    function saveTeacherDateLog() {
+    async function saveTeacherDateLog() {
       if (!currentUser || currentUser.role !== "teacher") {
         return alert("Bu işlem yalnızca mentör öğretmen veya süper admin yetkisiyle yapılabilir.");
       }
@@ -1792,6 +2168,7 @@
       else state.logs.push(record);
 
       saveState();
+      await upsertLogToCloud(stu, dateVal, counts, bookTitle, bookPages);
       renderDashboard();
       showNotice(`${currentUser.name} tarafından ${stu.name} için ${dateVal} tarihli kayıt güncellendi.`);
       alert(`${dateVal} tarihli kayıt güncellendi.`);
@@ -1886,20 +2263,21 @@
       `;
     }
 
-    function addBranch() {
+    async function addBranch() {
       if (!currentUser || currentUser.role !== "teacher") return;
       const name = document.getElementById("newBranchName").value.trim();
       if (!name) return;
       if (!state.branches.includes(name)) {
         state.branches.push(name);
         saveState();
+        if (supaClient) await supaClient.from("branches").upsert({ name }, { onConflict: "name" });
         populateTeacherSelectors();
         renderDashboard();
       }
       document.getElementById("newBranchName").value = "";
     }
 
-    function addExamResult() {
+    async function addExamResult() {
       if (!currentUser || currentUser.role !== "teacher") {
         return alert("Deneme sınavı ekleme yetkisi yalnızca mentör öğretmene veya süper admine aittir.");
       }
@@ -1930,11 +2308,12 @@
       else state.exams.push(newExam);
 
       saveState();
+      await upsertExamToCloud(newExam);
       renderDashboard();
       alert(`Deneme kaydedildi: ${payload.net.toFixed(2)} Net • Tahmini Puan: ${payload.score.toFixed(2)} • Kurum Sırası: ${newExam.institutionRank}`);
     }
 
-    function deleteExamResult(id) {
+    async function deleteExamResult(id) {
       if (!currentUser || currentUser.role !== "teacher") return;
       const ex = state.exams.find(e => e.id === id);
       const stu = state.students.find(s => s.id === ex?.studentId || s.username === ex?.username);
@@ -1943,6 +2322,7 @@
       }
       state.exams = state.exams.filter(e => e.id !== id);
       saveState();
+      await deleteExamFromCloud(id);
       renderDashboard();
     }
 
@@ -1967,7 +2347,7 @@
       if (!file || !window.XLSX) return;
 
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         try {
           const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: "array" });
@@ -1991,6 +2371,7 @@
           const today = todayStr(0);
           let addedStudentsCount = 0;
           let importedExamsCount = 0;
+          const importedItems = [];
 
           for (let r = headerRowIdx + 1; r < aoa.length; r++) {
             const row = aoa[r] || [];
@@ -2017,6 +2398,7 @@
                 specialNote: "",
                 actionTask: "",
                 actionDueDate: "",
+                actionCompleted: false,
                 noteUpdatedAt: "",
                 noteAuthor: ""
               };
@@ -2039,10 +2421,32 @@
             const exItem = { id: exIdx >= 0 ? state.exams[exIdx].id : ("ex_xl_" + stu.id + "_" + r), ...payload };
             if (exIdx >= 0) state.exams[exIdx] = exItem;
             else state.exams.push(exItem);
+            importedItems.push(exItem);
             importedExamsCount++;
           }
 
           saveState();
+          if (supaClient && importedItems.length) {
+            try {
+              await supaClient.from("branches").upsert(state.branches.map(name => ({ name })), { onConflict: "name" });
+              await supaClient.from("exam_results").upsert(importedItems.map(exObj => ({
+                id: exObj.id,
+                student_username: exObj.username,
+                student_name: exObj.studentName,
+                branch: exObj.branch,
+                exam_name: exObj.name,
+                exam_date: exObj.date,
+                error_tag: exObj.errorTag || "Excel Toplu Yükleme",
+                subject_details: exObj.subjects || {},
+                correct_count: exObj.correct,
+                wrong_count: exObj.wrong,
+                net_total: exObj.net,
+                estimated_score: exObj.score
+              })), { onConflict: "student_username,exam_name,exam_date" });
+            } catch (err) {
+              console.error(err);
+            }
+          }
           populateTeacherSelectors();
           renderDashboard();
           alert(`${importedExamsCount} deneme kaydı yüklendi; ${addedStudentsCount} kayıtsız öğrenci otomatik sisteme eklendi.`);
@@ -2213,9 +2617,14 @@
                 : (c.stat.deltaNet >= 0
                   ? `<span class="pill pill-green">ΔNet: +${c.stat.deltaNet.toFixed(2)}</span>`
                   : `<span class="pill pill-amber">ΔNet: ${c.stat.deltaNet.toFixed(2)}</span>`);
+              const donePill = c.student.actionTask
+                ? (c.student.actionCompleted
+                  ? `<span class="pill pill-green">Tamamlandı</span>`
+                  : `<span class="pill pill-amber">Bekliyor</span>`)
+                : "";
               return `
                 <div style="margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #86efac;">
-                  <strong>${escapeHtml(c.student.name)}</strong> ${dBadge}
+                  <strong>${escapeHtml(c.student.name)}</strong> ${dBadge} ${donePill}
                   ${c.student.actionTask ? `<div style="font-size:0.82rem; color:#14532d; margin-top:2px;">🎯 ${escapeHtml(c.student.actionTask)}</div>` : ""}
                 </div>
               `;
@@ -2254,14 +2663,14 @@
       }
     }
 
-    function runSummaryCommand(forcedCmd = null) {
-      const inp = document.getElementById("summaryCmdInput");
+    function runTelegramBotCommand(forcedCmd = null) {
+      const inp = document.getElementById("telegramCmdInput");
       const raw = (forcedCmd || inp?.value || "/eksikler").trim().toLowerCase();
       if (inp && forcedCmd) inp.value = forcedCmd;
 
       const targetStudents = getVisibleStudentsForCurrentView();
       const analyses = analyzeStudentsForGuidance(targetStudents);
-      const consoleEl = document.getElementById("summaryBotConsole");
+      const consoleEl = document.getElementById("telegramBotConsole");
       if (!consoleEl) return;
 
       if (raw.startsWith("/eksikler")) {
@@ -2286,12 +2695,12 @@
           })
         ].join("\n");
       } else {
-        consoleEl.textContent = "Desteklenen komutlar: /eksikler, /rapor, /bugun";
+        consoleEl.textContent = "Desteklenen yönetici komutları: /eksikler, /rapor, /bugun";
       }
     }
 
-    async function copySummaryOutput() {
-      const txt = document.getElementById("summaryBotConsole")?.textContent || "";
+    async function copyTelegramBotOutput() {
+      const txt = document.getElementById("telegramBotConsole")?.textContent || "";
       if (!txt) return;
       try {
         await navigator.clipboard.writeText(txt);
@@ -2299,6 +2708,41 @@
       } catch (_) {
         alert(txt);
       }
+    }
+
+    function recordTelegramDigestDraft() {
+      const txt = (document.getElementById("telegramBotConsole")?.textContent || "").trim();
+      if (!txt || txt.startsWith("Hazır.")) {
+        return alert("Önce /eksikler, /rapor veya /bugun komutlarından birini çalıştırın.");
+      }
+      state.telegram = state.telegram || { teacherChatId: "", history: [] };
+      state.telegram.history = state.telegram.history || [];
+      state.telegram.history.unshift({
+        time: new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }),
+        chatId: state.telegram.teacherChatId || "Tanımlanmadı",
+        preview: txt.slice(0, 120)
+      });
+      state.telegram.history = state.telegram.history.slice(0, 8);
+      saveState();
+      renderTelegramHistoryBox();
+      showNotice("Telegram özet taslağı ve zaman damgası geçmişe kaydedildi.");
+    }
+
+    function renderTelegramHistoryBox() {
+      const box = document.getElementById("telegramDispatchLogBox");
+      if (!box) return;
+      const hist = state.telegram?.history || [];
+      const chatId = state.telegram?.teacherChatId || "Henüz girilmedi";
+      if (!hist.length) {
+        box.innerHTML = `<strong>Telegram Bildirim Hazırlığı:</strong> Chat ID: <code>${escapeHtml(chatId)}</code> • Henüz kayıtlı gönderim taslağı yok.`;
+        return;
+      }
+      box.innerHTML = `
+        <strong>Telegram Bildirim Geçmişi (Chat ID: ${escapeHtml(chatId)}):</strong>
+        <ul style="margin:6px 0 0 18px; padding:0;">
+          ${hist.map(h => `<li><strong>${escapeHtml(h.time)}</strong> (${escapeHtml(h.chatId)}): ${escapeHtml(h.preview)}...</li>`).join("")}
+        </ul>
+      `;
     }
 
     function getStudentsForExport() {
@@ -2868,10 +3312,13 @@
       const deltaText = analysis.stat.deltaNet !== null
         ? `${analysis.stat.deltaNet >= 0 ? "+" : ""}${analysis.stat.deltaNet.toFixed(2)} net`
         : "Tek deneme";
+      const taskStatusText = stu.actionTask
+        ? (stu.actionCompleted ? "Tamamlandı" : "Öğrenci onayı bekleniyor")
+        : "Görev atanmamış";
 
       document.getElementById("detailGuidanceSummary").innerHTML = `
         <strong>Rehberlik Özeti:</strong> Son 7 gün ortalaması <strong>${analysis.dailyAvg7} soru/gün</strong> (Hedef farkı: <strong>${analysis.targetGap >= 0 ? "+" : ""}${analysis.targetGap}</strong>) •
-        Öncelikli Odak Dersi: <strong>${escapeHtml(weakText)}</strong> • Son ΔNet: <strong>${escapeHtml(deltaText)}</strong>
+        Öncelikli Odak Dersi: <strong>${escapeHtml(weakText)}</strong> • Son ΔNet: <strong>${escapeHtml(deltaText)}</strong> • Görev Durumu: <strong>${escapeHtml(taskStatusText)}</strong>
       `;
 
       document.getElementById("teacherSpecialNoteInput").value = stu.specialNote || "";
@@ -2922,35 +3369,43 @@
       document.getElementById("studentDetailModal").classList.add("hidden");
     }
 
-    function saveStudentSpecialNote() {
+    async function saveStudentSpecialNote() {
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
 
+      const prevAction = stu.actionTask || "";
+      const nextAction = document.getElementById("teacherActionTaskInput").value.trim();
       stu.specialNote = document.getElementById("teacherSpecialNoteInput").value.trim();
-      stu.actionTask = document.getElementById("teacherActionTaskInput").value.trim();
+      stu.actionTask = nextAction;
       stu.actionDueDate = document.getElementById("teacherActionDueInput").value || "";
+      if (nextAction !== prevAction) {
+        stu.actionCompleted = false;
+      }
       stu.noteUpdatedAt = todayStr(0);
       stu.noteAuthor = currentUser.name;
       saveState();
+      await upsertCoachingToCloud(stu);
       renderDashboard();
       showNotice(`${stu.name} için özel not ve koçluk adımı kaydedildi; öğrenci girişinde gösterilecektir.`);
       alert("Öğrenci özel notu ve koçluk aksiyonu kaydedildi.");
     }
 
-    function clearStudentSpecialNote() {
+    async function clearStudentSpecialNote() {
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
       stu.specialNote = "";
       stu.actionTask = "";
       stu.actionDueDate = "";
+      stu.actionCompleted = false;
       stu.noteUpdatedAt = "";
       stu.noteAuthor = "";
       document.getElementById("teacherSpecialNoteInput").value = "";
       document.getElementById("teacherActionTaskInput").value = "";
       document.getElementById("teacherActionDueInput").value = "";
       saveState();
+      await upsertCoachingToCloud(stu);
       renderDashboard();
       alert("Özel not ve aksiyon temizlendi.");
     }
@@ -3117,6 +3572,9 @@
         `;
       }
     }
+
+    initSupabaseClient();
+    if (supaClient) syncFromSupabase(false);
   </script>
 </body>
 </html>

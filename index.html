@@ -7,38 +7,6 @@
   <title>LGS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script> async function sendTelegramBotOutput() {
-  if (!currentUser || currentUser.role !== "teacher") {
-    return alert("Bu işlem yalnızca öğretmen / süper admin yetkisiyle yapılabilir.");
-  }
-  const text = (document.getElementById("telegramBotConsole")?.textContent || "").trim();
-  const chatId = (state.telegram?.teacherChatId || "").trim();
-
-  if (!text || text.startsWith("Hazır.")) {
-    return alert("Önce /eksikler, /rapor veya /bugun komutlarından birini çalıştırın.");
-  }
-  if (!chatId) {
-    return alert("Önce Süper Admin Ayarlar alanından Öğretmen Telegram Chat ID girin.");
-  }
-  if (!supaClient) {
-    return alert("Telegram bildirimi için önce Supabase bağlantısını aktif edin.");
-  }
-
-  try {
-    const { data, error } = await supaClient.functions.invoke("send-telegram-report", {
-      body: { chatId, text }
-    });
-    if (error || !data?.ok) {
-      throw new Error(error?.message || data?.error || "Telegram gönderimi başarısız.");
-    }
-    showNotice(`Telegram özet raporu (${chatId}) başarıyla gönderildi.`);
-    alert("Telegram özet raporu gönderildi.");
-  } catch (err) {
-    console.error("Telegram send error:", err);
-    alert(`Telegram gönderiminde hata oluştu: ${err.message}`);
-  }
-}<script>
-
   <style>
     :root {
       --bg: #f4f6fb;
@@ -859,14 +827,14 @@
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
 
+        <h4>🤖 Telegram Yönetici Bot Özeti &amp; Hızlı Komut Konsolu</h4>
         <div class="row-actions" style="margin-top:4px;">
-  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
-  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
-  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
-  <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
-  <button type="button" class="primary" onclick="sendTelegramBotOutput()">📤 Telegram'a Gönder</button>
-</div>
-
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
+          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
+          <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
+          <button type="button" class="primary" onclick="sendTelegramBotOutput()">📤 Telegram'a Gönder</button>
+        </div>
         <div style="display:flex; gap:8px; margin-top:8px;">
           <input id="telegramCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runTelegramBotCommand()" />
           <button type="button" class="primary" onclick="runTelegramBotCommand()">Çalıştır</button>
@@ -1218,7 +1186,21 @@
       };
     }
 
-    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultState();
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.teachers)) {
+          return defaultState();
+        }
+        return { ...defaultState(), ...parsed };
+      } catch (_) {
+        return defaultState();
+      }
+    }
+
+    let state = loadInitialState();
     recomputeInstitutionRanks();
     let currentUser = null;
     let supaClient = null;
@@ -1226,11 +1208,16 @@
 
     function saveState() {
       recomputeInstitutionRanks();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error("localStorage save error:", err);
+      }
     }
 
     function updateDbBadge(connected, labelText) {
       const badge = document.getElementById("dbStatusBadge");
+      if (!badge) return;
       badge.textContent = labelText || (connected ? "Supabase: Bağlı" : "Supabase: Yerel Mod");
       badge.style.background = connected ? "rgba(22, 163, 74, 0.35)" : "rgba(255, 255, 255, 0.18)";
     }
@@ -2631,6 +2618,38 @@
         showNotice("Telegram bot özet çıktısı panoya kopyalandı.");
       } catch (_) {
         alert(txt);
+      }
+    }
+
+    async function sendTelegramBotOutput() {
+      if (!currentUser || currentUser.role !== "teacher") {
+        return alert("Bu işlem yalnızca öğretmen / süper admin yetkisiyle yapılabilir.");
+      }
+      const text = (document.getElementById("telegramBotConsole")?.textContent || "").trim();
+      const chatId = (state.telegram?.teacherChatId || "").trim();
+
+      if (!text || text.startsWith("Hazır.")) {
+        return alert("Önce /eksikler, /rapor veya /bugun komutlarından birini çalıştırın.");
+      }
+      if (!chatId) {
+        return alert("Önce Süper Admin Ayarlar alanından Öğretmen Telegram Chat ID girin.");
+      }
+      if (!supaClient) {
+        return alert("Telegram bildirimi için önce Supabase bağlantısını aktif edin.");
+      }
+
+      try {
+        const { data, error } = await supaClient.functions.invoke("send-telegram-report", {
+          body: { chatId, text }
+        });
+        if (error || !data?.ok) {
+          throw new Error(error?.message || data?.error || "Telegram gönderimi başarısız.");
+        }
+        showNotice(`Telegram özet raporu (${chatId}) başarıyla gönderildi.`);
+        alert("Telegram özet raporu gönderildi.");
+      } catch (err) {
+        console.error("Telegram send error:", err);
+        alert(`Telegram gönderiminde hata oluştu: ${err.message}`);
       }
     }
 

@@ -71,6 +71,42 @@
       margin-bottom: 16px;
       box-shadow: 0 2px 10px rgba(22, 32, 51, 0.04);
     }
+    .nav-tabs-card {
+      padding: 12px 16px;
+      position: sticky;
+      top: 8px;
+      z-index: 40;
+      backdrop-filter: blur(6px);
+      background: rgba(255, 255, 255, 0.96);
+    }
+    .section-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 0;
+    }
+    .section-tab-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.88rem;
+      transition: all 0.15s ease;
+    }
+    .section-tab-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1e3a8a;
+    }
+    .section-tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+    }
     .login-card {
       max-width: 560px;
       margin: 28px auto;
@@ -250,7 +286,7 @@
       line-height: 1.4;
     }
     @media print {
-      header, #loginSection, #studentControls, #teacherControls, #teacherGuidanceCard, .no-print, button, select, input {
+      header, #loginSection, .nav-tabs-card, #studentControls, #teacherControls, #teacherGuidanceCard, .no-print, button, select, input {
         display: none !important;
       }
       body, .container, .card {
@@ -600,6 +636,24 @@
         </div>
       </div>
 
+      <!-- ROL BAZLI BÖLÜM SEKMELERİ -->
+      <div class="card nav-tabs-card">
+        <div id="teacherSectionTabs" class="section-tabs hidden">
+          <button type="button" id="secTab_guidance" class="section-tab-btn active" onclick="switchSectionTab('guidance')">🧭 Rehberlik &amp; Risk</button>
+          <button type="button" id="secTab_entry" class="section-tab-btn" onclick="switchSectionTab('entry')">📝 Soru &amp; Deneme Girişi</button>
+          <button type="button" id="secTab_reports" class="section-tab-btn" onclick="switchSectionTab('reports')">📊 Rapor &amp; Telegram</button>
+          <button type="button" id="secTab_analytics" class="section-tab-btn" onclick="switchSectionTab('analytics')">📈 Grafik, Sıralama &amp; Deneme</button>
+          <button type="button" id="secTab_admin" class="section-tab-btn" onclick="switchSectionTab('admin')">⚙️ Kullanıcı &amp; Ayarlar</button>
+        </div>
+
+        <div id="studentSectionTabs" class="section-tabs hidden">
+          <button type="button" id="stuTab_entry" class="section-tab-btn active" onclick="switchSectionTab('stu_entry')">✍️ Bugünkü Girişim</button>
+          <button type="button" id="stuTab_analytics" class="section-tab-btn" onclick="switchSectionTab('stu_analytics')">📈 Grafik &amp; Sıralama</button>
+          <button type="button" id="stuTab_exams" class="section-tab-btn" onclick="switchSectionTab('stu_exams')">📝 Denemelerim</button>
+        </div>
+      </div>
+
+      <!-- ÖĞRENCİ: BUGÜNKÜ GİRİŞ -->
       <div id="studentControls" class="card hidden">
         <h3>Günlük Soru ve Kitap Girişi</h3>
         <div id="studentCapabilitiesBox" class="info-box"></div>
@@ -630,6 +684,7 @@
         <div class="stats" id="studentStats"></div>
       </div>
 
+      <!-- ÖĞRETMEN: REHBERLİK & RİSK -->
       <div id="teacherGuidanceCard" class="card hidden">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -659,12 +714,155 @@
         </div>
       </div>
 
-      <div id="teacherControls" class="card hidden">
-        <h3>Yönetim Paneli</h3>
+      <!-- ÖĞRETMEN: SORU & DENEME GİRİŞİ -->
+      <div id="teacherEntryCard" class="card hidden">
+        <h3>📝 Soru &amp; Deneme Giriş Paneli</h3>
+        <div id="teacherEntryCapabilitiesBox" class="info-box"></div>
+
+        <h4>Geçmiş / Seçili Gün Öğrenci Kaydını Güncelle (Mentör Öğretmen / Süper Admin)</h4>
+        <div class="grid">
+          <div>
+            <label>Öğrenci</label>
+            <select id="tchEditStudent" onchange="loadTeacherDateEditor()"></select>
+          </div>
+          <div>
+            <label>Tarih</label>
+            <input id="tchEditDate" type="date" onchange="loadTeacherDateEditor()" />
+          </div>
+          <div>
+            <label>Okunan Kitap</label>
+            <input id="tchBookTitle" placeholder="Kitap adı" />
+          </div>
+          <div>
+            <label>Okunan Sayfa</label>
+            <input id="tchBookPages" type="number" min="0" max="500" value="0" />
+          </div>
+        </div>
+        <div id="tchSubjectInputs" class="grid" style="margin-top:10px;"></div>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveTeacherDateLog()">Seçili Gün Kaydını Güncelle</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+        <h4>Excel (.xlsx) ile Toplu Deneme Yükleme &amp; Şablon İndirme</h4>
+        <div class="row-actions" style="margin-top:0;">
+          <button type="button" onclick="downloadSampleExcelTemplate()">Örnek Excel Şablonu İndir (.xlsx)</button>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="max-width:300px; margin-top:0;" onchange="importExamsFromExcel(event)" />
+        </div>
+
+        <h4 style="margin-top:18px;">Yeni Deneme Sınavı Ekle — Ders Bazlı D / Y / Net &amp; Hata Etiketi</h4>
+        <div class="grid">
+          <div>
+            <label>Öğrenci</label>
+            <select id="examStudentSelect"></select>
+          </div>
+          <div>
+            <label>Deneme Adı</label>
+            <input id="examName" placeholder="Deneme adı" />
+          </div>
+          <div>
+            <label>Deneme Tarihi</label>
+            <input id="examDateInput" type="date" />
+          </div>
+          <div>
+            <label>Baskın Hata / Gözlem Etiketi</label>
+            <select id="examErrorTag">
+              <option value="Genel Değerlendirme">Genel Değerlendirme</option>
+              <option value="Dikkat / İşlem Hatası">Dikkat / İşlem Hatası</option>
+              <option value="Konu Eksiği">Konu Eksiği</option>
+              <option value="Süre Yetmedi">Süre Yetmedi</option>
+              <option value="Paragraf / Yorum Hatası">Paragraf / Yorum Hatası</option>
+            </select>
+          </div>
+        </div>
+        <div id="examSubjectInputs" class="exam-sub-grid"></div>
+        <div class="stats" id="examDraftSummary"></div>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="addExamResult()">Deneme Kaydet</button>
+        </div>
+      </div>
+
+      <!-- ÖĞRETMEN: RAPOR & TELEGRAM -->
+      <div id="teacherReportsWrapper" class="hidden">
+        <div id="teacherExportCenterCard" class="card export-center-card">
+          <div class="row-actions" style="justify-content:space-between; margin-top:0;">
+            <div>
+              <h3 style="margin:0; color:#1e3a8a;">📊 Kapsamlı Öğrenci Soru ve Deneme Çıktı Merkezi (.xlsx &amp; Yazdır)</h3>
+              <small style="color:var(--muted);">Haftalık, aylık ve tüm zamanların hem genel toplamlarını hem ders ders soru ve deneme verilerini (D / Y / Net) tek tıkla düzenli Excel veya yazdırılabilir rapor olarak dışa aktarın.</small>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <label style="margin:0;">Çıktı Kapsamı:</label>
+              <select id="exportStudentScopeSelect" style="max-width:230px; margin-top:0;">
+                <option value="VISIBLE">Mevcut Görünümdeki Öğrenciler</option>
+                <option value="ALL_STUDENTS">Tüm Kurum Öğrencileri</option>
+              </select>
+              <button type="button" onclick="window.print()">🖨️ Sayfayı Yazdır / PDF</button>
+            </div>
+          </div>
+
+          <div class="export-grid">
+            <div class="export-option-box">
+              <div>
+                <div class="export-option-title"><span>1. Tam Paket (Soru + Deneme)</span><span class="pill pill-blue">Önerilen</span></div>
+                <div class="export-option-desc">Haftalık, Aylık ve Tüm Zamanlar soru toplamları + ders ders soru sayıları + dönem bazlı ve tüm denemeler (D/Y/Net) tek çalışma kitabında.</div>
+              </div>
+              <button type="button" class="primary" onclick="exportComprehensiveMasterReport('ALL')">📥 Tam Excel Paketi İndir (.xlsx)</button>
+            </div>
+
+            <div class="export-option-box">
+              <div>
+                <div class="export-option-title"><span>2. Haftalık Soru &amp; Deneme</span><span class="pill pill-green">Son 7 Gün</span></div>
+                <div class="export-option-desc">Son 7 günün genel soru toplamı, tüm derslerin soru dağılımı, kitap sayfası ve son 7 gündeki denemelerin ders bazlı D/Y/Net dökümü.</div>
+              </div>
+              <button type="button" onclick="exportComprehensiveMasterReport('WEEK')">📥 Haftalık Çıktı Al (.xlsx)</button>
+            </div>
+
+            <div class="export-option-box">
+              <div>
+                <div class="export-option-title"><span>3. Aylık Soru &amp; Deneme</span><span class="pill pill-amber">Son 30 Gün</span></div>
+                <div class="export-option-desc">Son 30 günün genel soru toplamı, ders bazlı soru sayıları, aktif gün ortalaması ve son 30 gündeki denemelerin ders ders D/Y/Net analizi.</div>
+              </div>
+              <button type="button" onclick="exportComprehensiveMasterReport('MONTH')">📥 Aylık Çıktı Al (.xlsx)</button>
+            </div>
+
+            <div class="export-option-box">
+              <div>
+                <div class="export-option-title"><span>4. Tüm Zamanlar Arşivi</span><span class="pill pill-blue">Kümülatif</span></div>
+                <div class="export-option-desc">Sisteme girilen ilk günden bugüne tüm soru toplamları, ders ders kümülatif soru sayıları ve tüm denemelerin ders bazlı ortalamaları.</div>
+              </div>
+              <button type="button" onclick="exportComprehensiveMasterReport('ALL_TIME')">📥 Tüm Zamanlar Çıktısı (.xlsx)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="teacherTelegramCard" class="card">
+          <h4>🤖 Yönetici Özet &amp; Telegram Hazırlık Konsolu</h4>
+          <div class="row-actions" style="margin-top:4px;">
+            <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
+            <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
+            <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
+            <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
+            <button type="button" class="primary" onclick="recordTelegramDigestDraft()">📌 Telegram Gönderim Kaydı Oluştur</button>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <input id="telegramCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runTelegramBotCommand()" />
+            <button type="button" class="primary" onclick="runTelegramBotCommand()">Çalıştır</button>
+          </div>
+          <div id="telegramBotConsole" class="bot-console">Hazır. Hızlı özet almak için /eksikler, /rapor veya /bugun butonlarına tıklayın.</div>
+          <div id="telegramDispatchLogBox" class="info-box" style="margin-top:10px; margin-bottom:0;">
+            <strong>Telegram Bildirim Hazırlığı:</strong> Henüz kayıtlı gönderim taslağı yok.
+          </div>
+        </div>
+      </div>
+
+      <!-- ÖĞRETMEN: KULLANICI & AYARLAR -->
+      <div id="teacherAdminCard" class="card hidden">
+        <h3>⚙️ Kullanıcı, Kapsam ve Sistem Ayarları</h3>
         <div id="teacherCapabilitiesBox" class="info-box"></div>
 
         <div id="superAdminSettingsTab" class="hidden" style="margin-bottom:16px; padding:14px; border:1px solid var(--border); border-radius:12px; background:#f8fafc;">
-          <h4 style="margin-bottom:10px;">⚙️ Süper Admin — Ayarlar (Supabase &amp; Telegram Hazırlık)</h4>
+          <h4 style="margin-bottom:10px;">Süper Admin — Bağlantı ve Telegram Ayarları</h4>
           <div class="grid">
             <div>
               <label>Supabase Proje URL</label>
@@ -762,144 +960,10 @@
           <button type="button" class="primary" onclick="addOrUpdateStudent()">Öğrenci Ekle / Güncelle</button>
         </div>
         <div id="superAdminStudentList" style="margin-top:12px;"></div>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
-
-        <h4>Geçmiş / Seçili Gün Öğrenci Kaydını Güncelle (Mentör Öğretmen / Süper Admin)</h4>
-        <div class="grid">
-          <div>
-            <label>Öğrenci</label>
-            <select id="tchEditStudent" onchange="loadTeacherDateEditor()"></select>
-          </div>
-          <div>
-            <label>Tarih</label>
-            <input id="tchEditDate" type="date" onchange="loadTeacherDateEditor()" />
-          </div>
-          <div>
-            <label>Okunan Kitap</label>
-            <input id="tchBookTitle" placeholder="Kitap adı" />
-          </div>
-          <div>
-            <label>Okunan Sayfa</label>
-            <input id="tchBookPages" type="number" min="0" max="500" value="0" />
-          </div>
-        </div>
-        <div id="tchSubjectInputs" class="grid" style="margin-top:10px;"></div>
-        <div class="row-actions">
-          <button type="button" class="primary" onclick="saveTeacherDateLog()">Seçili Gün Kaydını Güncelle</button>
-        </div>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
-
-        <h4>Excel (.xlsx) ile Toplu Deneme Yükleme &amp; Şablon İndirme</h4>
-        <div class="row-actions" style="margin-top:0;">
-          <button type="button" onclick="downloadSampleExcelTemplate()">Örnek Excel Şablonu İndir (.xlsx)</button>
-          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="max-width:300px; margin-top:0;" onchange="importExamsFromExcel(event)" />
-        </div>
-
-        <h4 style="margin-top:18px;">Yeni Deneme Sınavı Ekle — Ders Bazlı D / Y / Net &amp; Hata Etiketi</h4>
-        <div class="grid">
-          <div>
-            <label>Öğrenci</label>
-            <select id="examStudentSelect"></select>
-          </div>
-          <div>
-            <label>Deneme Adı</label>
-            <input id="examName" placeholder="Deneme adı" />
-          </div>
-          <div>
-            <label>Deneme Tarihi</label>
-            <input id="examDateInput" type="date" />
-          </div>
-          <div>
-            <label>Baskın Hata / Gözlem Etiketi</label>
-            <select id="examErrorTag">
-              <option value="Genel Değerlendirme">Genel Değerlendirme</option>
-              <option value="Dikkat / İşlem Hatası">Dikkat / İşlem Hatası</option>
-              <option value="Konu Eksiği">Konu Eksiği</option>
-              <option value="Süre Yetmedi">Süre Yetmedi</option>
-              <option value="Paragraf / Yorum Hatası">Paragraf / Yorum Hatası</option>
-            </select>
-          </div>
-        </div>
-        <div id="examSubjectInputs" class="exam-sub-grid"></div>
-        <div class="stats" id="examDraftSummary"></div>
-        <div class="row-actions">
-          <button type="button" class="primary" onclick="addExamResult()">Deneme Kaydet</button>
-        </div>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
-
-        <h4>🤖 Yönetici Özet &amp; Telegram Hazırlık Konsolu</h4>
-        <div class="row-actions" style="margin-top:4px;">
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
-          <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
-          <button type="button" class="primary" onclick="recordTelegramDigestDraft()">📌 Telegram Gönderim Kaydı Oluştur</button>
-        </div>
-        <div style="display:flex; gap:8px; margin-top:8px;">
-          <input id="telegramCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runTelegramBotCommand()" />
-          <button type="button" class="primary" onclick="runTelegramBotCommand()">Çalıştır</button>
-        </div>
-        <div id="telegramBotConsole" class="bot-console">Hazır. Hızlı özet almak için /eksikler, /rapor veya /bugun butonlarına tıklayın.</div>
-        <div id="telegramDispatchLogBox" class="info-box" style="margin-top:10px; margin-bottom:0;">
-          <strong>Telegram Bildirim Hazırlığı:</strong> Henüz kayıtlı gönderim taslağı yok.
-        </div>
       </div>
 
-      <div id="teacherExportCenterCard" class="card export-center-card hidden">
-        <div class="row-actions" style="justify-content:space-between; margin-top:0;">
-          <div>
-            <h3 style="margin:0; color:#1e3a8a;">📊 Kapsamlı Öğrenci Soru ve Deneme Çıktı Merkezi (.xlsx &amp; Yazdır)</h3>
-            <small style="color:var(--muted);">Haftalık, aylık ve tüm zamanların hem genel toplamlarını hem ders ders soru ve deneme verilerini (D / Y / Net) tek tıkla düzenli Excel veya yazdırılabilir rapor olarak dışa aktarın.</small>
-          </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <label style="margin:0;">Çıktı Kapsamı:</label>
-            <select id="exportStudentScopeSelect" style="max-width:230px; margin-top:0;">
-              <option value="VISIBLE">Mevcut Görünümdeki Öğrenciler</option>
-              <option value="ALL_STUDENTS">Tüm Kurum Öğrencileri</option>
-            </select>
-            <button type="button" onclick="window.print()">🖨️ Sayfayı Yazdır / PDF</button>
-          </div>
-        </div>
-
-        <div class="export-grid">
-          <div class="export-option-box">
-            <div>
-              <div class="export-option-title"><span>1. Tam Paket (Soru + Deneme)</span><span class="pill pill-blue">Önerilen</span></div>
-              <div class="export-option-desc">Haftalık, Aylık ve Tüm Zamanlar soru toplamları + ders ders soru sayıları + dönem bazlı ve tüm denemeler (D/Y/Net) tek çalışma kitabında.</div>
-            </div>
-            <button type="button" class="primary" onclick="exportComprehensiveMasterReport('ALL')">📥 Tam Excel Paketi İndir (.xlsx)</button>
-          </div>
-
-          <div class="export-option-box">
-            <div>
-              <div class="export-option-title"><span>2. Haftalık Soru &amp; Deneme</span><span class="pill pill-green">Son 7 Gün</span></div>
-              <div class="export-option-desc">Son 7 günün genel soru toplamı, tüm derslerin soru dağılımı, kitap sayfası ve son 7 gündeki denemelerin ders bazlı D/Y/Net dökümü.</div>
-            </div>
-            <button type="button" onclick="exportComprehensiveMasterReport('WEEK')">📥 Haftalık Çıktı Al (.xlsx)</button>
-          </div>
-
-          <div class="export-option-box">
-            <div>
-              <div class="export-option-title"><span>3. Aylık Soru &amp; Deneme</span><span class="pill pill-amber">Son 30 Gün</span></div>
-              <div class="export-option-desc">Son 30 günün genel soru toplamı, ders bazlı soru sayıları, aktif gün ortalaması ve son 30 gündeki denemelerin ders ders D/Y/Net analizi.</div>
-            </div>
-            <button type="button" onclick="exportComprehensiveMasterReport('MONTH')">📥 Aylık Çıktı Al (.xlsx)</button>
-          </div>
-
-          <div class="export-option-box">
-            <div>
-              <div class="export-option-title"><span>4. Tüm Zamanlar Arşivi</span><span class="pill pill-blue">Kümülatif</span></div>
-              <div class="export-option-desc">Sisteme girilen ilk günden bugüne tüm soru toplamları, ders ders kümülatif soru sayıları ve tüm denemelerin ders bazlı ortalamaları.</div>
-            </div>
-            <button type="button" onclick="exportComprehensiveMasterReport('ALL_TIME')">📥 Tüm Zamanlar Çıktısı (.xlsx)</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
+      <!-- GRAFİK & SIRALAMA -->
+      <div id="analyticsChartCard" class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
             <h3 id="dailyChartTitle" style="margin:0;">Gün Gün Günlük Soru Sayısı Grafiği</h3>
@@ -923,7 +987,7 @@
         <div id="chartContainer"></div>
       </div>
 
-      <div class="card">
+      <div id="analyticsRankingCard" class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
             <h3 style="margin:0;">Günlük Ders Ders Soru Dağılımı ve Genel Sıralama</h3>
@@ -937,7 +1001,8 @@
         <div id="rankingBox"></div>
       </div>
 
-      <div class="card">
+      <!-- DENEME İSTATİSTİKLERİ -->
+      <div id="analyticsExamsCard" class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <h3 style="margin:0;">Deneme İstatistikleri</h3>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -999,7 +1064,7 @@
         action: "Son denemedeki tüm yanlış soruların kazanım analizini çıkar."
       }
     };
-    const STORAGE_KEY = "lgs_yakup_live_v2";
+    const STORAGE_KEY = "lgs_yakup_live_v3";
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -1183,6 +1248,8 @@
       return {
         dailyTarget: 80,
         activeExamTab: 1,
+        activeTeacherTab: "guidance",
+        activeStudentTab: "stu_entry",
         branches: ["8-A", "8-B"],
         students: [s1, s2, s3, s4],
         teachers: [
@@ -1199,7 +1266,7 @@
     function loadInitialState() {
       const base = defaultState();
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("lgs_yakup_live_v2");
         if (!raw) return base;
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.teachers)) {
@@ -1208,6 +1275,8 @@
         return {
           ...base,
           ...parsed,
+          activeTeacherTab: parsed.activeTeacherTab || "guidance",
+          activeStudentTab: parsed.activeStudentTab || "stu_entry",
           supabase: {
             url: parsed.supabase?.url || DEFAULT_SUPABASE_URL,
             anonKey: parsed.supabase?.anonKey || DEFAULT_SUPABASE_KEY
@@ -1232,6 +1301,71 @@
       } catch (err) {
         console.error("localStorage save error:", err);
       }
+    }
+
+    function applyActiveSectionTabs() {
+      const isTeacher = currentUser?.role === "teacher";
+      const isStudent = currentUser?.role === "student";
+
+      document.getElementById("teacherSectionTabs")?.classList.toggle("hidden", !isTeacher);
+      document.getElementById("studentSectionTabs")?.classList.toggle("hidden", !isStudent);
+
+      if (isTeacher) {
+        const tTab = state.activeTeacherTab || "guidance";
+        const tMap = {
+          guidance: "secTab_guidance",
+          entry: "secTab_entry",
+          reports: "secTab_reports",
+          analytics: "secTab_analytics",
+          admin: "secTab_admin"
+        };
+        Object.entries(tMap).forEach(([key, btnId]) => {
+          document.getElementById(btnId)?.classList.toggle("active", key === tTab);
+        });
+
+        document.getElementById("studentControls")?.classList.add("hidden");
+        document.getElementById("teacherGuidanceCard")?.classList.toggle("hidden", tTab !== "guidance");
+        document.getElementById("teacherEntryCard")?.classList.toggle("hidden", tTab !== "entry");
+        document.getElementById("teacherReportsWrapper")?.classList.toggle("hidden", tTab !== "reports");
+        document.getElementById("teacherAdminCard")?.classList.toggle("hidden", tTab !== "admin");
+
+        const showAnalytics = tTab === "analytics";
+        document.getElementById("analyticsChartCard")?.classList.toggle("hidden", !showAnalytics);
+        document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", !showAnalytics);
+        document.getElementById("analyticsExamsCard")?.classList.toggle("hidden", !showAnalytics);
+      } else if (isStudent) {
+        const sTab = state.activeStudentTab || "stu_entry";
+        const sMap = {
+          stu_entry: "stuTab_entry",
+          stu_analytics: "stuTab_analytics",
+          stu_exams: "stuTab_exams"
+        };
+        Object.entries(sMap).forEach(([key, btnId]) => {
+          document.getElementById(btnId)?.classList.toggle("active", key === sTab);
+        });
+
+        document.getElementById("teacherGuidanceCard")?.classList.add("hidden");
+        document.getElementById("teacherEntryCard")?.classList.add("hidden");
+        document.getElementById("teacherReportsWrapper")?.classList.add("hidden");
+        document.getElementById("teacherAdminCard")?.classList.add("hidden");
+
+        document.getElementById("studentControls")?.classList.toggle("hidden", sTab !== "stu_entry");
+        document.getElementById("analyticsChartCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
+        document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
+        document.getElementById("analyticsExamsCard")?.classList.toggle("hidden", sTab !== "stu_exams");
+      }
+    }
+
+    function switchSectionTab(tabKey) {
+      if (!currentUser) return;
+      if (currentUser.role === "teacher") {
+        state.activeTeacherTab = tabKey;
+      } else if (currentUser.role === "student") {
+        state.activeStudentTab = tabKey;
+      }
+      saveState();
+      applyActiveSectionTabs();
+      renderDashboard();
     }
 
     function updateDbBadge(connected, labelText) {
@@ -1640,6 +1774,12 @@
           ? `<strong>Süper Admin Yetkileri:</strong> Ayarlar sekmesinden Supabase ve Telegram ayarlarını yönetebilir, öğretmen ve öğrenci hesabı ekleyebilir/silebilir, şifre sıfırlayabilir, rehberlik/risk panosunu kullanabilir ve öğrenciye tıklayarak özel not/aksiyon atayabilirsiniz.`
           : `<strong>Öğretmen Yetkileri:</strong> Rehberlik ve karar destek panosundan erken uyarıları izleyebilir, tüm öğrencileri veya kendi mentör öğrencilerinizi görüntüleyebilir, kendi mentör öğrencilerinizde kayıt/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu atayabilirsiniz.`;
       }
+
+      const entryBox = document.getElementById("teacherEntryCapabilitiesBox");
+      if (entryBox) {
+        entryBox.innerHTML =
+          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrenci ve tarih için soru/kitap kaydını güncelleyebilir, tekil ders bazlı (D/Y/Net) deneme ekleyebilir veya şablon Excel (.xlsx) ile toplu deneme yükleyebilirsiniz.`;
+      }
     }
 
     async function afterLogin() {
@@ -1661,13 +1801,11 @@
 
       const isTeacher = currentUser.role === "teacher";
       const isSuperAdmin = isTeacher && !!currentUser.superAdmin;
-      document.getElementById("studentControls").classList.toggle("hidden", currentUser.role !== "student");
-      document.getElementById("teacherGuidanceCard").classList.toggle("hidden", !isTeacher);
-      document.getElementById("teacherControls").classList.toggle("hidden", !isTeacher);
-      document.getElementById("teacherExportCenterCard")?.classList.toggle("hidden", !isTeacher);
       document.getElementById("chartStudentPickerWrap")?.classList.toggle("hidden", !isTeacher);
       document.getElementById("superAdminSettingsTab").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
+
+      applyActiveSectionTabs();
 
       const bdInp = document.getElementById("breakdownDateInput");
       if (bdInp && !bdInp.value) bdInp.value = todayStr(-1);

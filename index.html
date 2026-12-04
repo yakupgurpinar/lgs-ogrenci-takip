@@ -636,7 +636,6 @@
         </div>
       </div>
 
-      <!-- ROL BAZLI BÖLÜM SEKMELERİ -->
       <div class="card nav-tabs-card">
         <div id="teacherSectionTabs" class="section-tabs hidden">
           <button type="button" id="secTab_guidance" class="section-tab-btn active" onclick="switchSectionTab('guidance')">🧭 Rehberlik &amp; Risk</button>
@@ -653,7 +652,6 @@
         </div>
       </div>
 
-      <!-- ÖĞRENCİ: BUGÜNKÜ GİRİŞ -->
       <div id="studentControls" class="card hidden">
         <h3>Günlük Soru ve Kitap Girişi</h3>
         <div id="studentCapabilitiesBox" class="info-box"></div>
@@ -684,7 +682,6 @@
         <div class="stats" id="studentStats"></div>
       </div>
 
-      <!-- ÖĞRETMEN: REHBERLİK & RİSK -->
       <div id="teacherGuidanceCard" class="card hidden">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -714,7 +711,6 @@
         </div>
       </div>
 
-      <!-- ÖĞRETMEN: SORU & DENEME GİRİŞİ -->
       <div id="teacherEntryCard" class="card hidden">
         <h3>📝 Soru &amp; Deneme Giriş Paneli</h3>
         <div id="teacherEntryCapabilitiesBox" class="info-box"></div>
@@ -783,7 +779,6 @@
         </div>
       </div>
 
-      <!-- ÖĞRETMEN: RAPOR & TELEGRAM -->
       <div id="teacherReportsWrapper" class="hidden">
         <div id="teacherExportCenterCard" class="card export-center-card">
           <div class="row-actions" style="justify-content:space-between; margin-top:0;">
@@ -856,7 +851,6 @@
         </div>
       </div>
 
-      <!-- ÖĞRETMEN: KULLANICI & AYARLAR -->
       <div id="teacherAdminCard" class="card hidden">
         <h3>⚙️ Kullanıcı, Kapsam ve Sistem Ayarları</h3>
         <div id="teacherCapabilitiesBox" class="info-box"></div>
@@ -962,7 +956,6 @@
         <div id="superAdminStudentList" style="margin-top:12px;"></div>
       </div>
 
-      <!-- GRAFİK & SIRALAMA -->
       <div id="analyticsChartCard" class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
@@ -970,18 +963,20 @@
             <small style="color:var(--muted);">Soru sayıları dikey sütunlarda, tarihler yatay eksende gösterilir.</small>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <div id="chartStudentPickerWrap" class="hidden" style="display:flex; gap:6px; align-items:center;">
-              <label for="chartStudentSelect" style="margin:0;">Öğrenci:</label>
-              <select id="chartStudentSelect" style="max-width:210px; margin-top:0;" onchange="renderDashboard()"></select>
+            <div id="chartStudentPickerWrap" class="hidden" style="display:flex; gap:6px; align-items:center; flex-wrap:nowrap;">
+              <label for="chartStudentSelect" style="margin:0; white-space:nowrap;">Öğrenci:</label>
+              <select id="chartStudentSelect" style="width:175px; max-width:175px; margin-top:0;" onchange="renderDashboard()"></select>
             </div>
-            <select id="periodSelect" style="max-width:190px; margin-top:0;" onchange="renderDashboard()">
-              <option value="week">Son 1 Hafta (7 Gün)</option>
-              <option value="14">Son 14 Gün</option>
-              <option value="month">Son 1 Ay (30 Gün)</option>
-              <option value="custom">Son N Gün</option>
-            </select>
-            <label style="margin:0;">N:</label>
-            <input id="customDaysInput" type="number" min="1" max="120" value="10" style="max-width:74px; margin-top:0;" oninput="renderDashboard()" />
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:nowrap;">
+              <select id="periodSelect" style="width:138px; max-width:138px; margin-top:0;" onchange="renderDashboard()">
+                <option value="week">Son 1 Hafta (7 Gün)</option>
+                <option value="14">Son 14 Gün</option>
+                <option value="month">Son 1 Ay (30 Gün)</option>
+                <option value="custom">Son N Gün</option>
+              </select>
+              <label for="customDaysInput" style="margin:0; white-space:nowrap;">N:</label>
+              <input id="customDaysInput" type="number" min="1" max="120" value="10" style="width:68px; max-width:68px; margin-top:0;" oninput="renderDashboard()" />
+            </div>
           </div>
         </div>
         <div id="chartContainer"></div>
@@ -1001,7 +996,6 @@
         <div id="rankingBox"></div>
       </div>
 
-      <!-- DENEME İSTATİSTİKLERİ -->
       <div id="analyticsExamsCard" class="card">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <h3 style="margin:0;">Deneme İstatistikleri</h3>

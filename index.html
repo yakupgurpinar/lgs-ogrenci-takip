@@ -1239,8 +1239,10 @@
         return;
       }
       try {
-        const [brRes, logRes, exRes] = await Promise.all([
+        const [brRes, profRes, coachRes, logRes, exRes] = await Promise.all([
           supaClient.from("branches").select("name").order("name"),
+          supaClient.from("profiles").select("*"),
+          supaClient.from("student_coaching").select("*"),
           supaClient.from("daily_logs").select("*").order("log_date", { ascending: false }),
           supaClient.from("exam_results").select("*").order("exam_date", { ascending: false })
         ]);
@@ -1248,6 +1250,63 @@
         if (brRes.data?.length) {
           state.branches = Array.from(new Set([...state.branches, ...brRes.data.map(b => b.name)]));
         }
+
+        if (profRes.data?.length) {
+          profRes.data.forEach(p => {
+            if (p.role === "teacher") {
+              const existingT = state.teachers.find(t => t.username === p.username);
+              if (existingT) {
+                existingT.name = p.full_name || existingT.name;
+                existingT.superAdmin = Boolean(p.is_super_admin || existingT.superAdmin);
+              } else {
+                state.teachers.push({
+                  id: p.id || ("t_" + p.username),
+                  username: p.username,
+                  password: "123",
+                  name: p.full_name || p.username,
+                  superAdmin: Boolean(p.is_super_admin)
+                });
+              }
+            } else if (p.role === "student") {
+              const existingS = state.students.find(s => s.username === p.username);
+              if (existingS) {
+                existingS.studentNo = p.student_no || existingS.studentNo;
+                existingS.name = p.full_name || existingS.name;
+                existingS.branch = p.branch || existingS.branch;
+                existingS.mentorUsername = p.mentor_username || existingS.mentorUsername;
+              } else {
+                state.students.push({
+                  id: p.id || ("s_" + p.username),
+                  studentNo: p.student_no || "",
+                  username: p.username,
+                  password: "123",
+                  name: p.full_name || p.username,
+                  branch: p.branch || "8-A",
+                  mentorUsername: p.mentor_username || "yakup",
+                  specialNote: "",
+                  actionTask: "",
+                  actionDueDate: "",
+                  noteUpdatedAt: "",
+                  noteAuthor: ""
+                });
+              }
+            }
+          });
+        }
+
+        if (coachRes.data?.length) {
+          coachRes.data.forEach(c => {
+            const stu = state.students.find(s => s.username === c.student_username);
+            if (stu) {
+              stu.specialNote = c.special_note || "";
+              stu.actionTask = c.action_task || "";
+              stu.actionDueDate = c.action_due_date || "";
+              stu.noteUpdatedAt = c.note_updated_at || "";
+              stu.noteAuthor = c.note_author || "";
+            }
+          });
+        }
+
         if (logRes.data) {
           state.logs = logRes.data.map(r => {
             const stu = state.students.find(s => s.username === r.student_username);
@@ -1301,7 +1360,7 @@
 
     async function upsertLogToCloud(student, dateStr, counts, bookTitle, bookPages) {
       if (!supaClient) return;
-      await supaClient.from("daily_logs").upsert({
+      const { error } = await supaClient.from("daily_logs").upsert({
         student_username: student.username,
         student_name: student.name,
         branch: student.branch,
@@ -1311,6 +1370,46 @@
         counts,
         updated_at: new Date().toISOString()
       }, { onConflict: "student_username,log_date" });
+      if (error) console.error("daily_logs upsert error:", error);
+    }
+
+    async function upsertExamToCloud(examObj) {
+      if (!supaClient) return;
+      const { error } = await supaClient.from("exam_results").upsert({
+        id: examObj.id,
+        student_username: examObj.username,
+        student_name: examObj.studentName,
+        branch: examObj.branch,
+        exam_name: examObj.name,
+        exam_date: examObj.date,
+        error_tag: examObj.errorTag || "Genel Değerlendirme",
+        subject_details: examObj.subjects || {},
+        correct_count: examObj.correct,
+        wrong_count: examObj.wrong,
+        net_total: examObj.net,
+        estimated_score: examObj.score
+      }, { onConflict: "student_username,exam_name,exam_date" });
+      if (error) console.error("exam_results upsert error:", error);
+    }
+
+    async function deleteExamFromCloud(examId) {
+      if (!supaClient) return;
+      const { error } = await supaClient.from("exam_results").delete().eq("id", examId);
+      if (error) console.error("exam_results delete error:", error);
+    }
+
+    async function upsertCoachingToCloud(stu) {
+      if (!supaClient || !stu) return;
+      const { error } = await supaClient.from("student_coaching").upsert({
+        student_username: stu.username,
+        special_note: stu.specialNote || "",
+        action_task: stu.actionTask || "",
+        action_due_date: stu.actionDueDate || "",
+        note_updated_at: stu.noteUpdatedAt || "",
+        note_author: stu.noteAuthor || "",
+        updated_at: new Date().toISOString()
+      }, { onConflict: "student_username" });
+      if (error) console.error("student_coaching upsert error:", error);
     }
 
     function showNotice(msg) {
@@ -1624,7 +1723,7 @@
       return String(student.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase();
     }
 
-    function addTeacherAccount() {
+    async function addTeacherAccount() {
       if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
         return alert("Yeni öğretmen hesabı ekleme yetkisi Süper Admin'e aittir.");
       }
@@ -1635,14 +1734,27 @@
       if (state.teachers.some(t => t.username.toLowerCase() === username)) {
         return alert("Bu kullanıcı adı zaten kayıtlı.");
       }
-      state.teachers.push({
+      const newTeacher = {
         id: "t_" + Date.now(),
         username,
         password,
         name,
         superAdmin: false
-      });
+      };
+      state.teachers.push(newTeacher);
       saveState();
+      if (supaClient) {
+        try {
+          await supaClient.from("profiles").upsert({
+            username: newTeacher.username,
+            role: "teacher",
+            full_name: newTeacher.name,
+            is_super_admin: false
+          }, { onConflict: "username" });
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       document.getElementById("newTchName").value = "";
       document.getElementById("newTchUser").value = "";
@@ -1703,6 +1815,7 @@
       const mentorUsername = document.getElementById("newStuMentor").value;
       if (!name) return alert("Lütfen öğrenci adı soyadı girin.");
 
+      let targetStu = null;
       let existing = state.students.find(s => (stuNo && String(s.studentNo) === stuNo) || s.name.toLowerCase() === name.toLowerCase());
       if (existing) {
         if (!canTeacherEditStudent(existing)) {
@@ -1712,10 +1825,11 @@
         existing.name = name;
         existing.branch = branch;
         existing.mentorUsername = mentorUsername;
+        targetStu = existing;
       } else {
         const baseUser = name.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi, "").slice(0, 12) || ("ogr" + (state.students.length + 1));
         const finalNo = stuNo || String(100 + state.students.length + 1);
-        state.students.push({
+        targetStu = {
           id: "s_" + Date.now(),
           studentNo: finalNo,
           username: baseUser + "_" + finalNo,
@@ -1728,10 +1842,26 @@
           actionDueDate: "",
           noteUpdatedAt: "",
           noteAuthor: ""
-        });
+        };
+        state.students.push(targetStu);
       }
 
       saveState();
+      if (supaClient && targetStu) {
+        try {
+          await supaClient.from("profiles").upsert({
+            username: targetStu.username,
+            role: "student",
+            full_name: targetStu.name,
+            student_no: targetStu.studentNo || "",
+            branch: targetStu.branch || "8-A",
+            mentor_username: targetStu.mentorUsername || "yakup",
+            is_super_admin: false
+          }, { onConflict: "username" });
+        } catch (err) {
+          console.error(err);
+        }
+      }
       populateTeacherSelectors();
       renderDashboard();
       alert("Öğrenci kaydı işlendi.");
@@ -1870,6 +2000,7 @@
         try {
           await Promise.all([
             supaClient.from("profiles").delete().eq("username", stu.username),
+            supaClient.from("student_coaching").delete().eq("student_username", stu.username),
             supaClient.from("daily_logs").delete().eq("student_username", stu.username),
             supaClient.from("exam_results").delete().eq("student_username", stu.username)
           ]);
@@ -2074,6 +2205,7 @@
       else state.exams.push(newExam);
 
       saveState();
+      await upsertExamToCloud(newExam);
       renderDashboard();
       alert(`Deneme kaydedildi: ${payload.net.toFixed(2)} Net • Tahmini Puan: ${payload.score.toFixed(2)} • Kurum Sırası: ${newExam.institutionRank}`);
     }
@@ -2087,6 +2219,7 @@
       }
       state.exams = state.exams.filter(e => e.id !== id);
       saveState();
+      await deleteExamFromCloud(id);
       renderDashboard();
     }
 
@@ -2111,7 +2244,7 @@
       if (!file || !window.XLSX) return;
 
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         try {
           const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: "array" });
@@ -2135,6 +2268,7 @@
           const today = todayStr(0);
           let addedStudentsCount = 0;
           let importedExamsCount = 0;
+          const importedItems = [];
 
           for (let r = headerRowIdx + 1; r < aoa.length; r++) {
             const row = aoa[r] || [];
@@ -2183,10 +2317,32 @@
             const exItem = { id: exIdx >= 0 ? state.exams[exIdx].id : ("ex_xl_" + stu.id + "_" + r), ...payload };
             if (exIdx >= 0) state.exams[exIdx] = exItem;
             else state.exams.push(exItem);
+            importedItems.push(exItem);
             importedExamsCount++;
           }
 
           saveState();
+          if (supaClient && importedItems.length) {
+            try {
+              await supaClient.from("branches").upsert(state.branches.map(name => ({ name })), { onConflict: "name" });
+              await supaClient.from("exam_results").upsert(importedItems.map(exObj => ({
+                id: exObj.id,
+                student_username: exObj.username,
+                student_name: exObj.studentName,
+                branch: exObj.branch,
+                exam_name: exObj.name,
+                exam_date: exObj.date,
+                error_tag: exObj.errorTag || "Excel Toplu Yükleme",
+                subject_details: exObj.subjects || {},
+                correct_count: exObj.correct,
+                wrong_count: exObj.wrong,
+                net_total: exObj.net,
+                estimated_score: exObj.score
+              })), { onConflict: "student_username,exam_name,exam_date" });
+            } catch (err) {
+              console.error(err);
+            }
+          }
           populateTeacherSelectors();
           renderDashboard();
           alert(`${importedExamsCount} deneme kaydı yüklendi; ${addedStudentsCount} kayıtsız öğrenci otomatik sisteme eklendi.`);
@@ -3066,7 +3222,7 @@
       document.getElementById("studentDetailModal").classList.add("hidden");
     }
 
-    function saveStudentSpecialNote() {
+    async function saveStudentSpecialNote() {
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
@@ -3077,12 +3233,13 @@
       stu.noteUpdatedAt = todayStr(0);
       stu.noteAuthor = currentUser.name;
       saveState();
+      await upsertCoachingToCloud(stu);
       renderDashboard();
       showNotice(`${stu.name} için özel not ve koçluk adımı kaydedildi; öğrenci girişinde gösterilecektir.`);
       alert("Öğrenci özel notu ve koçluk aksiyonu kaydedildi.");
     }
 
-    function clearStudentSpecialNote() {
+    async function clearStudentSpecialNote() {
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
@@ -3095,6 +3252,7 @@
       document.getElementById("teacherActionTaskInput").value = "";
       document.getElementById("teacherActionDueInput").value = "";
       saveState();
+      await upsertCoachingToCloud(stu);
       renderDashboard();
       alert("Özel not ve aksiyon temizlendi.");
     }

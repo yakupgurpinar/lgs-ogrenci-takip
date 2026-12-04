@@ -827,13 +827,14 @@
 
         <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
 
-        <h4>🤖 Telegram Yönetici Bot Özeti &amp; Hızlı Komut Konsolu</h4>
         <div class="row-actions" style="margin-top:4px;">
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
-          <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
-          <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
-        </div>
+  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
+  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
+  <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
+  <button type="button" onclick="copyTelegramBotOutput()">Bot Çıktısını Kopyala</button>
+  <button type="button" class="primary" onclick="sendTelegramBotOutput()">📤 Telegram'a Gönder</button>
+</div>
+
         <div style="display:flex; gap:8px; margin-top:8px;">
           <input id="telegramCmdInput" placeholder="Komut yazın: /eksikler, /rapor veya /bugun" style="margin-top:0;" onkeydown="if(event.key==='Enter') runTelegramBotCommand()" />
           <button type="button" class="primary" onclick="runTelegramBotCommand()">Çalıştır</button>

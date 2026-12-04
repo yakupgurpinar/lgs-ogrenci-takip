@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f4f6fb" />
-  <title>LGS & YKS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
+  <title>LGS &amp; YKS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -89,7 +89,7 @@
       border: 1px solid var(--border);
       background: #f8fafc;
       color: var(--text);
-      padding: 9px 14px;
+      padding: 10px 15px;
       border-radius: 10px;
       cursor: pointer;
       font-weight: 700;
@@ -138,11 +138,11 @@
     .sub-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; transition: border-color 0.15s ease, background-color 0.15s ease; }
     .sub-box.limit-exceeded { background: #fef2f2; border-color: #ef4444; }
     .sub-limit-warn { margin-top: 6px; font-size: 0.78rem; font-weight: 600; color: #b91c1c; }
-    .quick-add-row { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+    .quick-add-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
     .quick-add-btn {
-      padding: 3px 8px;
-      font-size: 0.74rem;
-      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      border-radius: 7px;
       background: #eff6ff;
       color: #1d4ed8;
       border: 1px solid #bfdbfe;
@@ -152,7 +152,7 @@
     .progress-wrap {
       background: #e2e8f0;
       border-radius: 999px;
-      height: 10px;
+      height: 11px;
       overflow: hidden;
       margin-top: 6px;
     }
@@ -166,10 +166,11 @@
       border: 1px solid var(--border);
       background: #ffffff;
       color: var(--text);
-      padding: 8px 14px;
+      padding: 9px 14px;
       border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
+      min-height: 38px;
     }
     .tab-btn:hover, button:hover { background: #f1f5f9; }
     .tab-btn.active, button.primary {
@@ -186,7 +187,7 @@
       background: #eff6ff;
       color: #1d4ed8;
       border-color: #bfdbfe;
-      padding: 5px 10px;
+      padding: 6px 11px;
       font-size: 0.82rem;
     }
     button.link-btn:hover { background: #dbeafe; }
@@ -194,11 +195,16 @@
       background: #f1f5f9;
       color: #1e3a8a;
       border-color: #cbd5e1;
-      padding: 5px 10px;
-      font-size: 0.8rem;
+      padding: 6px 12px;
+      font-size: 0.82rem;
       border-radius: 999px;
     }
     button.chip-btn:hover { background: #e2e8f0; }
+    button.chip-btn.active {
+      background: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
@@ -207,6 +213,13 @@
       margin-top: 4px;
       background: #ffffff;
       color: var(--text);
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: var(--success);
     }
     textarea { min-height: 80px; resize: vertical; }
     input[readonly] { background: #f8fafc; color: var(--muted); cursor: not-allowed; }
@@ -229,6 +242,14 @@
       border-radius: 10px;
       margin-bottom: 14px;
       font-size: 0.88rem;
+    }
+    .today-focus-strip {
+      background: linear-gradient(135deg, #eff6ff, #f0fdf4);
+      border: 1px solid #93c5fd;
+      border-left: 5px solid #2563eb;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
     }
     .risk-card {
       background: #fef2f2;
@@ -260,10 +281,10 @@
     .pill-green { background: #dcfce7; color: #166534; }
     .pill-blue { background: #dbeafe; color: #1e40af; }
     .pill-purple { background: #f3e8ff; color: #6b21a8; }
-    .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: 12px; }
+    .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); margin-top: 12px; }
     .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .stat-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
-    .table-wrap { overflow-x: auto; }
+    .stat-num { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.85rem; background: #ffffff; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px 7px; text-align: left; vertical-align: top; }
     .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
@@ -431,7 +452,7 @@
     .modal-card {
       background: #ffffff;
       border-radius: 14px;
-      max-width: 780px;
+      max-width: 820px;
       width: 100%;
       max-height: 90vh;
       overflow-y: auto;
@@ -493,9 +514,13 @@
       <small id="loginNoteMeta" style="color:var(--muted); display:block; margin-bottom:12px;"></small>
       <div id="loginNoteBody" class="note-banner"></div>
       <div id="loginActionBox" class="alert-box hidden"></div>
+      <div style="margin-bottom:12px;">
+        <label>Öğretmene Kısa Geri Bildirim / Takıldığım Yer (İsteğe Bağlı)</label>
+        <input id="modalStudentFeedbackInput" placeholder="Örn: Paragrafta hızlandım ama 2 testte zorlandım" />
+      </div>
       <div class="row-actions" style="justify-content:flex-end; margin-top:0;">
-        <button type="button" class="success" onclick="markStudentActionCompleted(true)">✅ Görevi Tamamladım</button>
-        <button type="button" class="primary" onclick="closeStudentLoginNoteModal()">Notu Okudum</button>
+        <button type="button" class="success" onclick="markStudentActionCompleted(true)">✅ Görevi Tamamladım &amp; Gönder</button>
+        <button type="button" class="primary" onclick="closeStudentLoginNoteModal(true)">Notu Okudum</button>
       </div>
     </div>
   </div>
@@ -527,6 +552,7 @@
       </div>
 
       <div id="detailGuidanceSummary" class="info-box" style="margin-top:12px; margin-bottom:0;"></div>
+      <div id="detailStudentFeedbackBox" class="alert-box hidden" style="margin-top:10px; margin-bottom:0;"></div>
 
       <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
         <h4 style="margin-bottom:6px;">Hazır Koçluk Şablonları (Tek Tıkla Uygula)</h4>
@@ -672,12 +698,14 @@
 
         <div id="studentSectionTabs" class="section-tabs hidden">
           <button type="button" id="stuTab_entry" class="section-tab-btn active" onclick="switchSectionTab('stu_entry')">✍️ Bugünkü Girişim</button>
+          <button type="button" id="stuTab_coach" class="section-tab-btn" onclick="switchSectionTab('stu_coach')">🎯 Hedef, Tekrar &amp; Check-in</button>
           <button type="button" id="stuTab_analytics" class="section-tab-btn" onclick="switchSectionTab('stu_analytics')">📈 Grafik &amp; Sıralama</button>
           <button type="button" id="stuTab_exams" class="section-tab-btn" onclick="switchSectionTab('stu_exams')">📝 Denemelerim</button>
         </div>
       </div>
 
       <div id="studentControls" class="card hidden">
+        <div id="studentTodayFocusStrip" class="today-focus-strip"></div>
         <h3 id="studentEntryHeader">Günlük Soru ve Kitap Girişi</h3>
         <div id="studentCapabilitiesBox" class="info-box"></div>
         <div id="studentWeeklyActionBanner" class="alert-box hidden"></div>
@@ -734,11 +762,72 @@
         </div>
       </div>
 
+      <div id="studentCoachCard" class="card hidden">
+        <h3>🎯 Kişisel Hedef Net, Yanlış Tekrar Döngüsü &amp; Haftalık Check-in</h3>
+        <div class="grid">
+          <div class="focus-card">
+            <h4 style="color:#1e3a8a; margin-bottom:8px;">1. Kişisel Hedef Net &amp; Hedef Okul/Bölüm</h4>
+            <div class="grid">
+              <div>
+                <label>Yıl Sonu Hedef Okul / Bölüm</label>
+                <input id="stuTargetGoalLabel" placeholder="Örn: Ankara Fen Lisesi / İTÜ Bilgisayar" />
+              </div>
+              <div>
+                <label>Hedef Net (LGS / TYT)</label>
+                <input id="stuTargetNetInput" type="number" step="0.5" min="0" max="200" placeholder="Örn: 82 veya 105" />
+              </div>
+            </div>
+            <div id="stuTargetGapSummary" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
+          </div>
+
+          <div class="mentor-card">
+            <h4 style="color:#166534; margin-bottom:8px;">2. Haftalık 2 Dakikalık Öz-Değerlendirme &amp; Öğretmen Mesajı</h4>
+            <div style="margin-bottom:8px;">
+              <label>Bu hafta en iyi yaptığım şey</label>
+              <input id="stuCheckinBestInput" placeholder="Örn: Her gün 25 paragraf çözüp hedefimi tutturdum" />
+            </div>
+            <div style="margin-bottom:8px;">
+              <label>En çok zorlandığım ders / konu</label>
+              <input id="stuCheckinHardInput" placeholder="Örn: Matematik yeni nesil problemler / AYT Fizik" />
+            </div>
+            <div>
+              <label>Gelecek hafta hedefim / Öğretmene Notum</label>
+              <input id="stuFeedbackSelfInput" placeholder="Örn: Haftaya 2 branş denemesi ekleyeceğim" />
+            </div>
+          </div>
+        </div>
+
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveStudentSelfGrowth()">Hedef &amp; Öz-Değerlendirmeyi Kaydet</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+        <h4>3. Yanlış &amp; Boş Soru Tekrar Döngüsü (24 Saat – 7 Gün – 21 Gün)</h4>
+        <small style="color:var(--muted); display:block; margin-bottom:10px;">
+          Unutma eğrisini kırmak için yanlış yaptığınız konuları ekleyip 1. gün, 7. gün ve 21. gün tekrarlarınızı işaretleyin.
+        </small>
+        <div class="grid">
+          <div>
+            <label>Ders</label>
+            <select id="stuMistakeSubjectSelect"></select>
+          </div>
+          <div>
+            <label>Konu / Deneme Adı</label>
+            <input id="stuMistakeTopicInput" placeholder="Örn: Özdebir - Üslü İfadeler / Paragraf Ana Düşünce" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button type="button" class="success" style="width:100%;" onclick="addStudentMistakeReviewItem()">+ Tekrar Listesine Ekle</button>
+          </div>
+        </div>
+        <div id="stuMistakeReviewTable" style="margin-top:10px;"></div>
+      </div>
+
       <div id="teacherGuidanceCard" class="card hidden">
         <div class="row-actions" style="justify-content:space-between; margin-top:0;">
           <div>
             <h3 style="margin:0;">🧭 Öğretmen Rehberlik ve Karar Destek Panosu</h3>
-            <small style="color:var(--muted);">LGS &amp; YKS erken uyarı sinyalleri, ders bazlı net kayıp analizi ve haftalık mentörlük aksiyon özeti</small>
+            <small style="color:var(--muted);">LGS &amp; YKS erken uyarı sinyalleri, hızlı durum filtreleri, iki yönlü iletişim ve haftalık mentörlük özeti</small>
           </div>
           <div class="row-actions" style="margin-top:0;">
             <select id="guidanceTrackFilter" style="max-width:170px; margin-top:0;" onchange="syncTrackFilter(this.value)">
@@ -748,6 +837,15 @@
             </select>
             <button type="button" class="primary" onclick="copyWeeklyMentorSummary()">📋 Haftalık Mentör Özeti Kopyala</button>
           </div>
+        </div>
+
+        <div class="row-actions" style="margin-top:10px;">
+          <strong style="font-size:0.84rem; color:var(--muted);">Hızlı Durum Filtresi:</strong>
+          <button type="button" id="qFilter_ALL" class="chip-btn active" onclick="setGuidanceQuickFilter('ALL')">Tümü</button>
+          <button type="button" id="qFilter_MISSING" class="chip-btn" onclick="setGuidanceQuickFilter('MISSING')">⏱️ Bugün Eksik</button>
+          <button type="button" id="qFilter_RISK" class="chip-btn" onclick="setGuidanceQuickFilter('RISK')">⚠️ Riskli</button>
+          <button type="button" id="qFilter_PENDING_TASK" class="chip-btn" onclick="setGuidanceQuickFilter('PENDING_TASK')">🎯 Görevi Bekleyen</button>
+          <button type="button" id="qFilter_HAS_FEEDBACK" class="chip-btn" onclick="setGuidanceQuickFilter('HAS_FEEDBACK')">💬 Öğrenci Notu / Check-in Olanlar</button>
         </div>
 
         <div class="info-box" style="margin-top:12px;">
@@ -767,7 +865,7 @@
           </div>
 
           <div class="mentor-card">
-            <h4 style="color:#166534; margin-bottom:8px;">✅ Aktif Koçluk Görevleri &amp; ΔNet</h4>
+            <h4 style="color:#166534; margin-bottom:8px;">✅ Aktif Koçluk, Okunma &amp; Öğrenci Geri Bildirimi</h4>
             <div id="activeCoachingList" style="font-size:0.86rem;"></div>
           </div>
         </div>
@@ -809,7 +907,7 @@
           <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="max-width:300px; margin-top:0;" onchange="importExamsFromExcel(event)" />
         </div>
 
-        <h4 style="margin-top:18px;">Yeni Deneme Sınavı Ekle — LGS / TYT / AYT Ders Bazlı D / Y / Net</h4>
+        <h4 style="margin-top:18px;">Yeni Deneme Sınavı Ekle — LGS / TYT / AYT (SAY / EA / SÖZ)</h4>
         <div class="grid">
           <div>
             <label>Öğrenci</label>
@@ -820,6 +918,14 @@
             <select id="yksExamTypeSelect" onchange="initExamSubjectForm()">
               <option value="TYT">TYT Denemesi (120 Soru)</option>
               <option value="AYT">AYT Denemesi (80 Soru)</option>
+            </select>
+          </div>
+          <div id="yksExamFieldWrap" class="hidden">
+            <label>YKS Alan Seçimi (AYT Odak)</label>
+            <select id="yksExamFieldSelect" onchange="initExamSubjectForm()">
+              <option value="SAY">Sayısal (SAY)</option>
+              <option value="EA">Eşit Ağırlık (EA)</option>
+              <option value="SOZ">Sözel (SÖZ)</option>
             </select>
           </div>
           <div>
@@ -905,8 +1011,13 @@
         </div>
 
         <div id="teacherTelegramCard" class="card">
-          <h4>🤖 Yönetici Özet &amp; Telegram Hazırlık Konsolu</h4>
+          <h4>🤖 Yönetici Özet &amp; Telegram Hazırlık Konsolu (Kademe Filtreli)</h4>
           <div class="row-actions" style="margin-top:4px;">
+            <select id="telegramTrackSelect" style="max-width:170px; margin-top:0;" onchange="syncTrackFilter(this.value)">
+              <option value="ALL">Tüm Kademeler</option>
+              <option value="LGS">Sadece LGS</option>
+              <option value="YKS">Sadece YKS</option>
+            </select>
             <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/eksikler')">/eksikler (Kayıt Girmeyenler &amp; Risk)</button>
             <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/rapor')">/rapor (Haftalık Şube &amp; Gelişim Özeti)</button>
             <button type="button" class="chip-btn" onclick="runTelegramBotCommand('/bugun')">/bugun (Bugünkü Giriş Durumu)</button>
@@ -1021,9 +1132,17 @@
         <div class="grid" style="margin-top:12px;">
           <div>
             <label>Kademe</label>
-            <select id="newStuTrack">
+            <select id="newStuTrack" onchange="toggleNewStudentFieldSelector()">
               <option value="LGS">LGS</option>
               <option value="YKS">YKS</option>
+            </select>
+          </div>
+          <div id="newStuFieldWrap" class="hidden">
+            <label>YKS Alanı</label>
+            <select id="newStuFieldType">
+              <option value="SAY">Sayısal (SAY)</option>
+              <option value="EA">Eşit Ağırlık (EA)</option>
+              <option value="SOZ">Sözel (SÖZ)</option>
             </select>
           </div>
           <div>
@@ -1046,6 +1165,22 @@
         <div class="row-actions">
           <button type="button" class="primary" onclick="addOrUpdateStudent()">Öğrenci Ekle / Güncelle</button>
         </div>
+
+        <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+          <h4>📥 Toplu Öğrenci Aktarımı (Excel .xlsx veya Hızlı Satır Listesi)</h4>
+          <small style="color:var(--muted); display:block; margin-bottom:8px;">
+            Her satıra <code>Ad Soyad | No | Şube | Kademe (LGS/YKS) | Alan (SAY/EA/SOZ) | Mentör</code> yazın veya <code>Ad Soyad, Şube, YKS, SAY</code> şeklinde girin.
+          </small>
+          <div class="row-actions" style="margin-top:0; margin-bottom:8px;">
+            <button type="button" onclick="downloadBulkStudentTemplateExcel()">Toplu Öğrenci Excel Şablonu (.xlsx)</button>
+            <input type="file" id="bulkStudentExcelInput" accept=".xlsx,.xls,.csv" style="max-width:300px; margin-top:0;" onchange="importStudentsFromExcel(event)" />
+          </div>
+          <textarea id="bulkStudentTextInput" placeholder="Örn:&#10;Ece Aydın | 105 | 8-A | LGS | LGS | yakup&#10;Kaan Kaya | 203 | YKS-12A | YKS | SAY | yakup&#10;Zehra Demir | 204 | YKS-Mezun | YKS | EA | ayse"></textarea>
+          <div class="row-actions">
+            <button type="button" class="success" onclick="importStudentsFromText()">Listeden Toplu Öğrenci Aktar</button>
+          </div>
+        </div>
+
         <div id="superAdminStudentList" style="margin-top:12px;"></div>
       </div>
 
@@ -1165,11 +1300,11 @@
     ];
 
     const AYT_EXAM_SUBJECTS = [
-      { key: "AYT Matematik", max: 40 },
-      { key: "AYT Fizik", max: 14 },
-      { key: "AYT Kimya", max: 13 },
-      { key: "AYT Biyoloji", max: 13 },
-      { key: "AYT Edebiyat-Sosyal", max: 40 }
+      { key: "AYT Matematik", max: 40, fields: ["SAY", "EA"] },
+      { key: "AYT Fizik", max: 14, fields: ["SAY"] },
+      { key: "AYT Kimya", max: 13, fields: ["SAY"] },
+      { key: "AYT Biyoloji", max: 13, fields: ["SAY"] },
+      { key: "AYT Edebiyat-Sosyal", max: 40, fields: ["EA", "SOZ"] }
     ];
 
     const COACHING_TEMPLATES = {
@@ -1190,7 +1325,7 @@
         action: "Son denemedeki tüm yanlış soruların kazanım analizini çıkar."
       }
     };
-    const STORAGE_KEY = "lgs_yks_yakup_live_v4";
+    const STORAGE_KEY = "lgs_yks_yakup_live_v6";
 
     function inferStudentTrack(student) {
       if (!student) return "LGS";
@@ -1198,6 +1333,14 @@
       const b = String(student.branch || "").toUpperCase();
       if (b.includes("YKS") || b.includes("MEZUN") || b.includes("11") || b.includes("12")) return "YKS";
       return "LGS";
+    }
+
+    function inferStudentFieldType(student) {
+      const track = inferStudentTrack(student);
+      if (track !== "YKS") return "LGS";
+      const ft = String(student?.fieldType || "").toUpperCase();
+      if (["SAY", "EA", "SOZ"].includes(ft)) return ft;
+      return "SAY";
     }
 
     function getDailySubjectsForTrack(track) {
@@ -1209,11 +1352,20 @@
       return Math.max(1, Number(state.dailyTarget) || 80);
     }
 
-    function getExamSubjectsForConfig(track, examType = "LGS") {
+    function getExamSubjectsForConfig(track, examType = "LGS", fieldType = "SAY") {
       if (track === "YKS") {
-        return examType === "AYT" ? AYT_EXAM_SUBJECTS : TYT_EXAM_SUBJECTS;
+        if (examType === "AYT") {
+          const filtered = AYT_EXAM_SUBJECTS.filter(s => !s.fields || s.fields.includes(fieldType));
+          return filtered.length ? filtered : AYT_EXAM_SUBJECTS;
+        }
+        return TYT_EXAM_SUBJECTS;
       }
       return LGS_EXAM_SUBJECTS;
+    }
+
+    function toggleNewStudentFieldSelector() {
+      const trk = document.getElementById("newStuTrack")?.value || "LGS";
+      document.getElementById("newStuFieldWrap")?.classList.toggle("hidden", trk !== "YKS");
     }
 
     function escapeHtml(str) {
@@ -1235,6 +1387,16 @@
       return `${y}-${m}-${d}`;
     }
 
+    function nowTrTimestamp() {
+      return new Date().toLocaleString("tr-TR", {
+        timeZone: "Europe/Istanbul",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
     function formatShortDate(isoStr) {
       if (!isoStr || isoStr.length < 10) return isoStr || "";
       return `${isoStr.slice(8, 10)}.${isoStr.slice(5, 7)}`;
@@ -1247,10 +1409,10 @@
       return Number(Math.max(0, c - w / divisor).toFixed(2));
     }
 
-    function calcEstimatedScoreFromNet(totalNet, track = "LGS", examType = "LGS") {
+    function calcEstimatedScoreFromNet(totalNet, track = "LGS", examType = "LGS", maxQuestionsOverride = null) {
       const net = Math.max(0, Number(totalNet) || 0);
       if (track === "YKS") {
-        const maxQ = examType === "AYT" ? 80 : 120;
+        const maxQ = maxQuestionsOverride || (examType === "AYT" ? 80 : 120);
         const clamped = Math.min(maxQ, net);
         return Number(Math.min(500, Math.max(100, 150 + (clamped / maxQ) * 350)).toFixed(2));
       }
@@ -1258,17 +1420,20 @@
       return Number(Math.min(500, Math.max(100, 200 + (clampedNet / 90) * 300)).toFixed(2));
     }
 
-    function buildExamPayload(student, examName, examDate, subjectMap, explicitScore = null, errorTag = "Genel Değerlendirme", topicNote = "", examType = null) {
+    function buildExamPayload(student, examName, examDate, subjectMap, explicitScore = null, errorTag = "Genel Değerlendirme", topicNote = "", examType = null, fieldType = null) {
       const track = inferStudentTrack(student);
+      const resolvedField = track === "YKS" ? (fieldType || inferStudentFieldType(student)) : "LGS";
       const resolvedExamType = track === "YKS" ? (examType === "AYT" ? "AYT" : "TYT") : "LGS";
-      const subDefs = getExamSubjectsForConfig(track, resolvedExamType);
+      const subDefs = getExamSubjectsForConfig(track, resolvedExamType, resolvedField);
 
       const details = {};
       let totalCorrect = 0;
       let totalWrong = 0;
       let totalNet = 0;
+      let maxQuestionsSum = 0;
 
       subDefs.forEach(s => {
+        maxQuestionsSum += s.max;
         const raw = subjectMap[s.key] || { correct: 0, wrong: 0 };
         const correct = Math.max(0, Math.min(s.max, parseInt(raw.correct, 10) || 0));
         const wrong = Math.max(0, Math.min(s.max, parseInt(raw.wrong, 10) || 0));
@@ -1281,7 +1446,7 @@
 
       const score = explicitScore !== null && !Number.isNaN(Number(explicitScore))
         ? Number(Number(explicitScore).toFixed(3))
-        : calcEstimatedScoreFromNet(totalNet, track, resolvedExamType);
+        : calcEstimatedScoreFromNet(totalNet, track, resolvedExamType, maxQuestionsSum);
 
       return {
         studentId: student.id,
@@ -1290,6 +1455,7 @@
         studentName: student.name,
         branch: student.branch,
         track,
+        fieldType: resolvedField,
         examType: resolvedExamType,
         name: examName,
         date: examDate,
@@ -1306,10 +1472,13 @@
     function recomputeInstitutionRanks() {
       const groups = new Map();
       state.exams.forEach(ex => {
-        const track = ex.track || inferStudentTrack(state.students.find(s => s.id === ex.studentId || s.username === ex.username));
+        const stu = state.students.find(s => s.id === ex.studentId || s.username === ex.username);
+        const track = ex.track || inferStudentTrack(stu);
         ex.track = track;
+        ex.fieldType = ex.fieldType || inferStudentFieldType(stu);
         ex.examType = ex.examType || (track === "YKS" ? "TYT" : "LGS");
-        const key = `${track}__${ex.examType}__${ex.name}__${ex.date}`;
+        const groupScope = ex.examType === "AYT" ? `${track}__AYT__${ex.fieldType}` : `${track}__${ex.examType}`;
+        const key = `${groupScope}__${ex.name}__${ex.date}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(ex);
       });
@@ -1336,49 +1505,87 @@
       const d10 = todayStr(-10);
 
       const s1 = {
-        id: "s1", track: "LGS", studentNo: "101", username: "ahmet", password: "123",
+        id: "s1", track: "LGS", fieldType: "LGS", studentNo: "101", username: "ahmet", password: "123",
         name: "Ahmet Yılmaz", branch: "8-A", mentorUsername: "yakup",
         specialNote: "Matematik ve paragraf düzenin çok iyi gidiyor. Bugünkü hedefini tamamlayarak sıralamadaki yerini koruyabilirsin.",
         actionTask: "Her gün 25 paragraf + deneme yanlışlarının çözümü",
         actionDueDate: todayStr(4),
         actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        targetGoalLabel: "Ankara Fen Lisesi",
+        targetNet: 83,
+        weeklyCheckin: { best: "Paragraf rutinini hiç aksatmadım", hard: "Matematik çarpanlar yeni nesil", updatedAt: d1 },
+        mistakeReviews: [
+          { id: "mr1", subject: "Matematik", topic: "Özdebir LGS - Ebob Ekok Problemi", addedAt: d3, d1: true, d7: false, d21: false }
+        ],
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
       const s2 = {
-        id: "s2", track: "LGS", studentNo: "102", username: "zeynep", password: "123",
+        id: "s2", track: "LGS", fieldType: "LGS", studentNo: "102", username: "zeynep", password: "123",
         name: "Zeynep Kaya", branch: "8-A", mentorUsername: "yakup",
         specialNote: "Fen bilimleri netlerin gayet istikrarlı. Deneme sonrası yanlışlarını analiz etmeyi unutma.",
         actionTask: "Matematik yeni nesil 20 soru/gün",
         actionDueDate: todayStr(5),
         actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        targetGoalLabel: "Atatürk Anadolu Lisesi",
+        targetNet: 78,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+        mistakeReviews: [],
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
       const s3 = {
-        id: "s3", track: "LGS", studentNo: "103", username: "kerem", password: "123",
+        id: "s3", track: "LGS", fieldType: "LGS", studentNo: "103", username: "kerem", password: "123",
         name: "Kerem Demir", branch: "8-B", mentorUsername: "ayse",
-        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, noteUpdatedAt: "", noteAuthor: ""
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, actionCompletedAt: "",
+        noteReadAt: "", studentFeedback: "", targetGoalLabel: "", targetNet: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" }, mistakeReviews: [],
+        noteUpdatedAt: "", noteAuthor: ""
       };
       const s4 = {
-        id: "s4", track: "LGS", studentNo: "104", username: "elif", password: "123",
+        id: "s4", track: "LGS", fieldType: "LGS", studentNo: "104", username: "elif", password: "123",
         name: "Elif Şahin", branch: "8-B", mentorUsername: "ayse",
-        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, noteUpdatedAt: "", noteAuthor: ""
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, actionCompletedAt: "",
+        noteReadAt: "", studentFeedback: "", targetGoalLabel: "", targetNet: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" }, mistakeReviews: [],
+        noteUpdatedAt: "", noteAuthor: ""
       };
       const y1 = {
-        id: "y1", track: "YKS", studentNo: "201", username: "mert", password: "123",
+        id: "y1", track: "YKS", fieldType: "SAY", studentNo: "201", username: "mert", password: "123",
         name: "Mert Arslan", branch: "YKS-12A", mentorUsername: "yakup",
         specialNote: "TYT Matematik problem hızın yükseliyor. AYT Fizik ve Kimya tekrarlarını aksatma.",
         actionTask: "Her gün 30 paragraf + 40 AYT Matematik",
         actionDueDate: todayStr(5),
         actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        targetGoalLabel: "ODTÜ Bilgisayar Mühendisliği",
+        targetNet: 105,
+        weeklyCheckin: { best: "AYT Matematik türev tekrarını bitirdim", hard: "TYT Geometri süre yönetimi", updatedAt: d1 },
+        mistakeReviews: [
+          { id: "mr2", subject: "TYT Matematik", topic: "3D TYT - Hız ve Hareket Problemleri", addedAt: d2, d1: true, d7: false, d21: false }
+        ],
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
       const y2 = {
-        id: "y2", track: "YKS", studentNo: "202", username: "selin", password: "123",
+        id: "y2", track: "YKS", fieldType: "EA", studentNo: "202", username: "selin", password: "123",
         name: "Selin Yıldız", branch: "YKS-Mezun", mentorUsername: "yakup",
-        specialNote: "TYT net istikrarın çok iyi; AYT branş denemelerine ağırlık verelim.",
-        actionTask: "Haftada 2 TYT Türkçe + 2 AYT Fen branş denemesi",
+        specialNote: "TYT net istikrarın çok iyi; AYT Matematik ve Edebiyat-Sosyal denemelerine ağırlık verelim.",
+        actionTask: "Haftada 2 TYT Türkçe + 2 AYT EA denemesi",
         actionDueDate: todayStr(6),
         actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        targetGoalLabel: "Ankara Hukuk Fakültesi",
+        targetNet: 108,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+        mistakeReviews: [],
         noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
       };
 
@@ -1410,7 +1617,7 @@
           "İngilizce": { correct: 8, wrong: 2 },
           "Matematik": { correct: 14, wrong: 3 },
           "Fen Bilimleri": { correct: 17, wrong: 2 }
-        }, null, "Dikkat / İşlem Hatası", "Çarpanlar ve katlar işlem kontrolü", "LGS")
+        }, null, "Dikkat / İşlem Hatası", "Çarpanlar ve katlar işlem kontrolü", "LGS", "LGS")
       };
       const e1 = {
         id: "e1",
@@ -1421,7 +1628,7 @@
           "İngilizce": { correct: 8, wrong: 1 },
           "Matematik": { correct: 16, wrong: 2 },
           "Fen Bilimleri": { correct: 18, wrong: 1 }
-        }, null, "Genel Değerlendirme", "İstikrarlı yükseliş", "LGS")
+        }, null, "Genel Değerlendirme", "İstikrarlı yükseliş", "LGS", "LGS")
       };
       const e2 = {
         id: "e2",
@@ -1432,7 +1639,7 @@
           "İngilizce": { correct: 8, wrong: 2 },
           "Matematik": { correct: 14, wrong: 3 },
           "Fen Bilimleri": { correct: 16, wrong: 2 }
-        }, null, "Süre Yetmedi", "Son 5 soruda zaman sıkışıklığı", "LGS")
+        }, null, "Süre Yetmedi", "Son 5 soruda zaman sıkışıklığı", "LGS", "LGS")
       };
       const ye1 = {
         id: "ye1",
@@ -1441,7 +1648,7 @@
           "TYT Sosyal": { correct: 15, wrong: 4 },
           "TYT Matematik": { correct: 30, wrong: 5 },
           "TYT Fen": { correct: 16, wrong: 3 }
-        }, null, "Süre Yetmedi", "TYT Matematik son 6 geometri sorusu", "TYT")
+        }, null, "Süre Yetmedi", "TYT Matematik son 6 geometri sorusu", "TYT", "SAY")
       };
       const ye2 = {
         id: "ye2",
@@ -1450,13 +1657,14 @@
           "TYT Sosyal": { correct: 17, wrong: 2 },
           "TYT Matematik": { correct: 33, wrong: 4 },
           "TYT Fen": { correct: 18, wrong: 2 }
-        }, null, "Genel Değerlendirme", "Güçlü TYT başlangıcı", "TYT")
+        }, null, "Genel Değerlendirme", "Güçlü TYT başlangıcı", "TYT", "EA")
       };
 
       return {
         dailyTarget: 80,
         yksDailyTarget: 150,
         activeTrackFilter: "ALL",
+        guidanceQuickFilter: "ALL",
         activeExamTab: 1,
         activeTeacherTab: "guidance",
         activeStudentTab: "stu_entry",
@@ -1476,15 +1684,23 @@
     function loadInitialState() {
       const base = defaultState();
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("lgs_yakup_live_v3");
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("lgs_yks_yakup_live_v5") || localStorage.getItem("lgs_yks_yakup_live_v4");
         if (!raw) return base;
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.teachers)) {
           return base;
         }
         const mergedStudents = parsed.students.map(s => ({
+          actionCompletedAt: "",
+          noteReadAt: "",
+          studentFeedback: "",
+          targetGoalLabel: "",
+          targetNet: 0,
+          weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+          mistakeReviews: [],
           ...s,
-          track: inferStudentTrack(s)
+          track: inferStudentTrack(s),
+          fieldType: inferStudentFieldType(s)
         }));
         const mergedBranches = Array.from(new Set([...base.branches, ...(parsed.branches || [])]));
         return {
@@ -1494,6 +1710,7 @@
           students: mergedStudents,
           yksDailyTarget: parsed.yksDailyTarget || 150,
           activeTrackFilter: parsed.activeTrackFilter || "ALL",
+          guidanceQuickFilter: parsed.guidanceQuickFilter || "ALL",
           activeTeacherTab: parsed.activeTeacherTab || "guidance",
           activeStudentTab: parsed.activeStudentTab || "stu_entry",
           supabase: {
@@ -1522,9 +1739,18 @@
       }
     }
 
+    function setGuidanceQuickFilter(filterKey) {
+      state.guidanceQuickFilter = filterKey || "ALL";
+      ["ALL", "MISSING", "RISK", "PENDING_TASK", "HAS_FEEDBACK"].forEach(k => {
+        document.getElementById(`qFilter_${k}`)?.classList.toggle("active", k === state.guidanceQuickFilter);
+      });
+      saveState();
+      renderDashboard();
+    }
+
     function syncTrackFilter(trackVal) {
       state.activeTrackFilter = trackVal || "ALL";
-      ["guidanceTrackFilter", "trackFilterSelect", "analyticsTrackSelect"].forEach(id => {
+      ["guidanceTrackFilter", "trackFilterSelect", "analyticsTrackSelect", "telegramTrackSelect"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = state.activeTrackFilter;
       });
@@ -1554,6 +1780,7 @@
         });
 
         document.getElementById("studentControls")?.classList.add("hidden");
+        document.getElementById("studentCoachCard")?.classList.add("hidden");
         document.getElementById("teacherGuidanceCard")?.classList.toggle("hidden", tTab !== "guidance");
         document.getElementById("teacherEntryCard")?.classList.toggle("hidden", tTab !== "entry");
         document.getElementById("teacherReportsWrapper")?.classList.toggle("hidden", tTab !== "reports");
@@ -1567,6 +1794,7 @@
         const sTab = state.activeStudentTab || "stu_entry";
         const sMap = {
           stu_entry: "stuTab_entry",
+          stu_coach: "stuTab_coach",
           stu_analytics: "stuTab_analytics",
           stu_exams: "stuTab_exams"
         };
@@ -1580,6 +1808,7 @@
         document.getElementById("teacherAdminCard")?.classList.add("hidden");
 
         document.getElementById("studentControls")?.classList.toggle("hidden", sTab !== "stu_entry");
+        document.getElementById("studentCoachCard")?.classList.toggle("hidden", sTab !== "stu_coach");
         document.getElementById("analyticsChartCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
         document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
         document.getElementById("analyticsExamsCard")?.classList.toggle("hidden", sTab !== "stu_exams");
@@ -1592,10 +1821,17 @@
         state.activeTeacherTab = tabKey;
       } else if (currentUser.role === "student") {
         state.activeStudentTab = tabKey;
+        if (tabKey === "stu_coach") loadStudentCoachTab();
       }
       saveState();
       applyActiveSectionTabs();
       renderDashboard();
+    }
+
+    function isAnyModalOpen() {
+      return !document.getElementById("studentDetailModal")?.classList.contains("hidden")
+        || !document.getElementById("studentLoginNoteModal")?.classList.contains("hidden")
+        || !document.getElementById("top3Modal")?.classList.contains("hidden");
     }
 
     function updateDbBadge(connected, labelText) {
@@ -1603,6 +1839,15 @@
       if (!badge) return;
       badge.textContent = labelText || (connected ? "Supabase: Bağlı (Canlı)" : "Supabase: Yerel Mod");
       badge.style.background = connected ? "rgba(22, 163, 74, 0.35)" : "rgba(255, 255, 255, 0.18)";
+    }
+
+    function handlePassiveRealtimeEvent(messageText) {
+      if (!currentUser) return;
+      if (isAnyModalOpen()) {
+        showNotice(`${messageText} (Açık pencereniz korunuyor; kapatınca veya 'Verileri Yenile' ile güncellenir.)`);
+        return;
+      }
+      syncFromSupabase(false, messageText);
     }
 
     function setupRealtimeSubscription() {
@@ -1615,13 +1860,13 @@
       realtimeChannel = supaClient
         .channel("lgs-yks-live-sync")
         .on("postgres_changes", { event: "*", schema: "public", table: "daily_logs" }, () => {
-          if (currentUser) syncFromSupabase(false, "Yeni günlük soru kaydı algılandı; veriler güncellendi.");
+          handlePassiveRealtimeEvent("Yeni günlük soru kaydı algılandı.");
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "exam_results" }, () => {
-          if (currentUser) syncFromSupabase(false, "Yeni deneme kaydı algılandı; veriler güncellendi.");
+          handlePassiveRealtimeEvent("Yeni deneme kaydı algılandı.");
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "student_coaching" }, () => {
-          if (currentUser) syncFromSupabase(false, "Koçluk notu/görevi güncellendi.");
+          handlePassiveRealtimeEvent("Koçluk notu / geri bildirimi güncellendi.");
         })
         .subscribe();
     }
@@ -1718,16 +1963,19 @@
             } else if (p.role === "student") {
               const existingS = state.students.find(s => s.username === p.username);
               const inferredTrack = p.track || inferStudentTrack({ branch: p.branch });
+              const inferredField = p.field_type || inferStudentFieldType({ track: inferredTrack, branch: p.branch });
               if (existingS) {
                 existingS.studentNo = p.student_no || existingS.studentNo;
                 existingS.name = p.full_name || existingS.name;
                 existingS.branch = p.branch || existingS.branch;
                 existingS.track = inferredTrack;
+                existingS.fieldType = inferredField;
                 existingS.mentorUsername = p.mentor_username || existingS.mentorUsername;
               } else {
                 state.students.push({
                   id: p.id || ("s_" + p.username),
                   track: inferredTrack,
+                  fieldType: inferredField,
                   studentNo: p.student_no || "",
                   username: p.username,
                   password: "123",
@@ -1738,6 +1986,13 @@
                   actionTask: "",
                   actionDueDate: "",
                   actionCompleted: false,
+                  actionCompletedAt: "",
+                  noteReadAt: "",
+                  studentFeedback: "",
+                  targetGoalLabel: "",
+                  targetNet: 0,
+                  weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+                  mistakeReviews: [],
                   noteUpdatedAt: "",
                   noteAuthor: ""
                 });
@@ -1785,6 +2040,7 @@
               id: e.id,
               studentId: stu ? stu.id : e.student_username,
               track,
+              fieldType: stu ? inferStudentFieldType(stu) : (track === "YKS" ? "SAY" : "LGS"),
               examType: e.exam_type || (track === "YKS" ? "TYT" : "LGS"),
               studentNo: stu?.studentNo || "",
               username: e.student_username,
@@ -1805,8 +2061,12 @@
 
         saveState();
         populateTeacherSelectors();
-        if (currentUser?.role === "student") loadStudentTodayForm();
-        else if (currentUser?.role === "teacher") loadTeacherDateEditor();
+        if (currentUser?.role === "student") {
+          loadStudentTodayForm();
+          loadStudentCoachTab();
+        } else if (currentUser?.role === "teacher") {
+          loadTeacherDateEditor();
+        }
         renderDashboard();
         if (customNotice) showNotice(customNotice);
         else if (showAlert) showNotice("Supabase veritabanı ile senkronizasyon tamamlandı.");
@@ -1895,7 +2155,12 @@
         (!p || s.password === p)
       );
       if (!stu) return alert("Öğrenci bulunamadı veya şifre hatalı.");
-      currentUser = { role: "student", ...stu, track: inferStudentTrack(stu) };
+      currentUser = {
+        role: "student",
+        ...stu,
+        track: inferStudentTrack(stu),
+        fieldType: inferStudentFieldType(stu)
+      };
       await afterLogin();
 
       const freshStu = state.students.find(s => s.id === stu.id) || stu;
@@ -1918,7 +2183,7 @@
     function logout() {
       currentUser = null;
       closeStudentDetailModal();
-      closeStudentLoginNoteModal();
+      closeStudentLoginNoteModal(false);
       closeTop3Modal();
       document.getElementById("appSection").classList.add("hidden");
       document.getElementById("loginSection").classList.remove("hidden");
@@ -1933,27 +2198,59 @@
       const actBox = document.getElementById("loginActionBox");
       if (stu.actionTask && stu.actionTask.trim()) {
         actBox.classList.remove("hidden");
-        const statusTxt = stu.actionCompleted ? " [Tamamlandı]" : " [Devam Ediyor]";
+        const statusTxt = stu.actionCompleted ? ` [Tamamlandı${stu.actionCompletedAt ? " • " + stu.actionCompletedAt : ""}]` : " [Devam Ediyor]";
         actBox.innerHTML = `<strong>🎯 Haftalık Öğretmen Adımı${escapeHtml(statusTxt)}:</strong> ${escapeHtml(stu.actionTask)}${stu.actionDueDate ? ` (Hedef Tarih: ${escapeHtml(stu.actionDueDate)})` : ""}`;
       } else {
         actBox.classList.add("hidden");
       }
+      const fbInp = document.getElementById("modalStudentFeedbackInput");
+      if (fbInp) fbInp.value = stu.studentFeedback || "";
       document.getElementById("studentLoginNoteModal").classList.remove("hidden");
     }
 
-    async function markStudentActionCompleted(closeAfter = false) {
+    async function markStudentActionCompleted(closeAfter = false, inlineFeedback = null) {
       if (!currentUser || currentUser.role !== "student") return;
       const stu = state.students.find(s => s.id === currentUser.id);
       if (!stu) return;
+      const modalFb = document.getElementById("modalStudentFeedbackInput")?.value.trim();
+      const resolvedFb = inlineFeedback !== null ? inlineFeedback : modalFb;
+      if (resolvedFb) stu.studentFeedback = resolvedFb;
+      stu.noteReadAt = stu.noteReadAt || nowTrTimestamp();
       stu.actionCompleted = true;
+      stu.actionCompletedAt = nowTrTimestamp();
       saveState();
       await upsertCoachingToCloud(stu);
       loadStudentTodayForm();
-      showNotice("Haftalık koçluk görevi 'Tamamlandı' olarak işaretlendi.");
-      if (closeAfter) closeStudentLoginNoteModal();
+      showNotice("Haftalık koçluk görevi 'Tamamlandı' olarak işaretlendi ve öğretmeninize iletildi.");
+      if (closeAfter) closeStudentLoginNoteModal(false);
     }
 
-    function closeStudentLoginNoteModal() {
+    async function sendInlineStudentFeedback() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const fb = (document.getElementById("inlineStudentFeedbackInput")?.value || "").trim();
+      if (!fb) return alert("Lütfen öğretmeninize iletilecek kısa notu yazın.");
+      stu.studentFeedback = fb;
+      stu.noteReadAt = stu.noteReadAt || nowTrTimestamp();
+      saveState();
+      await upsertCoachingToCloud(stu);
+      loadStudentTodayForm();
+      showNotice("Kısa geri bildiriminiz öğretmeninize kaydedildi.");
+    }
+
+    function closeStudentLoginNoteModal(markRead = true) {
+      if (markRead && currentUser?.role === "student") {
+        const stu = state.students.find(s => s.id === currentUser.id);
+        if (stu) {
+          const modalFb = document.getElementById("modalStudentFeedbackInput")?.value.trim();
+          if (modalFb) stu.studentFeedback = modalFb;
+          stu.noteReadAt = nowTrTimestamp();
+          saveState();
+          upsertCoachingToCloud(stu);
+          loadStudentTodayForm();
+        }
+      }
       document.getElementById("studentLoginNoteModal").classList.add("hidden");
       if (currentUser?.role === "student") {
         checkAndShowTop3Modal(currentUser.id);
@@ -2047,21 +2344,22 @@
       const stuBox = document.getElementById("studentCapabilitiesBox");
       if (stuBox) {
         const trackLabel = inferStudentTrack(currentUser);
+        const fieldLabel = trackLabel === "YKS" ? ` (${inferStudentFieldType(currentUser)})` : "";
         stuBox.innerHTML =
-          `<strong>${escapeHtml(trackLabel)} Öğrenci Yetkileri:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için hızlı butonlarla veya doğrudan giriş yaparak ${escapeHtml(trackLabel)} soru ve kitap kaydı girebilir; koçluk görevinizi tamamlayabilir ve şifrenizi güncelleyebilirsiniz.`;
+          `<strong>${escapeHtml(trackLabel)}${escapeHtml(fieldLabel)} Öğrenci Yetkileri:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için hızlı butonlarla veya doğrudan giriş yaparak ${escapeHtml(trackLabel)} soru ve kitap kaydı girebilir; koçluk görevinizi tamamlayabilir ve <strong>Hedef, Tekrar &amp; Check-in</strong> sekmesinden yanlış tekrar döngünüzü yönetebilirsiniz.`;
       }
 
       const tchBox = document.getElementById("teacherCapabilitiesBox");
       if (tchBox) {
         tchBox.innerHTML = currentUser?.superAdmin
-          ? `<strong>Süper Admin Yetkileri:</strong> LGS ve YKS kademelerini birlikte veya ayrı filtreleyerek yönetebilir, şube/öğretmen/öğrenci hesabı ekleyebilir/silebilir, şifre sıfırlayabilir ve rehberlik/risk panosunu kullanabilirsiniz.`
+          ? `<strong>Süper Admin Yetkileri:</strong> LGS ve YKS (SAY/EA/SÖZ) kademelerini birlikte veya ayrı filtreleyerek yönetebilir, tekli veya toplu öğrenci ekleyebilir/silebilir, şifre sıfırlayabilir ve rehberlik/risk panosunu kullanabilirsiniz.`
           : `<strong>Öğretmen Yetkileri:</strong> LGS ve YKS öğrencilerinizin erken uyarılarını izleyebilir, kendi mentör öğrencilerinizde soru/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu atayabilirsiniz.`;
       }
 
       const entryBox = document.getElementById("teacherEntryCapabilitiesBox");
       if (entryBox) {
         entryBox.innerHTML =
-          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrencinin kademesine (LGS veya YKS — TYT/AYT) göre otomatik uyarlanan ders tablosundan günlük soru veya deneme sonucu girebilirsiniz.`;
+          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrencinin kademesine (LGS veya YKS — TYT/AYT ve SAY/EA/SÖZ alanına) göre ders ve net hesaplama otomatik ayarlanır.`;
       }
     }
 
@@ -2072,7 +2370,9 @@
       badge.classList.remove("hidden");
 
       const rewardInfo = currentUser.role === "student" ? getRewardSymbolsForStudent(currentUser.id) : { symbolsHtml: "" };
-      const trackTag = currentUser.role === "student" ? ` • ${inferStudentTrack(currentUser)}` : "";
+      const trackTag = currentUser.role === "student"
+        ? ` • ${inferStudentTrack(currentUser)}${inferStudentTrack(currentUser) === "YKS" ? "/" + inferStudentFieldType(currentUser) : ""}`
+        : "";
       const roleLabel = currentUser.role === "student"
         ? `Öğrenci${trackTag}`
         : (currentUser.superAdmin ? "Süper Admin" : "Öğretmen");
@@ -2080,7 +2380,7 @@
 
       document.getElementById("welcomeTitle").innerHTML = `Hoş geldiniz, ${escapeHtml(currentUser.name)} ${rewardInfo.symbolsHtml}`;
       document.getElementById("welcomeSub").textContent = currentUser.role === "student"
-        ? `Kademe: ${inferStudentTrack(currentUser)} • No: ${currentUser.studentNo || "-"} • Şube: ${currentUser.branch} • Bugün (TSİ): ${todayStr(0)}`
+        ? `Kademe: ${inferStudentTrack(currentUser)}${inferStudentTrack(currentUser) === "YKS" ? " • Alan: " + inferStudentFieldType(currentUser) : ""} • No: ${currentUser.studentNo || "-"} • Şube: ${currentUser.branch} • Bugün (TSİ): ${todayStr(0)}`
         : `${roleLabel} Paneli • LGS & YKS Rehberlik, Mentör Takibi ve Deneme Analizi`;
 
       const isTeacher = currentUser.role === "teacher";
@@ -2099,6 +2399,7 @@
 
       if (currentUser.role === "student") {
         loadStudentTodayForm();
+        loadStudentCoachTab();
       } else {
         if (isSuperAdmin) {
           document.getElementById("cfgSupaUrl").value = state.supabase?.url || DEFAULT_SUPABASE_URL;
@@ -2107,6 +2408,8 @@
         }
         document.getElementById("cfgDailyTarget").value = state.dailyTarget || 80;
         document.getElementById("cfgYksDailyTarget").value = state.yksDailyTarget || 150;
+        toggleNewStudentFieldSelector();
+        setGuidanceQuickFilter(state.guidanceQuickFilter || "ALL");
         syncTrackFilter(state.activeTrackFilter || "ALL");
         populateTeacherSelectors();
         loadTeacherDateEditor();
@@ -2147,6 +2450,30 @@
       updateStudentStats();
     }
 
+    function renderStudentTodayFocusStrip(freshStu, draftTotal) {
+      const strip = document.getElementById("studentTodayFocusStrip");
+      if (!strip || !freshStu) return;
+      const track = inferStudentTrack(freshStu);
+      const goal = getDailyTargetForTrack(track);
+      const remaining = Math.max(0, goal - draftTotal);
+      const stat = computeLastNStatsForStudents([freshStu], 3)[0];
+      const weakLabel = stat.weakestSubject ? `${stat.weakestSubject.key} (-${stat.weakestSubject.loss.toFixed(1)} net)` : "Henüz deneme kaydı yok";
+      const taskText = freshStu.actionTask
+        ? `${freshStu.actionTask}${freshStu.actionCompleted ? " (Tamamlandı ✅)" : " (Bekliyor)"}`
+        : "Aktif koçluk görevi atanmadı";
+
+      strip.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <strong style="color:#1e3a8a; font-size:0.95rem;">⚡ Bugün Ne Yapmalıyım? (Tek Bakışta Planım)</strong>
+          <span class="pill ${remaining === 0 ? "pill-green" : "pill-blue"}">${remaining === 0 ? "Günlük Hedef Tamamlandı 🎉" : `Hedefe Kalan: ${remaining} Soru`}</span>
+        </div>
+        <div style="font-size:0.86rem; color:var(--text);">
+          <div>• <strong>Aktif Koçluk Görevi:</strong> ${escapeHtml(taskText)}</div>
+          <div>• <strong>Deneme Öncelikli Odak Dersi:</strong> ${escapeHtml(weakLabel)}</div>
+        </div>
+      `;
+    }
+
     function loadStudentTodayForm() {
       if (!currentUser || currentUser.role !== "student") return;
       const freshStu = state.students.find(s => s.id === currentUser.id) || currentUser;
@@ -2158,12 +2485,20 @@
 
       const actionBanner = document.getElementById("studentWeeklyActionBanner");
       if (actionBanner) {
-        if (freshStu.actionTask && freshStu.actionTask.trim()) {
+        if ((freshStu.actionTask && freshStu.actionTask.trim()) || (freshStu.specialNote && freshStu.specialNote.trim())) {
           actionBanner.classList.remove("hidden");
-          const doneBtnHtml = freshStu.actionCompleted
-            ? `<span class="pill pill-green" style="margin-left:8px;">Tamamlandı</span>`
-            : `<button type="button" class="success" style="padding:4px 10px; font-size:0.78rem; margin-left:8px;" onclick="markStudentActionCompleted(false)">Tamamladım</button>`;
-          actionBanner.innerHTML = `<strong>🎯 Öğretmen Koçluk Adımınız:</strong> ${escapeHtml(freshStu.actionTask)}${freshStu.actionDueDate ? ` <em>(Hedef Tarih: ${escapeHtml(freshStu.actionDueDate)})</em>` : ""} ${doneBtnHtml}`;
+          const doneBtnHtml = freshStu.actionTask
+            ? (freshStu.actionCompleted
+              ? `<span class="pill pill-green" style="margin-left:8px;">Tamamlandı (${escapeHtml(freshStu.actionCompletedAt || "Onaylı")})</span>`
+              : `<button type="button" class="success" style="padding:5px 11px; font-size:0.8rem; margin-left:8px;" onclick="markStudentActionCompleted(false, document.getElementById('inlineStudentFeedbackInput')?.value?.trim() || '')">✅ Tamamladım</button>`)
+            : "";
+          actionBanner.innerHTML = `
+            <div><strong>🎯 Öğretmen Koçluk Adımınız:</strong> ${escapeHtml(freshStu.actionTask || freshStu.specialNote)}${freshStu.actionDueDate ? ` <em>(Hedef Tarih: ${escapeHtml(freshStu.actionDueDate)})</em>` : ""} ${doneBtnHtml}</div>
+            <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <input id="inlineStudentFeedbackInput" value="${escapeHtml(freshStu.studentFeedback || "")}" placeholder="Öğretmene tek satırlık geri bildirim / takıldığım yer..." style="max-width:440px; margin-top:0;" />
+              <button type="button" class="link-btn" onclick="sendInlineStudentFeedback()">💬 Öğretmene Not İlet</button>
+            </div>
+          `;
         } else {
           actionBanner.classList.add("hidden");
         }
@@ -2190,6 +2525,149 @@
       document.getElementById("bookTitle").value = existing?.bookTitle || "";
       document.getElementById("bookPages").value = existing?.bookPages ?? 0;
       updateStudentStats();
+    }
+
+    function loadStudentCoachTab() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const freshStu = state.students.find(s => s.id === currentUser.id) || currentUser;
+      const track = inferStudentTrack(freshStu);
+
+      document.getElementById("stuTargetGoalLabel").value = freshStu.targetGoalLabel || "";
+      document.getElementById("stuTargetNetInput").value = freshStu.targetNet || "";
+      document.getElementById("stuCheckinBestInput").value = freshStu.weeklyCheckin?.best || "";
+      document.getElementById("stuCheckinHardInput").value = freshStu.weeklyCheckin?.hard || "";
+      document.getElementById("stuFeedbackSelfInput").value = freshStu.studentFeedback || "";
+
+      const stat = computeLastNStatsForStudents([freshStu], 3)[0];
+      const targetNet = Number(freshStu.targetNet) || 0;
+      const gapBox = document.getElementById("stuTargetGapSummary");
+      if (gapBox) {
+        if (targetNet > 0 && stat.lastNet !== null) {
+          const diff = Number((Number(stat.lastNet) - targetNet).toFixed(2));
+          gapBox.innerHTML = diff >= 0
+            ? `<strong>Harika!</strong> Son deneme netiniz (<strong>${Number(stat.lastNet).toFixed(2)}</strong>) hedef netinizin (<strong>${targetNet}</strong>) <strong>+${diff} net</strong> üzerinde.`
+            : `<strong>Hedef Takibi:</strong> Son deneme netiniz <strong>${Number(stat.lastNet).toFixed(2)}</strong> • Hedef netiniz <strong>${targetNet}</strong> (Hedefe kalan fark: <strong>${Math.abs(diff)} net</strong>).`;
+        } else if (targetNet > 0) {
+          gapBox.innerHTML = `Hedefiniz <strong>${escapeHtml(freshStu.targetGoalLabel || track)}</strong> için <strong>${targetNet} Net</strong> olarak kaydedildi. Deneme girdikçe fark otomatik hesaplanır.`;
+        } else {
+          gapBox.innerHTML = `Hedef okul/bölüm ve hedef netinizi kaydederek her denemede hedefinize kaç net kaldığını görebilirsiniz.`;
+        }
+      }
+
+      const subSel = document.getElementById("stuMistakeSubjectSelect");
+      if (subSel) {
+        subSel.innerHTML = getDailySubjectsForTrack(track).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      }
+      renderStudentMistakeReviewsTable(freshStu);
+    }
+
+    function saveStudentSelfGrowth() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+
+      stu.targetGoalLabel = document.getElementById("stuTargetGoalLabel").value.trim();
+      stu.targetNet = Math.max(0, Number(document.getElementById("stuTargetNetInput").value) || 0);
+      stu.weeklyCheckin = {
+        best: document.getElementById("stuCheckinBestInput").value.trim(),
+        hard: document.getElementById("stuCheckinHardInput").value.trim(),
+        updatedAt: todayStr(0)
+      };
+      const fb = document.getElementById("stuFeedbackSelfInput").value.trim();
+      if (fb) stu.studentFeedback = fb;
+
+      saveState();
+      upsertCoachingToCloud(stu);
+      loadStudentCoachTab();
+      showNotice("Kişisel hedef netiniz ve haftalık öz-değerlendirmeniz kaydedildi.");
+    }
+
+    function addStudentMistakeReviewItem() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const subject = document.getElementById("stuMistakeSubjectSelect").value;
+      const topic = document.getElementById("stuMistakeTopicInput").value.trim();
+      if (!topic) return alert("Lütfen yanlış/boş kalan konu veya deneme adını yazın.");
+
+      stu.mistakeReviews = stu.mistakeReviews || [];
+      stu.mistakeReviews.unshift({
+        id: "mr_" + Date.now(),
+        subject,
+        topic,
+        addedAt: todayStr(0),
+        d1: false,
+        d7: false,
+        d21: false
+      });
+      document.getElementById("stuMistakeTopicInput").value = "";
+      saveState();
+      renderStudentMistakeReviewsTable(stu);
+      showNotice("Konu 24 Saat – 7 Gün – 21 Gün tekrar döngüsüne eklendi.");
+    }
+
+    function toggleMistakeReviewCheck(itemId, stageKey) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      const item = stu?.mistakeReviews?.find(m => m.id === itemId);
+      if (!item) return;
+      item[stageKey] = !item[stageKey];
+      saveState();
+      renderStudentMistakeReviewsTable(stu);
+    }
+
+    function deleteMistakeReviewItem(itemId) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      stu.mistakeReviews = (stu.mistakeReviews || []).filter(m => m.id !== itemId);
+      saveState();
+      renderStudentMistakeReviewsTable(stu);
+    }
+
+    function renderStudentMistakeReviewsTable(stu) {
+      const box = document.getElementById("stuMistakeReviewTable");
+      if (!box) return;
+      const list = stu.mistakeReviews || [];
+      if (!list.length) {
+        box.innerHTML = `<div class="info-box" style="margin-bottom:0;">Henüz tekrar listesine eklenmiş konu yok. Denemede yanlış yaptığınız konuları yukarıdan ekleyebilirsiniz.</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ders</th>
+                <th>Konu / Deneme</th>
+                <th>Eklenme</th>
+                <th>1. Gün (24s)</th>
+                <th>7. Gün (1 Hf)</th>
+                <th>21. Gün (3 Hf)</th>
+                <th>Durum</th>
+                <th>Sil</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(m => {
+                const doneAll = m.d1 && m.d7 && m.d21;
+                return `
+                  <tr>
+                    <td><strong>${escapeHtml(m.subject)}</strong></td>
+                    <td>${escapeHtml(m.topic)}</td>
+                    <td>${escapeHtml(m.addedAt)}</td>
+                    <td><input type="checkbox" ${m.d1 ? "checked" : ""} onchange="toggleMistakeReviewCheck('${escapeHtml(m.id)}', 'd1')" /></td>
+                    <td><input type="checkbox" ${m.d7 ? "checked" : ""} onchange="toggleMistakeReviewCheck('${escapeHtml(m.id)}', 'd7')" /></td>
+                    <td><input type="checkbox" ${m.d21 ? "checked" : ""} onchange="toggleMistakeReviewCheck('${escapeHtml(m.id)}', 'd21')" /></td>
+                    <td>${doneAll ? '<span class="pill pill-green">Pekiştirildi</span>' : '<span class="pill pill-amber">Tekrar Sürüyor</span>'}</td>
+                    <td><button type="button" class="danger" style="padding:4px 9px; min-height:28px;" onclick="deleteMistakeReviewItem('${escapeHtml(m.id)}')">Sil</button></td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     function updateOwnStudentPassword() {
@@ -2259,7 +2737,8 @@
 
     function updateStudentStats() {
       if (!currentUser || currentUser.role !== "student") return;
-      const track = inferStudentTrack(currentUser);
+      const freshStu = state.students.find(s => s.id === currentUser.id) || currentUser;
+      const track = inferStudentTrack(freshStu);
       let draftTotal = 0;
       const inputs = document.querySelectorAll("#subjectInputs input");
       if (inputs.length) {
@@ -2268,6 +2747,8 @@
         const dayLog = state.logs.find(l => l.studentId === currentUser.id && l.date === todayStr(0));
         draftTotal = dayLog ? Object.values(dayLog.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
       }
+
+      renderStudentTodayFocusStrip(freshStu, draftTotal);
 
       const dailyGoal = getDailyTargetForTrack(track);
       const pct = Math.min(100, Math.round((draftTotal / dailyGoal) * 100));
@@ -2371,13 +2852,21 @@
       const es = document.getElementById("examStudentSelect");
       if (es) {
         const prevEx = es.value;
-        es.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">[${escapeHtml(inferStudentTrack(s))}] ${s.studentNo ? escapeHtml(s.studentNo) + " - " : ""}${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`).join("");
+        es.innerHTML = state.students.map(s => {
+          const trk = inferStudentTrack(s);
+          const fld = trk === "YKS" ? `/${inferStudentFieldType(s)}` : "";
+          return `<option value="${escapeHtml(s.id)}">[${escapeHtml(trk)}${escapeHtml(fld)}] ${s.studentNo ? escapeHtml(s.studentNo) + " - " : ""}${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`;
+        }).join("");
         if (state.students.some(s => s.id === prevEx)) es.value = prevEx;
       }
       const ts = document.getElementById("tchEditStudent");
       if (ts) {
         const prevTs = ts.value;
-        ts.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">[${escapeHtml(inferStudentTrack(s))}] ${s.studentNo ? escapeHtml(s.studentNo) + " - " : ""}${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`).join("");
+        ts.innerHTML = state.students.map(s => {
+          const trk = inferStudentTrack(s);
+          const fld = trk === "YKS" ? `/${inferStudentFieldType(s)}` : "";
+          return `<option value="${escapeHtml(s.id)}">[${escapeHtml(trk)}${escapeHtml(fld)}] ${s.studentNo ? escapeHtml(s.studentNo) + " - " : ""}${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`;
+        }).join("");
         if (state.students.some(s => s.id === prevTs)) ts.value = prevTs;
       }
       renderSuperAdminLists();
@@ -2401,68 +2890,210 @@
       }
     }
 
+    function upsertStudentInternal({ name, stuNo = "", branch = "8-A", track = null, fieldType = null, mentorUsername = "yakup" }) {
+      const resolvedTrack = track === "YKS" || track === "LGS" ? track : inferStudentTrack({ branch });
+      const resolvedField = resolvedTrack === "YKS"
+        ? (["SAY", "EA", "SOZ"].includes(String(fieldType || "").toUpperCase()) ? String(fieldType).toUpperCase() : "SAY")
+        : "LGS";
+      const resolvedBranch = branch || (resolvedTrack === "YKS" ? "YKS-12A" : "8-A");
+      if (!state.branches.includes(resolvedBranch)) {
+        state.branches.push(resolvedBranch);
+      }
+      const resolvedMentor = state.teachers.some(t => t.username === mentorUsername)
+        ? mentorUsername
+        : (currentUser?.username || "yakup");
+
+      let existing = state.students.find(s =>
+        (stuNo && String(s.studentNo).trim() === String(stuNo).trim()) ||
+        s.name.toLowerCase() === name.toLowerCase()
+      );
+      let isNew = false;
+
+      if (existing) {
+        if (!canTeacherEditStudent(existing)) {
+          return { ok: false, reason: `${name} sizin mentör ekibinizde değil.` };
+        }
+        existing.track = resolvedTrack;
+        existing.fieldType = resolvedField;
+        existing.studentNo = stuNo ? String(stuNo).trim() : existing.studentNo;
+        existing.name = name;
+        existing.branch = resolvedBranch;
+        existing.mentorUsername = resolvedMentor;
+        return { ok: true, student: existing, isNew };
+      }
+
+      const baseUser = name.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi, "").slice(0, 12) || ("ogr" + (state.students.length + 1));
+      const finalNo = stuNo ? String(stuNo).trim() : String((resolvedTrack === "YKS" ? 200 : 100) + state.students.length + 1);
+      existing = {
+        id: "s_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        track: resolvedTrack,
+        fieldType: resolvedField,
+        studentNo: finalNo,
+        username: `${baseUser}_${finalNo}`,
+        password: "123",
+        name,
+        branch: resolvedBranch,
+        mentorUsername: resolvedMentor,
+        specialNote: "",
+        actionTask: "",
+        actionDueDate: "",
+        actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        targetGoalLabel: "",
+        targetNet: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+        mistakeReviews: [],
+        noteUpdatedAt: "",
+        noteAuthor: ""
+      };
+      state.students.push(existing);
+      isNew = true;
+      return { ok: true, student: existing, isNew };
+    }
+
+    async function persistStudentsToCloud(studentsArr) {
+      if (!supaClient || !studentsArr?.length) return;
+      try {
+        await supaClient.from("branches").upsert(state.branches.map(name => ({ name })), { onConflict: "name" });
+        await supaClient.from("profiles").upsert(studentsArr.map(s => ({
+          username: s.username,
+          role: "student",
+          full_name: s.name,
+          student_no: s.studentNo || "",
+          branch: s.branch || "8-A",
+          track: s.track || "LGS",
+          field_type: s.fieldType || "LGS",
+          mentor_username: s.mentorUsername || "yakup",
+          is_super_admin: false
+        })), { onConflict: "username" });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
     async function addOrUpdateStudent() {
       if (!currentUser || currentUser.role !== "teacher") return;
       const track = document.getElementById("newStuTrack")?.value || "LGS";
+      const fieldType = document.getElementById("newStuFieldType")?.value || "SAY";
       const stuNo = document.getElementById("newStuNo").value.trim();
       const name = document.getElementById("newStuName").value.trim();
       const branch = document.getElementById("newStuBranch").value;
       const mentorUsername = document.getElementById("newStuMentor").value;
       if (!name) return alert("Lütfen öğrenci adı soyadı girin.");
 
-      let targetStu = null;
-      let existing = state.students.find(s => (stuNo && String(s.studentNo) === stuNo) || s.name.toLowerCase() === name.toLowerCase());
-      if (existing) {
-        if (!canTeacherEditStudent(existing)) {
-          return alert("Bu öğrenci sizin mentör ekibinizde değil; yalnızca kendi mentör öğrencilerinizi veya Süper Admin güncelleyebilir.");
-        }
-        existing.track = track;
-        existing.studentNo = stuNo || existing.studentNo;
-        existing.name = name;
-        existing.branch = branch;
-        existing.mentorUsername = mentorUsername;
-        targetStu = existing;
-      } else {
-        const baseUser = name.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi, "").slice(0, 12) || ("ogr" + (state.students.length + 1));
-        const finalNo = stuNo || String((track === "YKS" ? 200 : 100) + state.students.length + 1);
-        targetStu = {
-          id: "s_" + Date.now(),
-          track,
-          studentNo: finalNo,
-          username: baseUser + "_" + finalNo,
-          password: "123",
-          name,
-          branch,
-          mentorUsername,
-          specialNote: "",
-          actionTask: "",
-          actionDueDate: "",
-          actionCompleted: false,
-          noteUpdatedAt: "",
-          noteAuthor: ""
-        };
-        state.students.push(targetStu);
-      }
+      const res = upsertStudentInternal({ name, stuNo, branch, track, fieldType, mentorUsername });
+      if (!res.ok) return alert(res.reason);
 
       saveState();
-      if (supaClient && targetStu) {
-        try {
-          await supaClient.from("profiles").upsert({
-            username: targetStu.username,
-            role: "student",
-            full_name: targetStu.name,
-            student_no: targetStu.studentNo || "",
-            branch: targetStu.branch || "8-A",
-            mentor_username: targetStu.mentorUsername || "yakup",
-            is_super_admin: false
-          }, { onConflict: "username" });
-        } catch (err) {
-          console.error(err);
-        }
-      }
+      await persistStudentsToCloud([res.student]);
       populateTeacherSelectors();
       renderDashboard();
-      alert(`${track} öğrenci kaydı işlendi.`);
+      alert(`${res.student.track}${res.student.track === "YKS" ? "/" + res.student.fieldType : ""} öğrenci kaydı işlendi.`);
+    }
+
+    function downloadBulkStudentTemplateExcel() {
+      if (!window.XLSX) return alert("Excel kütüphanesi yüklenemedi.");
+      const rows = [
+        ["Ad Soyad", "Öğrenci No", "Şube", "Kademe", "Alan", "Mentör"],
+        ["Ece Aydın", "105", "8-A", "LGS", "LGS", "yakup"],
+        ["Kaan Kaya", "203", "YKS-12A", "YKS", "SAY", "yakup"],
+        ["Zehra Demir", "204", "YKS-Mezun", "YKS", "EA", "ayse"]
+      ];
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      applyAutoColumnWidths(ws, [
+        { "Ad Soyad": "Ece Aydın", "Öğrenci No": "105", "Şube": "8-A", "Kademe": "LGS", "Alan": "LGS", "Mentör": "yakup" }
+      ]);
+      XLSX.utils.book_append_sheet(wb, ws, "Toplu_Ogrenci");
+      XLSX.writeFile(wb, "toplu_ogrenci_sablonu.xlsx");
+    }
+
+    async function importStudentsFromText() {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const raw = (document.getElementById("bulkStudentTextInput")?.value || "").trim();
+      if (!raw) return alert("Lütfen en az bir öğrenci satırı girin.");
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const processed = [];
+      let added = 0, updated = 0, skipped = 0;
+
+      lines.forEach(line => {
+        const parts = line.includes("|") ? line.split("|") : line.split(",");
+        const clean = parts.map(p => String(p || "").trim());
+        const name = clean[0] || "";
+        if (!name) return;
+        const stuNo = clean[1] || "";
+        const branch = clean[2] || "8-A";
+        const track = clean[3] ? clean[3].toUpperCase() : null;
+        const fieldType = clean[4] ? clean[4].toUpperCase() : null;
+        const mentorUsername = clean[5] || currentUser.username || "yakup";
+
+        const res = upsertStudentInternal({ name, stuNo, branch, track, fieldType, mentorUsername });
+        if (!res.ok) skipped++;
+        else {
+          processed.push(res.student);
+          if (res.isNew) added++;
+          else updated++;
+        }
+      });
+
+      saveState();
+      await persistStudentsToCloud(processed);
+      populateTeacherSelectors();
+      renderDashboard();
+      alert(`Toplu aktarım tamamlandı: ${added} yeni eklendi, ${updated} güncellendi${skipped ? ", " + skipped + " yetki/eksik nedeniyle atlandı" : ""}.`);
+    }
+
+    function importStudentsFromExcel(event) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const file = event.target.files?.[0];
+      if (!file || !window.XLSX) return;
+
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          if (!aoa.length) return alert("Excel dosyası boş görünüyor.");
+
+          const startRow = String(aoa[0]?.[0] || "").toLowerCase().includes("ad") ? 1 : 0;
+          const processed = [];
+          let added = 0, updated = 0;
+
+          for (let i = startRow; i < aoa.length; i++) {
+            const row = aoa[i] || [];
+            const name = String(row[0] ?? "").trim();
+            if (!name) continue;
+            const stuNo = String(row[1] ?? "").trim();
+            const branch = String(row[2] ?? "8-A").trim() || "8-A";
+            const track = String(row[3] ?? "").trim().toUpperCase() || null;
+            const fieldType = String(row[4] ?? "").trim().toUpperCase() || null;
+            const mentorUsername = String(row[5] ?? currentUser.username).trim() || currentUser.username;
+
+            const res = upsertStudentInternal({ name, stuNo, branch, track, fieldType, mentorUsername });
+            if (res.ok) {
+              processed.push(res.student);
+              if (res.isNew) added++;
+              else updated++;
+            }
+          }
+
+          saveState();
+          await persistStudentsToCloud(processed);
+          populateTeacherSelectors();
+          renderDashboard();
+          alert(`Excel öğrenci aktarımı tamamlandı: ${added} yeni eklendi, ${updated} güncellendi.`);
+        } catch (err) {
+          console.error(err);
+          alert("Öğrenci Excel dosyası okunurken hata oluştu.");
+        }
+        event.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
     }
 
     function renderSuperAdminLists() {
@@ -2515,7 +3146,7 @@
               <table>
                 <thead>
                   <tr>
-                    <th>Kademe</th>
+                    <th>Kademe / Alan</th>
                     <th>No</th>
                     <th>Ad Soyad</th>
                     <th>Kullanıcı Adı</th>
@@ -2527,7 +3158,10 @@
                 <tbody>
                   ${state.students.map(s => {
                     const trk = inferStudentTrack(s);
-                    const trkPill = trk === "YKS" ? '<span class="pill pill-purple">YKS</span>' : '<span class="pill pill-blue">LGS</span>';
+                    const fld = inferStudentFieldType(s);
+                    const trkPill = trk === "YKS"
+                      ? `<span class="pill pill-purple">YKS • ${escapeHtml(fld)}</span>`
+                      : '<span class="pill pill-blue">LGS</span>';
                     return `
                       <tr>
                         <td>${trkPill}</td>
@@ -2687,7 +3321,13 @@
       const studentId = document.getElementById("examStudentSelect")?.value;
       const stu = state.students.find(s => s.id === studentId);
       const track = inferStudentTrack(stu);
-      document.getElementById("yksExamTypeWrap")?.classList.toggle("hidden", track !== "YKS");
+      const isYks = track === "YKS";
+      document.getElementById("yksExamTypeWrap")?.classList.toggle("hidden", !isYks);
+      document.getElementById("yksExamFieldWrap")?.classList.toggle("hidden", !isYks);
+      if (isYks) {
+        const fldSel = document.getElementById("yksExamFieldSelect");
+        if (fldSel && stu) fldSel.value = inferStudentFieldType(stu);
+      }
       initExamSubjectForm();
     }
 
@@ -2698,7 +3338,8 @@
       const stu = state.students.find(s => s.id === studentId);
       const track = inferStudentTrack(stu);
       const examType = track === "YKS" ? (document.getElementById("yksExamTypeSelect")?.value || "TYT") : "LGS";
-      const subDefs = getExamSubjectsForConfig(track, examType);
+      const fieldType = track === "YKS" ? (document.getElementById("yksExamFieldSelect")?.value || inferStudentFieldType(stu)) : "LGS";
+      const subDefs = getExamSubjectsForConfig(track, examType, fieldType);
 
       box.innerHTML = subDefs.map(s => {
         const slug = s.key.replace(/[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ]/g, "_");
@@ -2734,7 +3375,8 @@
       const stu = state.students.find(s => s.id === studentId);
       const track = inferStudentTrack(stu);
       const examType = track === "YKS" ? (document.getElementById("yksExamTypeSelect")?.value || "TYT") : "LGS";
-      const subDefs = getExamSubjectsForConfig(track, examType);
+      const fieldType = track === "YKS" ? (document.getElementById("yksExamFieldSelect")?.value || inferStudentFieldType(stu)) : "LGS";
+      const subDefs = getExamSubjectsForConfig(track, examType, fieldType);
 
       const map = {};
       const limitViolations = [];
@@ -2769,25 +3411,27 @@
         if (netEl) netEl.value = net.toFixed(2);
         map[s.key] = { correct, wrong, net, rawCorrect, rawWrong, exceedsLimit };
       });
-      return { map, limitViolations, track, examType, subDefs };
+      return { map, limitViolations, track, examType, fieldType, subDefs };
     }
 
     function updateExamDraftSummary() {
       const summaryBox = document.getElementById("examDraftSummary");
       if (!summaryBox) return;
-      const { map, limitViolations, track, examType, subDefs } = readDraftExamSubjects();
-      let tC = 0, tW = 0, tN = 0;
+      const { map, limitViolations, track, examType, fieldType, subDefs } = readDraftExamSubjects();
+      let tC = 0, tW = 0, tN = 0, maxSum = 0;
       subDefs.forEach(s => {
+        maxSum += s.max;
         tC += map[s.key].correct;
         tW += map[s.key].wrong;
         tN = Number((tN + map[s.key].net).toFixed(2));
       });
-      const estScore = calcEstimatedScoreFromNet(tN, track, examType);
+      const estScore = calcEstimatedScoreFromNet(tN, track, examType, maxSum);
       const warnCard = limitViolations.length
         ? `<div class="stat-box" style="background:#fef2f2; border-color:#fca5a5;"><small style="color:#991b1b;">Sınır Uyarısı (${limitViolations.length} Ders)</small><div class="stat-num" style="color:#dc2626; font-size:0.95rem;">Max soru sınırı aşıldı</div></div>`
         : "";
+      const modeLabel = track === "YKS" ? `YKS (${examType} • ${fieldType})` : "LGS";
       summaryBox.innerHTML = `
-        <div class="stat-box"><small>Oturum / Kademe</small><div class="stat-num" style="font-size:1.05rem;">${track} (${examType})</div></div>
+        <div class="stat-box"><small>Oturum / Alan</small><div class="stat-num" style="font-size:1.05rem;">${escapeHtml(modeLabel)}</div></div>
         <div class="stat-box"><small>Toplam Doğru</small><div class="stat-num">${tC}</div></div>
         <div class="stat-box"><small>Toplam Yanlış</small><div class="stat-num">${tW}</div></div>
         <div class="stat-box"><small>Toplam Net (${track === "YKS" ? "4Y=1D" : "3Y=1D"})</small><div class="stat-num">${tN.toFixed(2)}</div></div>
@@ -2821,7 +3465,7 @@
         return alert("Bu öğrenci sizin mentör ekibinizde değil; yalnızca kendi mentör öğrencileriniz veya Süper Admin deneme ekleyebilir.");
       }
 
-      const { map: subjectMap, limitViolations, track, examType } = readDraftExamSubjects();
+      const { map: subjectMap, limitViolations, track, examType, fieldType } = readDraftExamSubjects();
       if (limitViolations.length) {
         const proceed = confirm(
           `Aşağıdaki derslerde ders soru sınırı aşıldı:\n- ${limitViolations.join("\n- ")}\n\nDeğerler ders sınırına kırpılarak kaydedilsin mi?`
@@ -2829,13 +3473,13 @@
         if (!proceed) return;
       }
 
-      const defaultExamLabel = track === "YKS" ? `${examType} Deneme Sınavı` : "LGS Deneme Sınavı";
+      const defaultExamLabel = track === "YKS" ? `${examType} (${fieldType}) Deneme Sınavı` : "LGS Deneme Sınavı";
       const name = (document.getElementById("examName").value.trim() || defaultExamLabel);
       const examDate = document.getElementById("examDateInput").value || todayStr(0);
       const errorTag = document.getElementById("examErrorTag")?.value || "Genel Değerlendirme";
       const topicNote = document.getElementById("examTopicNote")?.value.trim() || "";
 
-      const payload = buildExamPayload(stu, name, examDate, subjectMap, null, errorTag, topicNote, examType);
+      const payload = buildExamPayload(stu, name, examDate, subjectMap, null, errorTag, topicNote, examType, fieldType);
       const existingIdx = state.exams.findIndex(e => e.username === stu.username && e.name === name && e.date === examDate);
       const newExam = { id: existingIdx >= 0 ? state.exams[existingIdx].id : ("e_" + Date.now()), ...payload };
 
@@ -2845,7 +3489,7 @@
       saveState();
       await upsertExamToCloud(newExam);
       renderDashboard();
-      alert(`${track} (${examType}) denemesi kaydedildi: ${payload.net.toFixed(2)} Net • Tahmini Puan: ${payload.score.toFixed(2)} • Kurum Sırası: ${newExam.institutionRank}`);
+      alert(`${track} (${examType} • ${fieldType}) denemesi kaydedildi: ${payload.net.toFixed(2)} Net • Tahmini Puan: ${payload.score.toFixed(2)} • Kurum Sırası: ${newExam.institutionRank}`);
     }
 
     async function deleteExamResult(id) {
@@ -2925,6 +3569,7 @@
               stu = {
                 id: "s_xl_" + safeNo + "_" + r,
                 track: inferStudentTrack({ branch }),
+                fieldType: "LGS",
                 studentNo: safeNo,
                 username: `${safeSlug}_${safeNo}`,
                 password: "123",
@@ -2935,6 +3580,13 @@
                 actionTask: "",
                 actionDueDate: "",
                 actionCompleted: false,
+                actionCompletedAt: "",
+                noteReadAt: "",
+                studentFeedback: "",
+                targetGoalLabel: "",
+                targetNet: 0,
+                weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+                mistakeReviews: [],
                 noteUpdatedAt: "",
                 noteAuthor: ""
               };
@@ -2951,7 +3603,7 @@
               "Fen Bilimleri": { correct: row[18] ?? 0, wrong: row[19] ?? 0 }
             };
             const explicitPuan = row[24] !== null && row[24] !== undefined && row[24] !== "" ? Number(row[24]) : null;
-            const payload = buildExamPayload(stu, examTitle, today, subjectMap, explicitPuan, "Excel Toplu Yükleme", "", "LGS");
+            const payload = buildExamPayload(stu, examTitle, today, subjectMap, explicitPuan, "Excel Toplu Yükleme", "", "LGS", "LGS");
 
             const exIdx = state.exams.findIndex(x => x.studentId === stu.id && x.name === examTitle && x.date === today);
             const exItem = { id: exIdx >= 0 ? state.exams[exIdx].id : ("ex_xl_" + stu.id + "_" + r), ...payload };
@@ -3007,7 +3659,9 @@
     function getExamSubjectDefsForStudent(stu) {
       const track = inferStudentTrack(stu);
       if (track === "YKS") {
-        return [...TYT_EXAM_SUBJECTS, ...AYT_EXAM_SUBJECTS];
+        const fld = inferStudentFieldType(stu);
+        const aytSubset = AYT_EXAM_SUBJECTS.filter(s => !s.fields || s.fields.includes(fld));
+        return [...TYT_EXAM_SUBJECTS, ...aytSubset];
       }
       return LGS_EXAM_SUBJECTS;
     }
@@ -3015,6 +3669,7 @@
     function computeLastNStatsForStudents(studentsList, lastN) {
       return studentsList.map(stu => {
         const track = inferStudentTrack(stu);
+        const fieldType = inferStudentFieldType(stu);
         const subDefs = getExamSubjectDefsForStudent(stu);
         const stuExams = state.exams
           .filter(e => e.studentId === stu.id || e.username === stu.username)
@@ -3026,6 +3681,7 @@
           return {
             student: stu,
             track,
+            fieldType,
             count: 0,
             avgCorrect: 0,
             avgWrong: 0,
@@ -3068,6 +3724,7 @@
         return {
           student: stu,
           track,
+          fieldType,
           count,
           avgCorrect,
           avgWrong,
@@ -3089,7 +3746,9 @@
 
       return studentsList.map(stu => {
         const track = inferStudentTrack(stu);
+        const fieldType = inferStudentFieldType(stu);
         const target = getDailyTargetForTrack(track);
+        const hasTodayLog = state.logs.some(l => l.studentId === stu.id && l.date === todayStr(0));
         const recent3Logs = state.logs.filter(l => l.studentId === stu.id && last3Dates.includes(l.date));
         const missingRecentDays = 3 - recent3Logs.length;
 
@@ -3113,16 +3772,24 @@
           alerts.push("Soru sayısı yüksek ama net düşüyor (Soru tarzı/analiz görüşmesi)");
         }
 
+        const hasFeedbackOrCheckin = Boolean(
+          (stu.studentFeedback && stu.studentFeedback.trim()) ||
+          (stu.weeklyCheckin && (stu.weeklyCheckin.best || stu.weeklyCheckin.hard))
+        );
+
         return {
           student: stu,
           track,
+          fieldType,
           target,
+          hasTodayLog,
           missingRecentDays,
           weekTotal,
           dailyAvg7,
           targetGap,
           stat,
-          alerts
+          alerts,
+          hasFeedbackOrCheckin
         };
       });
     }
@@ -3141,7 +3808,13 @@
           : `<span class="pill pill-green">Bugün (${escapeHtml(todayStr(0))}) kapsamdaki tüm öğrenciler kayıt girmiş.</span>`;
       }
 
-      const analyses = analyzeStudentsForGuidance(targetStudents);
+      const qFilter = state.guidanceQuickFilter || "ALL";
+      let analyses = analyzeStudentsForGuidance(targetStudents);
+      if (qFilter === "MISSING") analyses = analyses.filter(a => !a.hasTodayLog);
+      else if (qFilter === "RISK") analyses = analyses.filter(a => a.alerts.length > 0);
+      else if (qFilter === "PENDING_TASK") analyses = analyses.filter(a => a.student.actionTask && !a.student.actionCompleted);
+      else if (qFilter === "HAS_FEEDBACK") analyses = analyses.filter(a => a.hasFeedbackOrCheckin);
+
       const riskItems = analyses.filter(a => a.alerts.length > 0);
       const warningEl = document.getElementById("earlyWarningList");
       if (warningEl) {
@@ -3149,12 +3822,12 @@
           ? riskItems.map(r => `
               <div style="margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #fca5a5;">
                 <a href="javascript:void(0)" onclick="openStudentDetailModal('${escapeHtml(r.student.id)}')" style="font-weight:700; color:#991b1b; text-decoration:underline;">
-                  [${escapeHtml(r.track)}] ${escapeHtml(r.student.name)} (${escapeHtml(r.student.branch)})
+                  [${escapeHtml(r.track)}${r.track === "YKS" ? "/" + escapeHtml(r.fieldType) : ""}] ${escapeHtml(r.student.name)} (${escapeHtml(r.student.branch)})
                 </a>
                 <div>${r.alerts.map(al => `<span class="pill pill-red" style="margin:2px 4px 0 0;">${escapeHtml(al)}</span>`).join("")}</div>
               </div>
             `).join("")
-          : `<span class="pill pill-green">Kritik risk sinyali bulunmuyor; tüm öğrenciler takipte.</span>`;
+          : `<span class="pill pill-green">Bu filtrede kritik risk sinyali bulunmuyor.</span>`;
       }
 
       const weakEl = document.getElementById("weakSubjectSummary");
@@ -3169,7 +3842,7 @@
                 : "";
               return `
                 <div style="margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #93c5fd;">
-                  <strong>[${escapeHtml(w.track)}] ${escapeHtml(w.student.name)}</strong> ${corrBadge}
+                  <strong>[${escapeHtml(w.track)}${w.track === "YKS" ? "/" + escapeHtml(w.fieldType) : ""}] ${escapeHtml(w.student.name)}</strong> ${corrBadge}
                   <div><span class="pill pill-blue">Odak: ${escapeHtml(ws.key)} (-${ws.loss.toFixed(1)} net kaybı)</span></div>
                   <div style="color:var(--muted); font-size:0.8rem; margin-top:2px;">
                     Haftalık Ort.: ${w.dailyAvg7} soru/gün (${gapTxt})
@@ -3177,12 +3850,12 @@
                 </div>
               `;
             }).join("")
-          : `<span style="color:var(--muted);">Deneme verisi girildikçe ders bazlı net kayıp analizi burada görünür.</span>`;
+          : `<span style="color:var(--muted);">Seçili filtrede deneme analizi bulunmuyor.</span>`;
       }
 
       const coachEl = document.getElementById("activeCoachingList");
       if (coachEl) {
-        const withTasks = analyses.filter(a => (a.student.actionTask && a.student.actionTask.trim()) || a.stat.deltaNet !== null);
+        const withTasks = analyses.filter(a => (a.student.actionTask && a.student.actionTask.trim()) || a.hasFeedbackOrCheckin || a.stat.deltaNet !== null);
         coachEl.innerHTML = withTasks.length
           ? withTasks.map(c => {
               const dBadge = c.stat.deltaNet === null
@@ -3195,10 +3868,17 @@
                   ? `<span class="pill pill-green">Tamamlandı</span>`
                   : `<span class="pill pill-amber">Bekliyor</span>`)
                 : "";
+              const readPill = c.student.noteReadAt
+                ? `<span class="pill pill-blue" title="Öğrenci okudu">👁️ Okundu (${escapeHtml(c.student.noteReadAt)})</span>`
+                : "";
               return `
                 <div style="margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #86efac;">
-                  <strong>[${escapeHtml(c.track)}] ${escapeHtml(c.student.name)}</strong> ${dBadge} ${donePill}
+                  <a href="javascript:void(0)" onclick="openStudentDetailModal('${escapeHtml(c.student.id)}')" style="font-weight:700; color:#14532d; text-decoration:underline;">
+                    [${escapeHtml(c.track)}] ${escapeHtml(c.student.name)}
+                  </a> ${dBadge} ${donePill} ${readPill}
                   ${c.student.actionTask ? `<div style="font-size:0.82rem; color:#14532d; margin-top:2px;">🎯 ${escapeHtml(c.student.actionTask)}</div>` : ""}
+                  ${c.student.studentFeedback ? `<div style="font-size:0.8rem; color:#1e3a8a; margin-top:2px;">💬 Öğrenci Notu: "${escapeHtml(c.student.studentFeedback)}"</div>` : ""}
+                  ${c.student.weeklyCheckin?.hard ? `<div style="font-size:0.78rem; color:var(--muted); margin-top:2px;">📝 Zorlandığı Konu: ${escapeHtml(c.student.weeklyCheckin.hard)}</div>` : ""}
                 </div>
               `;
             }).join("")
@@ -3216,8 +3896,9 @@
         .sort((a, b) => b.stat.deltaNet - a.stat.deltaNet)
         .map(a => `[${a.track}] ${a.student.name} (+${a.stat.deltaNet.toFixed(2)} net)`);
 
+      const trackLabel = state.activeTrackFilter === "ALL" ? "LGS + YKS" : state.activeTrackFilter;
       return [
-        `📊 LGS & YKS HAFTALIK MENTÖRLÜK VE REHBERLİK ÖZETİ (${todayStr(0)})`,
+        `📊 ${trackLabel} HAFTALIK MENTÖRLÜK VE REHBERLİK ÖZETİ (${todayStr(0)})`,
         `• Kapsam: ${targetStudents.length} öğrenci | LGS Hedef: ${state.dailyTarget || 80} | YKS Hedef: ${state.yksDailyTarget || 150}`,
         topQuestion ? `• Haftanın Soru Lideri: [${topQuestion.track}] ${topQuestion.student.name} (${topQuestion.weekTotal} soru — ort. ${topQuestion.dailyAvg7}/gün)` : "",
         `• Net Artışı Gösterenler: ${netImprovers.length ? netImprovers.join(", ") : "Henüz karşılaştırmalı 2. deneme yok"}`,
@@ -3245,12 +3926,13 @@
       const analyses = analyzeStudentsForGuidance(targetStudents);
       const consoleEl = document.getElementById("telegramBotConsole");
       if (!consoleEl) return;
+      const trackLabel = state.activeTrackFilter === "ALL" ? "LGS + YKS" : state.activeTrackFilter;
 
       if (raw.startsWith("/eksikler")) {
         const missingToday = targetStudents.filter(s => !state.logs.some(l => l.studentId === s.id && l.date === todayStr(0)));
         const riskOnes = analyses.filter(a => a.alerts.length > 0);
         consoleEl.textContent = [
-          `🤖 /eksikler Yanıtı (${todayStr(0)}):`,
+          `🤖 /eksikler Yanıtı [${trackLabel}] (${todayStr(0)}):`,
           `• Bugün henüz soru girmeyenler (${missingToday.length}): ${missingToday.length ? missingToday.map(s => `[${inferStudentTrack(s)}] ${s.name} (${s.branch})`).join(", ") : "Yok"}`,
           `• Son 3 günde aksama / risk sinyali olanlar (${riskOnes.length}):`,
           ...(riskOnes.length ? riskOnes.map(r => `  - [${r.track}] ${r.student.name} (${r.student.branch}): ${r.alerts.join(" | ")}`) : ["  - Kritik eksiklik görünmüyor."])
@@ -3260,7 +3942,7 @@
       } else if (raw.startsWith("/bugun")) {
         const todayLogs = state.logs.filter(l => l.date === todayStr(0) && targetStudents.some(s => s.id === l.studentId));
         consoleEl.textContent = [
-          `🤖 /bugun Yanıtı (${todayStr(0)}):`,
+          `🤖 /bugun Yanıtı [${trackLabel}] (${todayStr(0)}):`,
           `• Kayıt giren öğrenci sayısı: ${todayLogs.length} / ${targetStudents.length}`,
           ...todayLogs.map(l => {
             const tot = Object.values(l.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -3420,6 +4102,7 @@
           periodLabel,
           student: stu,
           track: inferStudentTrack(stu),
+          fieldType: inferStudentFieldType(stu),
           activeDays,
           grandQuestionTotal,
           dailyAvg,
@@ -3453,6 +4136,7 @@
         const row = {
           "Sıra": idx + 1,
           "Kademe": m.track,
+          "Alan": m.fieldType,
           "Öğr. No": m.student.studentNo || "-",
           "Ad Soyad": m.student.name,
           "Şube": m.student.branch,
@@ -3472,6 +4156,7 @@
         const totalRow = {
           "Sıra": "",
           "Kademe": "",
+          "Alan": "",
           "Öğr. No": "",
           "Ad Soyad": "GENEL / ŞUBE TOPLAMI",
           "Şube": "",
@@ -3496,6 +4181,7 @@
         const row = {
           "Sıra": idx + 1,
           "Kademe": m.track,
+          "Alan": m.fieldType,
           "Öğr. No": m.student.studentNo || "-",
           "Ad Soyad": m.student.name,
           "Şube": m.student.branch,
@@ -3549,6 +4235,7 @@
           const row = {
             "Sıra": idx + 1,
             "Kademe": allM.track,
+            "Alan": allM.fieldType,
             "Öğr. No": allM.student.studentNo || "-",
             "Ad Soyad": allM.student.name,
             "Şube": allM.student.branch,
@@ -3596,6 +4283,7 @@
           const row = {
             "Kademe": e.track || "LGS",
             "Oturum": e.examType || "LGS",
+            "Alan": e.fieldType || "LGS",
             "Öğr. No": e.studentNo || "-",
             "Ad Soyad": e.studentName || e.username,
             "Şube": e.branch,
@@ -3644,6 +4332,7 @@
       const tab1Rows = stats.map((st, idx) => ({
         "Sıra": idx + 1,
         "Kademe": st.track,
+        "Alan": st.fieldType,
         "Öğr.No": st.student.studentNo || "",
         "Ad Soyad": st.student.name,
         "Sınıf": st.student.branch,
@@ -3663,6 +4352,7 @@
         const obj = {
           "Sıra": idx + 1,
           "Kademe": st.track,
+          "Alan": st.fieldType,
           "Öğr.No": st.student.studentNo || "",
           "Ad Soyad": st.student.name,
           "Sınıf": st.student.branch
@@ -3681,6 +4371,7 @@
         const row = {
           "Kademe": e.track || "LGS",
           "Oturum": e.examType || "LGS",
+          "Alan": e.fieldType || "LGS",
           "Öğr.No": e.studentNo || "",
           "Ad Soyad": e.studentName || e.username,
           "Sınıf": e.branch,
@@ -3836,7 +4527,7 @@
       const hintEl = document.getElementById("rankingHint");
       if (hintEl) {
         hintEl.textContent = currentUser?.role === "teacher"
-          ? "Öğrenciye tıklayarak koçluk şablonu, özel not, aksiyon görevi ve gün gün soru grafiğini açabilirsiniz."
+          ? "Öğrenciye tıklayarak koçluk şablonu, özel not, aksiyon görevi, öğrenci geri bildirimi ve gün gün soru grafiğini açabilirsiniz."
           : "Seçili güne ait ders bazlı soru dağılımınız ve kademe sıralamalarınız gösterilir.";
       }
 
@@ -3846,163 +4537,286 @@
 
       const rankRows = targetStudents.map(s => {
         const dayLog = state.logs.find(l => l.studentId === s.id && l.date === bdDate);
-        const dayTotal = dayLog
-          ? Object.values(dayLog.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0)
-          : 0;
-        const bookInfo = dayLog?.bookTitle
-          ? `${dayLog.bookTitle} (${dayLog.bookPages || 0} sf)`
-          : `${dayLog?.bookPages || 0} sf`;
+        const dayTotal = dayLog ? Object.values(dayLog.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
         const pRanks = computeStudentPeriodRankings(s.id);
         const reward = getRewardSymbolsForStudent(s.id);
-        const trk = inferStudentTrack(s);
-        return { ...s, trk, dayLog, dayTotal, bookInfo, pRanks, reward };
-      }).sort((a, b) => b.dayTotal - a.dayTotal || a.pRanks.week.rank - a.pRanks.week.rank);
+        return {
+          student: s,
+          track: inferStudentTrack(s),
+          fieldType: inferStudentFieldType(s),
+          dayLog,
+          dayTotal,
+          pRanks,
+          reward
+        };
+      }).sort((a, b) => b.dayTotal - a.dayTotal || a.pRanks.week.rank - b.pRanks.week.rank);
 
       document.getElementById("rankingBox").innerHTML = `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>#</th>
+                <th>Sıra</th>
                 <th>Kademe</th>
-                <th>No</th>
-                <th>Öğrenci</th>
+                <th>Öğrenci (Tıkla)</th>
                 <th>Şube</th>
+                <th>${escapeHtml(bdDate)} Toplam</th>
                 ${subHeaders}
-                <th>Gün Toplam</th>
-                <th>Dün Sıra</th>
-                <th>Hafta Sıra</th>
-                <th>Ay Sıra</th>
-                <th>Kitap (${escapeHtml(formatShortDate(bdDate))})</th>
-                ${currentUser?.role === "teacher" ? "<th>İşlem</th>" : ""}
+                <th>Kitap (sf)</th>
+                <th>Dün Sırası</th>
+                <th>Hafta Sırası</th>
+                <th>Ay Sırası</th>
               </tr>
             </thead>
             <tbody>
-              ${rankRows.map((r, i) => {
-                const subCells = activeSubjects.map(sub => `<td>${Number(r.dayLog?.counts?.[sub]) || 0}</td>`).join("");
-                const trkBadge = r.trk === "YKS" ? '<span class="pill pill-purple">YKS</span>' : '<span class="pill pill-blue">LGS</span>';
-                const rowAttrs = currentUser?.role === "teacher"
-                  ? `class="clickable-row" onclick="openStudentDetailModal('${escapeHtml(r.id)}')"`
+              ${rankRows.map((r, idx) => {
+                const subCells = activeSubjects.map(sub => `<td>${r.dayLog?.counts?.[sub] ?? 0}</td>`).join("");
+                const clickAttr = currentUser?.role === "teacher"
+                  ? `class="clickable-row" onclick="openStudentDetailModal('${escapeHtml(r.student.id)}')"`
                   : "";
-                const actionCell = currentUser?.role === "teacher"
-                  ? `<td><button type="button" class="link-btn" onclick="event.stopPropagation(); openStudentDetailModal('${escapeHtml(r.id)}')">Koçluk &amp; Grafik</button></td>`
-                  : "";
+                const nameCell = currentUser?.role === "teacher"
+                  ? `<button type="button" class="link-btn" onclick="event.stopPropagation(); openStudentDetailModal('${escapeHtml(r.student.id)}')">${escapeHtml(r.student.name)}</button>${r.reward.symbolsHtml}`
+                  : `<strong>${escapeHtml(r.student.name)}</strong>${r.reward.symbolsHtml}`;
+                const trkBadge = r.track === "YKS"
+                  ? `<span class="pill pill-purple">YKS/${escapeHtml(r.fieldType)}</span>`
+                  : `<span class="pill pill-blue">LGS</span>`;
                 return `
-                  <tr ${rowAttrs}>
-                    <td>${i + 1}</td>
+                  <tr ${clickAttr}>
+                    <td><strong>#${idx + 1}</strong></td>
                     <td>${trkBadge}</td>
-                    <td>${escapeHtml(r.studentNo || "-")}</td>
-                    <td><strong>${escapeHtml(r.name)}</strong>${r.reward.symbolsHtml}</td>
-                    <td>${escapeHtml(r.branch)}</td>
-                    ${subCells}
+                    <td>${nameCell}</td>
+                    <td>${escapeHtml(r.student.branch)}</td>
                     <td><strong>${r.dayTotal}</strong></td>
+                    ${subCells}
+                    <td>${r.dayLog?.bookPages ?? 0}</td>
                     <td>${r.pRanks.yesterday.rank}/${r.pRanks.yesterday.totalStudents}</td>
                     <td>${r.pRanks.week.rank}/${r.pRanks.week.totalStudents}</td>
                     <td>${r.pRanks.month.rank}/${r.pRanks.month.totalStudents}</td>
-                    <td>${escapeHtml(r.bookInfo)}</td>
-                    ${actionCell}
                   </tr>
                 `;
-              }).join("")}
+              }).join("") || `<tr><td colspan="${9 + activeSubjects.length}">Görüntülenecek kayıt bulunamadı.</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
 
-      renderExamTabsContent(targetStudents, targetIds);
+      const lastN = Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3);
+      const lastNStats = computeLastNStatsForStudents(targetStudents, lastN);
+      const relevantExamSubs = getRelevantExamSubjects(targetStudents);
+      const activeTab = state.activeExamTab || 1;
+      const examsBox = document.getElementById("examsBox");
+
+      if (activeTab === 1) {
+        examsBox.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sıra</th>
+                  <th>Kademe</th>
+                  <th>No</th>
+                  <th>Öğrenci</th>
+                  <th>Şube</th>
+                  <th>Deneme</th>
+                  <th>Son ${lastN} Ort. Net</th>
+                  <th>Son ${lastN} Ort. Puan</th>
+                  <th>Trend &amp; ΔNet</th>
+                  <th>Öncelikli Odak Dersi</th>
+                  <th>Son Kurum Sırası</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${lastNStats.map((st, idx) => {
+                  const reward = getRewardSymbolsForStudent(st.student.id);
+                  const deltaHtml = st.deltaNet === null
+                    ? `<span style="color:var(--muted);">—</span>`
+                    : (st.deltaNet > 0
+                      ? `<span class="pill pill-green">${escapeHtml(st.trendSymbol)} +${st.deltaNet.toFixed(2)}</span>`
+                      : (st.deltaNet < 0
+                        ? `<span class="pill pill-red">${escapeHtml(st.trendSymbol)} ${st.deltaNet.toFixed(2)}</span>`
+                        : `<span class="pill pill-blue">${escapeHtml(st.trendSymbol)} 0.00</span>`));
+                  const focusHtml = st.weakestSubject
+                    ? `<span class="pill pill-amber">${escapeHtml(st.weakestSubject.key)} (-${st.weakestSubject.loss.toFixed(1)} net)</span>`
+                    : "-";
+                  const trkBadge = st.track === "YKS"
+                    ? `<span class="pill pill-purple">YKS/${escapeHtml(st.fieldType)}</span>`
+                    : `<span class="pill pill-blue">LGS</span>`;
+                  return `
+                    <tr>
+                      <td><strong>#${idx + 1}</strong></td>
+                      <td>${trkBadge}</td>
+                      <td>${escapeHtml(st.student.studentNo || "-")}</td>
+                      <td><strong>${escapeHtml(st.student.name)}</strong>${reward.symbolsHtml}</td>
+                      <td>${escapeHtml(st.student.branch)}</td>
+                      <td>${st.count}</td>
+                      <td><strong>${st.avgNet.toFixed(2)}</strong></td>
+                      <td><strong>${st.avgScore.toFixed(2)}</strong></td>
+                      <td>${deltaHtml}</td>
+                      <td>${focusHtml}</td>
+                      <td><span class="pill pill-blue">${escapeHtml(st.lastRank)}</span></td>
+                    </tr>
+                  `;
+                }).join("") || `<tr><td colspan="11">Deneme istatistiği bulunamadı.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (activeTab === 2) {
+        const subAvgHeaders = relevantExamSubs.map(s => `<th>${escapeHtml(SUBJECT_SHORT[s.key] || s.key)} (Ort. Net)</th>`).join("");
+        examsBox.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sıra</th>
+                  <th>Kademe</th>
+                  <th>Öğrenci</th>
+                  <th>Şube</th>
+                  ${subAvgHeaders}
+                  <th>Genel Ort. Net</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${lastNStats.map((st, idx) => {
+                  const subCells = relevantExamSubs.map(s => {
+                    const av = st.subjectAverages[s.key];
+                    return `<td>${av ? av.net.toFixed(2) : "-"}</td>`;
+                  }).join("");
+                  const trkBadge = st.track === "YKS"
+                    ? `<span class="pill pill-purple">YKS/${escapeHtml(st.fieldType)}</span>`
+                    : `<span class="pill pill-blue">LGS</span>`;
+                  return `
+                    <tr>
+                      <td><strong>#${idx + 1}</strong></td>
+                      <td>${trkBadge}</td>
+                      <td><strong>${escapeHtml(st.student.name)}</strong></td>
+                      <td>${escapeHtml(st.student.branch)}</td>
+                      ${subCells}
+                      <td><strong>${st.avgNet.toFixed(2)}</strong></td>
+                    </tr>
+                  `;
+                }).join("") || `<tr><td colspan="${5 + relevantExamSubs.length}">Ders bazlı ortalama bulunamadı.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        const visibleExams = state.exams
+          .filter(e => targetIds.has(e.studentId) || targetStudents.some(s => s.username === e.username))
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)) || Number(b.net) - Number(a.net));
+
+        const subNetHeaders = relevantExamSubs.map(s => `<th>${escapeHtml(SUBJECT_SHORT[s.key] || s.key)} Net</th>`).join("");
+        examsBox.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kademe / Oturum</th>
+                  <th>Öğrenci</th>
+                  <th>Şube</th>
+                  <th>Deneme Adı</th>
+                  <th>Tarih</th>
+                  <th>Hata &amp; Konu Notu</th>
+                  ${subNetHeaders}
+                  <th>Toplam D / Y</th>
+                  <th>Toplam Net</th>
+                  <th>Puan</th>
+                  <th>Kurum Sırası</th>
+                  ${currentUser?.role === "teacher" ? "<th>İşlem</th>" : ""}
+                </tr>
+              </thead>
+              <tbody>
+                ${visibleExams.map(e => {
+                  const subNetCells = relevantExamSubs.map(s => `<td>${e.subjects?.[s.key] ? Number(e.subjects[s.key].net).toFixed(2) : "-"}</td>`).join("");
+                  const stu = state.students.find(s => s.id === e.studentId || s.username === e.username);
+                  const canDel = currentUser?.role === "teacher" && (!stu || canTeacherEditStudent(stu));
+                  const trk = e.track || "LGS";
+                  const sess = e.examType || (trk === "YKS" ? "TYT" : "LGS");
+                  const fld = e.fieldType && e.fieldType !== "LGS" ? `/${e.fieldType}` : "";
+                  const badgeHtml = trk === "YKS"
+                    ? `<span class="pill pill-purple">YKS • ${escapeHtml(sess)}${escapeHtml(fld)}</span>`
+                    : `<span class="pill pill-blue">LGS</span>`;
+                  return `
+                    <tr>
+                      <td>${badgeHtml}</td>
+                      <td><strong>${escapeHtml(e.studentName || e.username)}</strong></td>
+                      <td>${escapeHtml(e.branch || "-")}</td>
+                      <td>${escapeHtml(e.name)}</td>
+                      <td>${escapeHtml(e.date)}</td>
+                      <td>
+                        <span class="pill pill-amber">${escapeHtml(e.errorTag || "Genel")}</span>
+                        ${e.topicNote ? `<div style="font-size:0.78rem; color:var(--muted); margin-top:2px;">${escapeHtml(e.topicNote)}</div>` : ""}
+                      </td>
+                      ${subNetCells}
+                      <td>${e.correct}D / ${e.wrong}Y</td>
+                      <td><strong>${Number(e.net).toFixed(2)}</strong></td>
+                      <td><strong>${Number(e.score).toFixed(2)}</strong></td>
+                      <td><span class="pill pill-blue">${escapeHtml(e.institutionRank || "-")}</span></td>
+                      ${currentUser?.role === "teacher" ? `<td>${canDel ? `<button type="button" class="danger" onclick="deleteExamResult('${escapeHtml(e.id)}')">Sil</button>` : "-"}</td>` : ""}
+                    </tr>
+                  `;
+                }).join("") || `<tr><td colspan="${11 + relevantExamSubs.length}">Kayıtlı deneme bulunamadı.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
     }
 
     function openStudentDetailModal(studentId) {
       if (!currentUser || currentUser.role !== "teacher") return;
       const stu = state.students.find(s => s.id === studentId);
       if (!stu) return;
-      detailTargetStudentId = studentId;
-      const track = inferStudentTrack(stu);
+      detailTargetStudentId = stu.id;
 
-      document.getElementById("detailStudentTitle").textContent = `[${track}] ${stu.name} — Koçluk, Özel Not ve Grafik`;
+      const track = inferStudentTrack(stu);
+      const fld = track === "YKS" ? ` • Alan: ${inferStudentFieldType(stu)}` : "";
+      document.getElementById("detailStudentTitle").textContent = `${stu.name} — Öğrenci Koçluk & Gelişim Detayı`;
       document.getElementById("detailStudentMeta").textContent =
-        `Kademe: ${track} • No: ${stu.studentNo || "-"} • Şube: ${stu.branch} • Mentör: ${stu.mentorUsername || "-"}`;
+        `Kademe: ${track}${fld} • Öğrenci No: ${stu.studentNo || "-"} • Şube: ${stu.branch} • Mentör: ${stu.mentorUsername || "-"}`;
 
       const analysis = analyzeStudentsForGuidance([stu])[0];
-      const weakText = analysis.stat.weakestSubject
-        ? `${analysis.stat.weakestSubject.key} (Ort. ${analysis.stat.weakestSubject.avgNet.toFixed(2)} Net / -${analysis.stat.weakestSubject.loss.toFixed(2)} kayıp)`
-        : "Henüz deneme yok";
-      const deltaText = analysis.stat.deltaNet !== null
-        ? `${analysis.stat.deltaNet >= 0 ? "+" : ""}${analysis.stat.deltaNet.toFixed(2)} net`
-        : "Tek deneme";
-      const taskStatusText = stu.actionTask
-        ? (stu.actionCompleted ? "Tamamlandı" : "Öğrenci onayı bekleniyor")
-        : "Görev atanmamış";
+      const weakTxt = analysis.stat.weakestSubject
+        ? `${analysis.stat.weakestSubject.key} (-${analysis.stat.weakestSubject.loss.toFixed(1)} net kaybı)`
+        : "Henüz deneme kaydı yok";
+      const readStatus = stu.noteReadAt ? `Okundu (${stu.noteReadAt})` : "Henüz okunmadı";
+      const goalInfo = stu.targetNet ? ` • Hedef: ${stu.targetGoalLabel || track} (${stu.targetNet} Net)` : "";
 
-      document.getElementById("detailGuidanceSummary").innerHTML = `
-        <strong>Rehberlik Özeti:</strong> Son 7 gün ortalaması <strong>${analysis.dailyAvg7} soru/gün</strong> (${track} hedef farkı: <strong>${analysis.targetGap >= 0 ? "+" : ""}${analysis.targetGap}</strong>) •
-        Öncelikli Odak Dersi: <strong>${escapeHtml(weakText)}</strong> • Son ΔNet: <strong>${escapeHtml(deltaText)}</strong> • Görev Durumu: <strong>${escapeHtml(taskStatusText)}</strong>
-      `;
+      document.getElementById("detailGuidanceSummary").innerHTML =
+        `<strong>Haftalık Özet:</strong> Son 7 günde <strong>${analysis.weekTotal}</strong> soru (günlük ort. <strong>${analysis.dailyAvg7}</strong> / ${track} hedef ${analysis.target}) • Öncelikli Odak Dersi: <strong>${escapeHtml(weakTxt)}</strong>${escapeHtml(goalInfo)} • İletişim Durumu: <strong>${escapeHtml(readStatus)}</strong>`;
+
+      const fbBox = document.getElementById("detailStudentFeedbackBox");
+      if (fbBox) {
+        const parts = [];
+        if (stu.studentFeedback) parts.push(`<strong>💬 Öğrenci Geri Bildirimi:</strong> "${escapeHtml(stu.studentFeedback)}"`);
+        if (stu.weeklyCheckin?.best || stu.weeklyCheckin?.hard) {
+          parts.push(`<strong>📝 Haftalık Öz-Değerlendirme (${escapeHtml(stu.weeklyCheckin.updatedAt || "-")}):</strong> İyi giden: <em>${escapeHtml(stu.weeklyCheckin.best || "-")}</em> | Zorlandığı yer: <em>${escapeHtml(stu.weeklyCheckin.hard || "-")}</em>`);
+        }
+        if (parts.length) {
+          fbBox.classList.remove("hidden");
+          fbBox.innerHTML = parts.join("<br/>");
+        } else {
+          fbBox.classList.add("hidden");
+        }
+      }
 
       document.getElementById("teacherSpecialNoteInput").value = stu.specialNote || "";
       document.getElementById("teacherActionTaskInput").value = stu.actionTask || "";
-      document.getElementById("teacherActionDueInput").value = stu.actionDueDate || todayStr(7);
-      document.getElementById("studentDetailModal").classList.remove("hidden");
+      document.getElementById("teacherActionDueInput").value = stu.actionDueDate || todayStr(5);
+      document.getElementById("detailRangeMode").value = "7";
+      document.getElementById("detailCustomDays").value = "10";
+
       renderStudentDetailChart();
+      document.getElementById("studentDetailModal").classList.remove("hidden");
     }
 
-    function applyCoachingTemplate(key) {
-      const tpl = COACHING_TEMPLATES[key];
+    function applyCoachingTemplate(templateKey) {
+      const tpl = COACHING_TEMPLATES[templateKey];
       if (!tpl) return;
       document.getElementById("teacherSpecialNoteInput").value = tpl.note;
       document.getElementById("teacherActionTaskInput").value = tpl.action;
       if (!document.getElementById("teacherActionDueInput").value) {
-        document.getElementById("teacherActionDueInput").value = todayStr(7);
-      }
-    }
-
-    async function copyParentInfoMessage() {
-      if (!detailTargetStudentId) return;
-      const stu = state.students.find(s => s.id === detailTargetStudentId);
-      if (!stu) return;
-      const track = inferStudentTrack(stu);
-      const analysis = analyzeStudentsForGuidance([stu])[0];
-      const note = document.getElementById("teacherSpecialNoteInput").value.trim();
-      const action = document.getElementById("teacherActionTaskInput").value.trim();
-
-      const msg = [
-        `Merhaba, [${track}] ${stu.name} (${stu.branch}) öğrencimizin haftalık takip özetidir:`,
-        `• Son 7 Gün Soru Ortalaması: ${analysis.dailyAvg7} soru/gün (Toplam: ${analysis.weekTotal} soru)`,
-        analysis.stat.lastNet !== null ? `• Son Deneme Neti: ${Number(analysis.stat.lastNet).toFixed(2)} Net (Kurum Sırası: ${analysis.stat.lastRank})` : "",
-        analysis.stat.weakestSubject ? `• Öncelikli Gelişim Dersi: ${analysis.stat.weakestSubject.key}` : "",
-        action ? `• Bu Haftaki Çalışma Adımı: ${action}` : "",
-        note ? `• Öğretmen Notu: ${note}` : "",
-        `— ${currentUser?.name || "Yakup Gürpınar"}`
-      ].filter(Boolean).join("\n");
-
-      try {
-        await navigator.clipboard.writeText(msg);
-        alert("Veli / görüşme bilgilendirme notu panoya kopyalandı.");
-      } catch (_) {
-        alert(msg);
-      }
-    }
-
-    async function copyWhatsappParentMessage() {
-      if (!detailTargetStudentId) return;
-      const stu = state.students.find(s => s.id === detailTargetStudentId);
-      if (!stu) return;
-      const track = inferStudentTrack(stu);
-      const analysis = analyzeStudentsForGuidance([stu])[0];
-      const action = document.getElementById("teacherActionTaskInput").value.trim();
-      const waMsg = [
-        `*[${track}] ${stu.name} (${stu.branch}) — Haftalık Takip*`,
-        `Haftalık Soru: *${analysis.weekTotal}* (Ort: *${analysis.dailyAvg7}*/gün)`,
-        analysis.stat.lastNet !== null ? `Son Deneme: *${Number(analysis.stat.lastNet).toFixed(2)} Net*` : "",
-        analysis.stat.weakestSubject ? `Odak Ders: *${analysis.stat.weakestSubject.key}*` : "",
-        action ? `Haftalık Adım: ${action}` : ""
-      ].filter(Boolean).join("\n");
-
-      try {
-        await navigator.clipboard.writeText(waMsg);
-        showNotice("WhatsApp uyumlu veli mesajı panoya kopyalandı.");
-      } catch (_) {
-        alert(waMsg);
+        document.getElementById("teacherActionDueInput").value = todayStr(5);
       }
     }
 
@@ -4015,32 +4829,36 @@
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
-
-      const prevAction = stu.actionTask || "";
-      const nextAction = document.getElementById("teacherActionTaskInput").value.trim();
-      stu.specialNote = document.getElementById("teacherSpecialNoteInput").value.trim();
-      stu.actionTask = nextAction;
-      stu.actionDueDate = document.getElementById("teacherActionDueInput").value || "";
-      if (nextAction !== prevAction) {
-        stu.actionCompleted = false;
+      if (!canTeacherEditStudent(stu)) {
+        return alert("Bu öğrencinin özel notunu yalnızca mentör öğretmeni veya Süper Admin düzenleyebilir.");
       }
+      stu.specialNote = document.getElementById("teacherSpecialNoteInput").value.trim();
+      stu.actionTask = document.getElementById("teacherActionTaskInput").value.trim();
+      stu.actionDueDate = document.getElementById("teacherActionDueInput").value || "";
+      stu.actionCompleted = false;
+      stu.actionCompletedAt = "";
+      stu.noteReadAt = "";
       stu.noteUpdatedAt = todayStr(0);
       stu.noteAuthor = currentUser.name;
       saveState();
       await upsertCoachingToCloud(stu);
       renderDashboard();
-      showNotice(`${stu.name} için özel not ve koçluk adımı kaydedildi; öğrenci girişinde gösterilecektir.`);
-      alert("Öğrenci özel notu ve koçluk aksiyonu kaydedildi.");
+      alert(`${stu.name} için özel koçluk notu ve haftalık aksiyon kaydedildi.`);
     }
 
     async function clearStudentSpecialNote() {
       if (!currentUser || currentUser.role !== "teacher" || !detailTargetStudentId) return;
       const stu = state.students.find(s => s.id === detailTargetStudentId);
       if (!stu) return;
+      if (!canTeacherEditStudent(stu)) {
+        return alert("Bu öğrencinin özel notunu yalnızca mentör öğretmeni veya Süper Admin silebilir.");
+      }
       stu.specialNote = "";
       stu.actionTask = "";
       stu.actionDueDate = "";
       stu.actionCompleted = false;
+      stu.actionCompletedAt = "";
+      stu.noteReadAt = "";
       stu.noteUpdatedAt = "";
       stu.noteAuthor = "";
       document.getElementById("teacherSpecialNoteInput").value = "";
@@ -4049,191 +4867,72 @@
       saveState();
       await upsertCoachingToCloud(stu);
       renderDashboard();
-      alert("Özel not ve aksiyon temizlendi.");
+      alert("Özel not ve haftalık aksiyon temizlendi.");
+    }
+
+    async function copyParentInfoMessage() {
+      const stu = state.students.find(s => s.id === detailTargetStudentId);
+      if (!stu) return;
+      const track = inferStudentTrack(stu);
+      const analysis = analyzeStudentsForGuidance([stu])[0];
+      const noteTxt = document.getElementById("teacherSpecialNoteInput").value.trim();
+      const actionTxt = document.getElementById("teacherActionTaskInput").value.trim();
+      const msg = [
+        `Sayın Veli, ${stu.name} (${stu.branch} • ${track}) haftalık çalışma bilgilendirmesidir:`,
+        `• Son 7 günde toplam ${analysis.weekTotal} soru çözüldü (günlük ortalama ${analysis.dailyAvg7} soru).`,
+        analysis.stat.count ? `• Son ${analysis.stat.count} deneme ortalaması: ${analysis.stat.avgNet.toFixed(2)} net (${analysis.stat.avgScore.toFixed(2)} puan).` : "",
+        actionTxt ? `• Bu haftaki hedef adımımız: ${actionTxt}` : "",
+        noteTxt ? `• Öğretmen değerlendirmesi: ${noteTxt}` : "",
+        `— ${currentUser.name}`
+      ].filter(Boolean).join("\n");
+
+      try {
+        await navigator.clipboard.writeText(msg);
+        alert("Veli / öğrenci bilgilendirme metni panoya kopyalandı.");
+      } catch (_) {
+        alert(msg);
+      }
+    }
+
+    async function copyWhatsappParentMessage() {
+      const stu = state.students.find(s => s.id === detailTargetStudentId);
+      if (!stu) return;
+      const track = inferStudentTrack(stu);
+      const analysis = analyzeStudentsForGuidance([stu])[0];
+      const actionTxt = document.getElementById("teacherActionTaskInput").value.trim();
+      const msg = [
+        `Merhaba Sayın Veli, *${stu.name}* (${stu.branch} - ${track}) haftalık durum özeti:`,
+        `✅ Haftalık Soru: *${analysis.weekTotal}* (Günlük ort. ${analysis.dailyAvg7})`,
+        analysis.stat.count ? `📊 Deneme Ort. Net: *${analysis.stat.avgNet.toFixed(2)}*` : "",
+        actionTxt ? `🎯 Haftalık Odak: ${actionTxt}` : "",
+        `_${currentUser.name}_`
+      ].filter(Boolean).join("\n");
+
+      try {
+        await navigator.clipboard.writeText(msg);
+        alert("WhatsApp için kısa veli mesajı panoya kopyalandı.");
+      } catch (_) {
+        alert(msg);
+      }
     }
 
     function renderStudentDetailChart() {
       if (!detailTargetStudentId) return;
       const mode = document.getElementById("detailRangeMode").value;
-      const customDays = document.getElementById("detailCustomDays").value;
-      const periodKey = mode === "7" ? "week" : mode === "30" ? "month" : mode;
-      const dayCount = resolveDayCount(periodKey, customDays);
+      const customN = parseInt(document.getElementById("detailCustomDays").value, 10) || 10;
+      const days = mode === "custom" ? Math.max(1, Math.min(120, customN)) : parseInt(mode, 10);
 
-      const cutoff = todayStr(-(dayCount - 1));
-      const logs = state.logs.filter(l => l.studentId === detailTargetStudentId && l.date >= cutoff);
-      const total = logs.reduce((acc, l) => acc + Object.values(l.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0), 0);
+      document.getElementById("detailChartContainer").innerHTML = buildVerticalDailyChartHtml(detailTargetStudentId, days);
 
-      document.getElementById("detailChartContainer").innerHTML = buildVerticalDailyChartHtml(detailTargetStudentId, dayCount);
+      const logs = getLogsInRange(days - 1, 0).filter(l => l.studentId === detailTargetStudentId);
+      const totalQ = logs.reduce((acc, l) => acc + Object.values(l.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0), 0);
+      const totalPages = logs.reduce((acc, l) => acc + (Number(l.bookPages) || 0), 0);
+      const avgPerDay = (totalQ / days).toFixed(1);
       document.getElementById("detailChartSummary").textContent =
-        `Süre: Son ${dayCount} Gün • Kayıt Girilen Gün: ${logs.length} • Toplam Soru: ${total}`;
-    }
-
-    function renderExamTabsContent(targetStudents, targetIds) {
-      const tabNum = state.activeExamTab || 1;
-      const lastN = Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3);
-      const stats = computeLastNStatsForStudents(targetStudents, lastN);
-      const examsBox = document.getElementById("examsBox");
-
-      if (tabNum === 1) {
-        examsBox.innerHTML = `
-          <h4>Son ${lastN} Deneme Genel Ortalaması, Net Değişimi (ΔNet) ve Odak Dersi</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Kademe</th>
-                  <th>No</th>
-                  <th>Öğrenci</th>
-                  <th>Sınıf</th>
-                  <th>Deneme Sayısı</th>
-                  <th>Ort. Doğru</th>
-                  <th>Ort. Yanlış</th>
-                  <th>Ort. Net</th>
-                  <th>Ort. Puan</th>
-                  <th>Son Deneme Net</th>
-                  <th>Son ΔNet</th>
-                  <th>Trend</th>
-                  <th>Öncelikli Odak Dersi</th>
-                  <th>Son Kurum Sırası</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${stats.map((st, idx) => {
-                  const deltaHtml = st.deltaNet === null
-                    ? "-"
-                    : (st.deltaNet >= 0
-                      ? `<span class="pill pill-green">+${st.deltaNet.toFixed(2)}</span>`
-                      : `<span class="pill pill-red">${st.deltaNet.toFixed(2)}</span>`);
-                  const weakHtml = st.weakestSubject
-                    ? `<span class="pill pill-blue">${escapeHtml(st.weakestSubject.key)} (-${st.weakestSubject.loss.toFixed(1)})</span>`
-                    : "-";
-                  const trkPill = st.track === "YKS" ? '<span class="pill pill-purple">YKS</span>' : '<span class="pill pill-blue">LGS</span>';
-                  return `
-                    <tr>
-                      <td>${idx + 1}</td>
-                      <td>${trkPill}</td>
-                      <td>${escapeHtml(st.student.studentNo || "-")}</td>
-                      <td><strong>${escapeHtml(st.student.name)}</strong></td>
-                      <td>${escapeHtml(st.student.branch)}</td>
-                      <td>${st.count}</td>
-                      <td>${st.avgCorrect.toFixed(2)}</td>
-                      <td>${st.avgWrong.toFixed(2)}</td>
-                      <td><strong>${st.avgNet.toFixed(2)}</strong></td>
-                      <td><strong>${st.avgScore.toFixed(2)}</strong></td>
-                      <td>${st.lastNet !== null ? Number(st.lastNet).toFixed(2) : "-"}</td>
-                      <td>${deltaHtml}</td>
-                      <td><strong>${escapeHtml(st.trendSymbol)}</strong></td>
-                      <td>${weakHtml}</td>
-                      <td>${escapeHtml(st.lastRank)}</td>
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        `;
-      } else if (tabNum === 2) {
-        const examSubCols = getRelevantExamSubjects(targetStudents);
-        const headers = examSubCols.map(s => `<th>${escapeHtml(s.key)} Ort. (D / Y / Net)</th>`).join("");
-        examsBox.innerHTML = `
-          <h4>Son ${lastN} Deneme Ders Bazlı Doğru, Yanlış ve Net Ortalamaları</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Kademe</th>
-                  <th>Öğrenci</th>
-                  <th>Sınıf</th>
-                  ${headers}
-                </tr>
-              </thead>
-              <tbody>
-                ${stats.map((st, idx) => {
-                  const trkPill = st.track === "YKS" ? '<span class="pill pill-purple">YKS</span>' : '<span class="pill pill-blue">LGS</span>';
-                  const cells = examSubCols.map(s => {
-                    const av = st.subjectAverages[s.key];
-                    if (!av || (av.d === 0 && av.y === 0 && av.net === 0)) {
-                      return `<td style="color:var(--muted);">—</td>`;
-                    }
-                    return `<td>${av.d.toFixed(1)}D / ${av.y.toFixed(1)}Y<br/><strong>${av.net.toFixed(2)} Net</strong></td>`;
-                  }).join("");
-                  return `<tr><td>${idx + 1}</td><td>${trkPill}</td><td><strong>${escapeHtml(st.student.name)}</strong></td><td>${escapeHtml(st.student.branch)}</td>${cells}</tr>`;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        `;
-      } else {
-        const visibleExams = state.exams.filter(e => {
-          if (currentUser?.role === "student") return e.studentId === currentUser.id || e.username === currentUser.username;
-          return targetIds.has(e.studentId) || targetStudents.some(s => s.username === e.username);
-        });
-        examsBox.innerHTML = `
-          <h4>Tüm Girilen Denemeler (Ayrıntılı — LGS / TYT / AYT)</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kademe / Oturum</th>
-                  <th>Öğrenci</th>
-                  <th>Sınıf</th>
-                  <th>Deneme / Tarih / Gözlem</th>
-                  <th>Ders Bazlı D / Y / Net Dağılımı</th>
-                  <th>Toplam D</th>
-                  <th>Toplam Y</th>
-                  <th>Toplam Net</th>
-                  <th>Puan</th>
-                  <th>Kurum Sırası</th>
-                  ${currentUser?.role === "teacher" ? "<th>İşlem</th>" : ""}
-                </tr>
-              </thead>
-              <tbody>
-                ${visibleExams.length ? visibleExams.map(e => {
-                  const stu = state.students.find(s => s.id === e.studentId || s.username === e.username);
-                  const trk = e.track || inferStudentTrack(stu);
-                  const trkPill = trk === "YKS"
-                    ? `<span class="pill pill-purple">YKS (${escapeHtml(e.examType || "TYT")})</span>`
-                    : `<span class="pill pill-blue">LGS</span>`;
-                  const subEntries = Object.entries(e.subjects || {});
-                  const subSummaryHtml = subEntries.map(([k, v]) =>
-                    `<span style="display:inline-block; background:#f8fafc; border:1px solid var(--border); border-radius:6px; padding:2px 6px; margin:2px; font-size:0.78rem;"><strong>${escapeHtml(SUBJECT_SHORT[k] || k)}:</strong> ${v.correct}D ${v.wrong}Y (<strong>${Number(v.net || 0).toFixed(2)}</strong>)</span>`
-                  ).join("");
-                  const allowDelete = currentUser?.role === "teacher" && (!stu || canTeacherEditStudent(stu));
-                  const delBtn = currentUser?.role === "teacher"
-                    ? `<td>${allowDelete ? `<button type="button" class="danger" onclick="deleteExamResult('${escapeHtml(e.id)}')">Sil</button>` : `<small style="color:var(--muted);">Salt Okunur</small>`}</td>`
-                    : "";
-                  return `
-                    <tr>
-                      <td>${trkPill}</td>
-                      <td><strong>${escapeHtml(stu?.name || e.studentName || e.username)}</strong></td>
-                      <td>${escapeHtml(stu?.branch || e.branch || "-")}</td>
-                      <td>
-                        <strong>${escapeHtml(e.name)}</strong><br/>
-                        <small>${escapeHtml(e.date)}</small><br/>
-                        <span class="pill pill-amber">${escapeHtml(e.errorTag || "Genel Değerlendirme")}</span>
-                        ${e.topicNote ? `<div style="font-size:0.76rem; color:var(--muted); margin-top:3px;">${escapeHtml(e.topicNote)}</div>` : ""}
-                      </td>
-                      <td>${subSummaryHtml || "-"}</td>
-                      <td><strong>${e.correct}</strong></td>
-                      <td><strong>${e.wrong}</strong></td>
-                      <td><strong>${Number(e.net).toFixed(2)}</strong></td>
-                      <td><strong>${Number(e.score).toFixed(2)}</strong></td>
-                      <td><strong>${escapeHtml(e.institutionRank || "-")}</strong></td>
-                      ${delBtn}
-                    </tr>
-                  `;
-                }).join("") : `<tr><td colspan="${currentUser?.role === "teacher" ? 11 : 10}">Kayıtlı deneme bulunmuyor.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
+        `Son ${days} günde toplam ${totalQ} soru (günlük ortalama ${avgPerDay} soru) ve ${totalPages} sayfa kitap okundu.`;
     }
 
     initSupabaseClient();
-    if (supaClient) syncFromSupabase(false);
   </script>
 </body>
 </html>

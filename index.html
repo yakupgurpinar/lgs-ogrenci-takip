@@ -7,6 +7,38 @@
   <title>LGS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script> async function sendTelegramBotOutput() {
+  if (!currentUser || currentUser.role !== "teacher") {
+    return alert("Bu işlem yalnızca öğretmen / süper admin yetkisiyle yapılabilir.");
+  }
+  const text = (document.getElementById("telegramBotConsole")?.textContent || "").trim();
+  const chatId = (state.telegram?.teacherChatId || "").trim();
+
+  if (!text || text.startsWith("Hazır.")) {
+    return alert("Önce /eksikler, /rapor veya /bugun komutlarından birini çalıştırın.");
+  }
+  if (!chatId) {
+    return alert("Önce Süper Admin Ayarlar alanından Öğretmen Telegram Chat ID girin.");
+  }
+  if (!supaClient) {
+    return alert("Telegram bildirimi için önce Supabase bağlantısını aktif edin.");
+  }
+
+  try {
+    const { data, error } = await supaClient.functions.invoke("send-telegram-report", {
+      body: { chatId, text }
+    });
+    if (error || !data?.ok) {
+      throw new Error(error?.message || data?.error || "Telegram gönderimi başarısız.");
+    }
+    showNotice(`Telegram özet raporu (${chatId}) başarıyla gönderildi.`);
+    alert("Telegram özet raporu gönderildi.");
+  } catch (err) {
+    console.error("Telegram send error:", err);
+    alert(`Telegram gönderiminde hata oluştu: ${err.message}`);
+  }
+}<script>
+
   <style>
     :root {
       --bg: #f4f6fb;

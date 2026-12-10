@@ -5122,7 +5122,10 @@ notify pgrst, 'reload schema';`;
         return `<small class="muted">Telegram bildirimleri, sistem güvenli girişe (Supabase) geçtiğinde kullanılabilir.</small>`;
       }
       const links = myTelegramLinks(role);
-      const hour = String(tgState.settings?.send_hour ?? 21).padStart(2, "0");
+      const lastH = Number(tgState.settings?.send_hour ?? 22);
+      const hour = role === "student"
+        ? `${String((lastH + 23) % 24).padStart(2, "0")}:00 ve ${String(lastH).padStart(2, "0")}`
+        : String(lastH).padStart(2, "0");
       const pending = tgState.pendingLink[role];
       if (links.length) {
         return `
@@ -5190,14 +5193,14 @@ notify pgrst, 'reload schema';`;
       const hours = Array.from({ length: 24 }, (_, h) => h);
       return `
         <div class="ws-line ${botReady ? "good" : "warn"}"><span class="ws-ico">${botReady ? "🤖" : "⚙️"}</span><span>
-          ${botReady ? `Bot hazır: <strong>@${escapeHtml(s.bot_username)}</strong> • Her akşam <strong>${String(s.send_hour ?? 21).padStart(2, "0")}:00</strong>` : "Bot henüz kurulmadı."}
+          ${botReady ? `Bot hazır: <strong>@${escapeHtml(s.bot_username)}</strong> • Öğrenciye ilk hatırlatma <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:00</strong>, son hatırlatma, veli uyarısı ve özet <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:00</strong>` : "Bot henüz kurulmadı."}
           <br/><small class="muted">Bağlı: ${parents} öğrencinin velisi • ${studentsLinked} öğrenci • ${teachers} öğretmen sohbeti</small></span></div>
 
         ${isSuper ? `
         <div class="grid" style="margin-top:10px;">
           <div>
-            <label for="tgSendHour">Gönderim saati (TSİ)</label>
-            <select id="tgSendHour">${hours.map(h => `<option value="${h}" ${h === Number(s.send_hour ?? 21) ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select>
+            <label for="tgSendHour">Son hatırlatma &amp; özet saati (TSİ) <small class="muted">— ilk hatırlatma 1 saat önce</small></label>
+            <select id="tgSendHour">${hours.map(h => `<option value="${h}" ${h === Number(s.send_hour ?? 22) ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select>
           </div>
           <div style="display:flex; flex-direction:column; gap:6px; justify-content:flex-end;">
             <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgParentAlerts" ${s.parent_alerts !== false ? "checked" : ""}/> Velilere kişisel uyarı</label>
@@ -5234,7 +5237,7 @@ notify pgrst, 'reload schema';`;
     async function saveTelegramSettings() {
       if (!currentUser?.superAdmin) return;
       const payload = {
-        send_hour: Number(document.getElementById("tgSendHour")?.value ?? 21),
+        send_hour: Number(document.getElementById("tgSendHour")?.value ?? 22),
         parent_alerts: Boolean(document.getElementById("tgParentAlerts")?.checked),
         student_alerts: Boolean(document.getElementById("tgStudentAlerts")?.checked),
         review_alerts: Boolean(document.getElementById("tgReviewAlerts")?.checked),
@@ -5246,7 +5249,7 @@ notify pgrst, 'reload schema';`;
       const { error } = await supaClient.from("telegram_settings").update(payload).eq("id", 1);
       if (error) return alert("Kaydedilemedi: " + error.message);
       await loadTelegramState();
-      showNotice(`Telegram ayarları kaydedildi. Bildirimler her akşam ${String(payload.send_hour).padStart(2, "0")}:00'te gönderilecek.`);
+      showNotice(`Telegram ayarları kaydedildi. İlk hatırlatma ${String((payload.send_hour + 23) % 24).padStart(2, "0")}:00'te, son hatırlatma ve özetler ${String(payload.send_hour).padStart(2, "0")}:00'te gönderilecek.`);
     }
 
     async function telegramSetupBot() {

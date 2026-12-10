@@ -397,6 +397,15 @@
     .topic-weak-bar { height:6px; border-radius:6px; background:var(--border); margin-top:5px; overflow:hidden; }
     .topic-weak-bar > span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #f59e0b, #ef4444); }
     .topic-heat-pill { cursor:help; }
+    .next-exam-strip { margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; border-radius:14px; border:1px solid #f59e0b; background:linear-gradient(90deg, rgba(245,158,11,0.14), rgba(245,158,11,0.04)); }
+    .next-exam-strip .ne-title { font-weight:800; font-size:0.95rem; }
+    .next-exam-strip .ne-sub { font-size:0.8rem; color:var(--muted); margin-top:2px; }
+    .next-exam-strip .ne-clock { display:flex; gap:6px; }
+    .next-exam-strip .ne-box { min-width:52px; text-align:center; padding:6px 8px; border-radius:10px; background:var(--card); border:1px solid var(--border); }
+    .next-exam-strip .ne-num { font-weight:800; font-size:1.1rem; line-height:1.1; }
+    .next-exam-strip .ne-lbl { font-size:0.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+    .ne-editor-row { display:grid; grid-template-columns: 90px 1.4fr 1fr 0.8fr auto; gap:8px; align-items:end; margin-bottom:8px; }
+    @media (max-width: 760px) { .ne-editor-row { grid-template-columns: 1fr 1fr; } }
     .wp-grid { display:grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap:8px; margin-top:10px; }
     @media (max-width: 900px) { .wp-grid { grid-template-columns: 1fr; } }
     .wp-day { border:1px solid var(--border); border-radius:12px; padding:8px; background:var(--card); min-height:90px; display:flex; flex-direction:column; gap:6px; }
@@ -1201,6 +1210,7 @@
           </div>
         </div>
         <div id="studentExamCountdownBanner" class="exam-countdown-hero hidden"></div>
+        <div id="studentNextExamStrip" class="next-exam-strip hidden"></div>
       </div>
 
       <!-- ================= VELİ PANELİ ================= -->
@@ -1223,6 +1233,7 @@
             <div id="parentTargetNetBanner" style="margin-top:8px; font-size:0.84rem; color:var(--muted);"></div>
           </div>
           <div id="parentCountdownStrip" class="exam-countdown-hero" style="margin-top:12px;"></div>
+          <div id="parentNextExamStrip" class="next-exam-strip hidden"></div>
         </div>
 
         <!-- 2) Bu hafta özeti + trafik ışıkları -->
@@ -1942,6 +1953,35 @@
         </div>
         <div id="teacherCapabilitiesBox" class="info-box help-box"></div>
 
+        <details class="panel" open>
+          <summary>📅 Sınav Tarihleri &amp; Geri Sayımlar <small>LGS / YKS tarihi ve isteğe bağlı "sıradaki deneme" sayacı</small></summary>
+          <div class="panel-body">
+            <h4 style="margin:0 0 6px;">🎓 Asıl Sınav Tarihleri</h4>
+            <div class="grid" style="align-items:end;">
+              <div>
+                <label for="cfgLgsExamDate">LGS Sınav Tarihi</label>
+                <input id="cfgLgsExamDate" type="date" />
+              </div>
+              <div>
+                <label for="cfgYksExamDate">YKS Sınav Tarihi (TYT günü)</label>
+                <input id="cfgYksExamDate" type="date" />
+              </div>
+              <div>
+                <button type="button" class="primary" style="width:100%;" onclick="updateExamDatesFromAdmin()">Tarihleri Kaydet</button>
+              </div>
+            </div>
+            <div id="examDatesStatus" class="info-box" style="margin-top:10px; margin-bottom:14px;"></div>
+
+            <h4 style="margin:0 0 6px;">📝 Sıradaki Deneme Sayacı <small style="font-weight:500; color:var(--muted);">(isteğe bağlı)</small></h4>
+            <small style="color:var(--muted); display:block; margin-bottom:8px;">Açarsanız öğrenci ve veli ekranında asıl sınav sayacının altında "Sıradaki deneme" geri sayımı görünür. Deneme saati geçince kendiliğinden gizlenir.</small>
+            <div id="nextExamEditor"></div>
+            <div class="row-actions" style="margin-top:8px;">
+              <button type="button" class="primary" onclick="saveNextExams()">Deneme Sayaçlarını Kaydet</button>
+            </div>
+          </div>
+        </details>
+
+
         <details id="passwordRequestsPanel" class="panel hidden">
           <summary>🔑 Şifre Talepleri <small>Öğrenci ve velilerin "Şifremi unuttum" talepleri</small></summary>
           <div class="panel-body">
@@ -2039,25 +2079,6 @@
           </div>
         </details>
 
-        <details class="panel" open>
-          <summary>📅 Sınav Tarihleri &amp; Geri Sayım <small>Öğrenci ve veli ekranlarındaki sayaç bu tarihe göre işler</small></summary>
-          <div class="panel-body">
-            <div class="grid" style="align-items:end;">
-              <div>
-                <label for="cfgLgsExamDate">LGS Sınav Tarihi</label>
-                <input id="cfgLgsExamDate" type="date" />
-              </div>
-              <div>
-                <label for="cfgYksExamDate">YKS Sınav Tarihi (TYT günü)</label>
-                <input id="cfgYksExamDate" type="date" />
-              </div>
-              <div>
-                <button type="button" class="primary" style="width:100%;" onclick="updateExamDatesFromAdmin()">Tarihleri Kaydet</button>
-              </div>
-            </div>
-            <div id="examDatesStatus" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
-          </div>
-        </details>
 
         <details class="panel">
           <summary>📥 Toplu Öğrenci Aktarımı <small>Excel .xlsx veya hızlı satır listesi</small></summary>
@@ -3050,13 +3071,127 @@
     async function loadExamDatesFromCloud() {
       if (!supaClient) return;
       try {
-        const { data, error } = await supaClient.from("app_settings").select("value").eq("key", "exam_dates").maybeSingle();
-        if (error || !data?.value) return;
-        const v = data.value;
-        state.examDates = { LGS: v.LGS || "", YKS: v.YKS || "", updatedBy: v.updatedBy || "", updatedAt: v.updatedAt || "" };
+        const { data, error } = await supaClient.from("app_settings").select("key, value").in("key", ["exam_dates", "next_exams"]);
+        if (error || !data) return;
+        data.forEach(row => {
+          const v = row.value || {};
+          if (row.key === "exam_dates") {
+            state.examDates = { LGS: v.LGS || "", YKS: v.YKS || "", updatedBy: v.updatedBy || "", updatedAt: v.updatedAt || "" };
+          } else if (row.key === "next_exams") {
+            state.nextExams = normalizeNextExams(v);
+          }
+        });
         saveState();
-      } catch (err) { console.error("exam_dates", err); }
+      } catch (err) { console.error("app_settings", err); }
     }
+
+    // ---------------------------------------------------------
+    // SIRADAKİ DENEME SAYACI (isteğe bağlı, kademe bazında)
+    // ---------------------------------------------------------
+    function normalizeNextExams(v) {
+      const one = x => ({ enabled: Boolean(x?.enabled), name: String(x?.name || ""), date: String(x?.date || ""), time: String(x?.time || "10:00") });
+      return { LGS: one(v?.LGS), YKS: one(v?.YKS), updatedBy: v?.updatedBy || "", updatedAt: v?.updatedAt || "" };
+    }
+
+    function nextExamTargetMs(ne) {
+      if (!ne?.date || !/^\d{4}-\d{2}-\d{2}$/.test(ne.date)) return null;
+      const [y, m, d] = ne.date.split("-").map(Number);
+      const [hh, mm] = (ne.time && /^\d{1,2}:\d{2}$/.test(ne.time) ? ne.time : "10:00").split(":").map(Number);
+      return Date.UTC(y, m - 1, d, hh, mm, 0) - 3 * 60 * 60 * 1000; // TSİ
+    }
+
+    function renderNextExamEditor() {
+      const box = document.getElementById("nextExamEditor");
+      if (!box) return;
+      const ne = normalizeNextExams(state.nextExams);
+      box.innerHTML = ["LGS", "YKS"].map(tr => `
+        <div class="ne-editor-row">
+          <label style="display:flex; gap:6px; align-items:center; margin:0;"><input type="checkbox" id="ne${tr}On" ${ne[tr].enabled ? "checked" : ""} /> <strong>${tr}</strong></label>
+          <div><label for="ne${tr}Name">Deneme adı</label><input id="ne${tr}Name" value="${escapeHtml(ne[tr].name)}" placeholder="${tr === "LGS" ? "Örn: Özdebir LGS-4" : "Örn: 3D TYT-5"}" /></div>
+          <div><label for="ne${tr}Date">Tarih</label><input id="ne${tr}Date" type="date" value="${escapeHtml(ne[tr].date)}" /></div>
+          <div><label for="ne${tr}Time">Saat</label><input id="ne${tr}Time" type="time" value="${escapeHtml(ne[tr].time)}" /></div>
+          <button type="button" class="chip-btn" onclick="clearNextExam('${tr}')">Temizle</button>
+        </div>`).join("") +
+        (ne.updatedBy ? `<div style="font-size:0.78rem; color:var(--muted);">Son güncelleyen: ${escapeHtml(ne.updatedBy)} • ${escapeHtml(ne.updatedAt)}</div>` : "");
+    }
+
+    function clearNextExam(tr) {
+      ["On", "Name", "Date"].forEach(k => {
+        const el = document.getElementById(`ne${tr}${k}`);
+        if (!el) return;
+        if (k === "On") el.checked = false; else el.value = "";
+      });
+    }
+
+    async function saveNextExams() {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const read = tr => ({
+        enabled: Boolean(document.getElementById(`ne${tr}On`)?.checked),
+        name: (document.getElementById(`ne${tr}Name`)?.value || "").trim(),
+        date: document.getElementById(`ne${tr}Date`)?.value || "",
+        time: document.getElementById(`ne${tr}Time`)?.value || "10:00"
+      });
+      const val = { LGS: read("LGS"), YKS: read("YKS"), updatedBy: currentUser.name || currentUser.username || "", updatedAt: nowTrTimestamp() };
+      for (const tr of ["LGS", "YKS"]) {
+        if (val[tr].enabled && (!val[tr].name || !val[tr].date)) {
+          return alert(`${tr} deneme sayacını açmak için deneme adı ve tarihi girin.`);
+        }
+      }
+      state.nextExams = normalizeNextExams(val);
+      saveState();
+      renderNextExamEditor();
+      renderNextExamStrips();
+      if (supaClient && authState.active) {
+        try {
+          const { error } = await supaClient.from("app_settings").upsert({ key: "next_exams", value: val, updated_by: currentUser.username || "", updated_at: new Date().toISOString() }, { onConflict: "key" });
+          if (error) throw error;
+          showNotice("Deneme sayaçları kaydedildi; öğrenci ve veliler bir sonraki açılışta görecek.");
+        } catch (err) {
+          showNotice("Bu cihazda kaydedildi ama buluta yazılamadı: " + (err.message || "bağlantı hatası"));
+        }
+      } else {
+        showNotice("Deneme sayaçları kaydedildi.");
+      }
+    }
+
+    function nextExamStripHtml(track) {
+      const ne = normalizeNextExams(state.nextExams)[track];
+      if (!ne.enabled || !ne.name) return "";
+      const target = nextExamTargetMs(ne);
+      if (!target) return "";
+      const diff = target - Date.now();
+      if (diff < -3 * 3600 * 1000) return ""; // denemeden 3 saat sonra gizle
+      const s = Math.max(0, Math.floor(diff / 1000));
+      const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+      const started = diff <= 0;
+      return `
+        <div>
+          <div class="ne-title">📝 Sıradaki deneme: ${escapeHtml(ne.name)}</div>
+          <div class="ne-sub">${escapeHtml(formatTurkishLongDate(ne.date))} • saat ${escapeHtml(ne.time || "10:00")}${started ? " • <strong>Deneme başladı, başarılar!</strong>" : ""}</div>
+        </div>
+        ${started ? "" : `<div class="ne-clock" aria-label="Denemeye kalan süre">
+          <div class="ne-box"><div class="ne-num">${d}</div><div class="ne-lbl">Gün</div></div>
+          <div class="ne-box"><div class="ne-num">${String(h).padStart(2, "0")}</div><div class="ne-lbl">Saat</div></div>
+          <div class="ne-box"><div class="ne-num">${String(m).padStart(2, "0")}</div><div class="ne-lbl">Dakika</div></div>
+        </div>`}`;
+    }
+
+    function renderNextExamStrips() {
+      const put = (id, track) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const html = track ? nextExamStripHtml(track) : "";
+        el.innerHTML = html;
+        el.classList.toggle("hidden", !html);
+      };
+      if (currentUser?.role === "student") put("studentNextExamStrip", inferStudentTrack(currentUser));
+      else put("studentNextExamStrip", null);
+      if (currentUser?.role === "parent") {
+        const stu = getLinkedStudentForParent();
+        put("parentNextExamStrip", stu ? inferStudentTrack(stu) : null);
+      } else put("parentNextExamStrip", null);
+    }
+    setInterval(renderNextExamStrips, 30000);
 
     function renderStudentExamCountdownBanner() {
       const banner = document.getElementById("studentExamCountdownBanner");
@@ -3077,7 +3212,7 @@
           <div>
             <div class="exam-countdown-title">🗓️ ${escapeHtml(track)} Sınav Takvimi</div>
             <div class="exam-countdown-main">${escapeHtml(examTitle)}</div>
-            <div class="exam-countdown-sub">Süper Admin henüz ${escapeHtml(track)} sınav tarihi tanımlamadı.</div>
+            <div class="exam-countdown-sub">Öğretmeniniz henüz ${escapeHtml(track)} sınav tarihini girmedi.</div>
           </div>
           <div class="exam-countdown-pill">
             <div class="exam-countdown-days">—</div>
@@ -3521,6 +3656,11 @@
           LGS: nextExamDate("06-06"),
           YKS: nextExamDate("06-20")
         },
+        nextExams: {
+          LGS: { enabled: true, name: "Özdebir LGS Deneme-4", date: todayStr(3), time: "10:00" },
+          YKS: { enabled: true, name: "3D TYT Deneme-5", date: todayStr(4), time: "10:15" },
+          updatedBy: "", updatedAt: ""
+        },
         activeTrackFilter: "ALL",
         guidanceQuickFilter: "ALL",
         studentSearchQuery: "",
@@ -3584,6 +3724,7 @@
           ...parsed,
           theme: parsed.theme || "light",
           examDates: {
+            ...(parsed.examDates || {}),
             LGS: parsed.examDates?.LGS || base.examDates.LGS,
             YKS: parsed.examDates?.YKS || base.examDates.YKS
           },
@@ -5193,7 +5334,7 @@ notify pgrst, 'reload schema';`;
       const hours = Array.from({ length: 24 }, (_, h) => h);
       return `
         <div class="ws-line ${botReady ? "good" : "warn"}"><span class="ws-ico">${botReady ? "🤖" : "⚙️"}</span><span>
-          ${botReady ? `Bot hazır: <strong>@${escapeHtml(s.bot_username)}</strong> • Öğrenciye ilk hatırlatma <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:00</strong>, son hatırlatma, veli uyarısı ve özet <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:00</strong>` : "Bot henüz kurulmadı."}
+          ${botReady ? `Bot hazır: <strong>@${escapeHtml(s.bot_username)}</strong> • Öğrenciye ilk hatırlatma <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:00</strong>, son hatırlatma ve veli uyarısı <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:00</strong> • Öğretmen raporu <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:15</strong> ve <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:15</strong>` : "Bot henüz kurulmadı."}
           <br/><small class="muted">Bağlı: ${parents} öğrencinin velisi • ${studentsLinked} öğrenci • ${teachers} öğretmen sohbeti</small></span></div>
 
         ${isSuper ? `
@@ -6538,6 +6679,7 @@ notify pgrst, 'reload schema';`;
           if (lgsInp) lgsInp.value = state.examDates?.LGS || "";
           if (yksInp) yksInp.value = state.examDates?.YKS || "";
           renderExamDatesStatus();
+          renderNextExamEditor();
         }
         if (isSuperAdmin) {
           document.getElementById("cfgSupaUrl").value = state.supabase?.url || DEFAULT_SUPABASE_URL;
@@ -9568,6 +9710,7 @@ notify pgrst, 'reload schema';`;
       if (!currentUser) return;
       renderPersonalMilestonesStrip();
       renderStudentExamCountdownBanner();
+      renderNextExamStrips();
       applyActiveSectionTabs();
 
       if (currentUser.role === "parent") {

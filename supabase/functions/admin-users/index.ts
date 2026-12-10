@@ -1,0 +1,210 @@
+// =====================================================================
+// LGS & YKS Takip Sistemi — "admin-users" Edge Function
+// ---------------------------------------------------------------------
+// Tarayıcıda asla bulunmaması gereken "service role" anahtarıyla çalışır ve
+// yalnızca giriş yapmış ÖĞRETMEN / SÜPER ADMİN isteklerini kabul eder.
+//
+// İşlemler (body.action):
+//   create_user        → yeni öğrenci (her öğretmen) veya öğretmen (yalnızca Süper Admin) hesabı
+//   reset_password     → öğrenci şifresi (mentör veya Süper Admin) / öğretmen şifresi (Süper Admin)
+//   delete_user        → hesabı ve öğrencinin tüm kayıtlarını siler (yalnızca Süper Admin)
+//   provision_missing  → hesabı olmayan tüm profillere hesap açar (yalnızca Süper Admin)
+//
+// Şifreler hiçbir yerde saklanmaz; yalnızca yanıt olarak bir kez döner.
+// =====================================================================
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+
+const EMAIL_DOMAIN = Deno.env.get("LOGIN_EMAIL_DOMAIN") ?? "lgs-yks-takip.example";
+const MIN_PASSWORD = 6;
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+// Karışması zor karakterlerle 8 haneli geçici şifre
+function generatePassword(len = 8): string {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+// Kullanıcı adından giriş e-postası (Türkçe karakterler sadeleştirilir)
+function usernameToEmail(username: string, suffix = ""): string {
+  const map: Record<string, string> = { "ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u", "â": "a", "î": "i", "û": "u" };
+  const local = String(username)
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[çğıöşüâîû]/g, (c) => map[c] ?? c)
+    .replace(/[^a-z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "") || "kullanici";
+  return `${local}${suffix}@${EMAIL_DOMAIN}`;
+}
+
+type Profile = {
+  username: string;
+  role: string;
+  full_name?: string | null;
+  student_no?: string | null;
+  branch?: string | null;
+  track?: string | null;
+  field_type?: string | null;
+  mentor_username?: string | null;
+  is_super_admin?: boolean | null;
+  auth_id?: string | null;
+  login_email?: string | null;
+};
+
+// Auth kullanıcısı oluşturur ve profile bağlar
+async function createAuthForProfile(admin: SupabaseClient, profile: Profile, password?: string) {
+  const pwd = password && password.length >= MIN_PASSWORD ? password : generatePassword();
+  let email = usernameToEmail(profile.username);
+  let created = await admin.auth.admin.createUser({
+    email,
+    password: pwd,
+    email_confirm: true,
+    user_metadata: { username: profile.username, role: profile.role },
+  });
+  // E-posta çakışırsa sonuna kısa ek koyup tekrar dene
+  if (created.error && /already|registered|exists/i.test(created.error.message)) {
+    email = usernameToEmail(profile.username, "-" + generatePassword(4));
+    created = await admin.auth.admin.createUser({
+      email,
+      password: pwd,
+      email_confirm: true,
+      user_metadata: { username: profile.username, role: profile.role },
+    });
+  }
+  if (created.error || !created.data.user) throw new Error("Hesap oluşturulamadı: " + (created.error?.message ?? "bilinmeyen hata"));
+
+  const { error: linkErr } = await admin
+    .from("profiles")
+    .update({ auth_id: created.data.user.id, login_email: email })
+    .eq("username", profile.username);
+  if (linkErr) {
+    await admin.auth.admin.deleteUser(created.data.user.id);
+    throw new Error("Profil bağlanamadı: " + linkErr.message);
+  }
+  return { username: profile.username, full_name: profile.full_name ?? "", student_no: profile.student_no ?? "", role: profile.role, password: pwd };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "Yalnızca POST desteklenir." }, 405);
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // --- Çağıranı doğrula ------------------------------------------------
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
+  if (userErr || !userData.user) return json({ error: "Oturum geçersiz. Lütfen tekrar giriş yapın." }, 401);
+
+  const { data: me } = await admin.from("profiles").select("*").eq("auth_id", userData.user.id).maybeSingle<Profile>();
+  if (!me || me.role !== "teacher") return json({ error: "Bu işlem için öğretmen yetkisi gerekir." }, 403);
+  const isSuper = Boolean(me.is_super_admin);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Geçersiz istek." }, 400);
+  }
+  const action = String(body.action ?? "");
+
+  try {
+    // --- create_user ---------------------------------------------------
+    if (action === "create_user") {
+      const role = body.role === "teacher" ? "teacher" : "student";
+      const username = String(body.username ?? "").trim();
+      if (!username) return json({ error: "Kullanıcı adı gerekli." }, 400);
+      if (role === "teacher" && !isSuper) return json({ error: "Öğretmen hesabını yalnızca Süper Admin açabilir." }, 403);
+
+      const { data: existing } = await admin.from("profiles").select("*").eq("username", username).maybeSingle<Profile>();
+      if (existing?.auth_id) return json({ error: `${username} için zaten bir hesap var. Gerekirse şifresini sıfırlayın.` }, 409);
+      if (existing && existing.role !== role) return json({ error: "Bu kullanıcı adı başka bir rolde kullanılıyor." }, 409);
+
+      const profile: Profile = role === "teacher"
+        ? { username, role, full_name: String(body.full_name ?? username), is_super_admin: false }
+        : {
+          username,
+          role,
+          full_name: String(body.full_name ?? username),
+          student_no: String(body.student_no ?? ""),
+          branch: String(body.branch ?? ""),
+          track: body.track === "YKS" ? "YKS" : "LGS",
+          field_type: String(body.field_type ?? (body.track === "YKS" ? "SAY" : "LGS")),
+          mentor_username: String(body.mentor_username ?? me.username),
+          is_super_admin: false,
+        };
+      const { error: upErr } = await admin.from("profiles").upsert(profile, { onConflict: "username" });
+      if (upErr) throw new Error("Profil kaydedilemedi: " + upErr.message);
+
+      const cred = await createAuthForProfile(admin, profile, typeof body.password === "string" ? body.password : undefined);
+      return json({ credentials: [cred] });
+    }
+
+    // --- reset_password -----------------------------------------------
+    if (action === "reset_password") {
+      const username = String(body.username ?? "").trim();
+      const { data: target } = await admin.from("profiles").select("*").eq("username", username).maybeSingle<Profile>();
+      if (!target) return json({ error: "Kullanıcı bulunamadı." }, 404);
+
+      const isMentor = target.role === "student" && String(target.mentor_username ?? "").toLowerCase() === me.username.toLowerCase();
+      if (!(isSuper || isMentor)) return json({ error: "Bu kullanıcının şifresini yalnızca mentörü veya Süper Admin sıfırlayabilir." }, 403);
+
+      // Hesabı hiç yoksa önce oluştur
+      if (!target.auth_id) {
+        const cred = await createAuthForProfile(admin, target);
+        return json({ credentials: [cred] });
+      }
+      const pwd = typeof body.password === "string" && body.password.length >= MIN_PASSWORD ? body.password : generatePassword();
+      const { error } = await admin.auth.admin.updateUserById(target.auth_id, { password: pwd });
+      if (error) throw new Error("Şifre güncellenemedi: " + error.message);
+      return json({ credentials: [{ username: target.username, full_name: target.full_name ?? "", student_no: target.student_no ?? "", role: target.role, password: pwd }] });
+    }
+
+    // --- delete_user ---------------------------------------------------
+    if (action === "delete_user") {
+      if (!isSuper) return json({ error: "Silme yetkisi yalnızca Süper Admin'dedir." }, 403);
+      const username = String(body.username ?? "").trim();
+      if (username === me.username) return json({ error: "Kendi hesabınızı silemezsiniz." }, 400);
+      const { data: target } = await admin.from("profiles").select("*").eq("username", username).maybeSingle<Profile>();
+      if (!target) return json({ ok: true });
+      if (target.role === "student") {
+        await admin.from("daily_logs").delete().eq("student_username", username);
+        await admin.from("exam_results").delete().eq("student_username", username);
+        await admin.from("student_coaching").delete().eq("student_username", username);
+      }
+      await admin.from("profiles").delete().eq("username", username);
+      if (target.auth_id) await admin.auth.admin.deleteUser(target.auth_id);
+      return json({ ok: true });
+    }
+
+    // --- provision_missing --------------------------------------------
+    if (action === "provision_missing") {
+      if (!isSuper) return json({ error: "Bu işlem yalnızca Süper Admin içindir." }, 403);
+      const { data: missing, error } = await admin.from("profiles").select("*").is("auth_id", null);
+      if (error) throw new Error(error.message);
+      const credentials = [];
+      const failures = [];
+      for (const p of (missing ?? []) as Profile[]) {
+        try {
+          credentials.push(await createAuthForProfile(admin, p));
+        } catch (e) {
+          failures.push({ username: p.username, error: (e as Error).message });
+        }
+      }
+      return json({ credentials, failures });
+    }
+
+    return json({ error: "Bilinmeyen işlem." }, 400);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
+  }
+});

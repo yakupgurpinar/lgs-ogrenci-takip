@@ -397,6 +397,25 @@
     .topic-weak-bar { height:6px; border-radius:6px; background:var(--border); margin-top:5px; overflow:hidden; }
     .topic-weak-bar > span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #f59e0b, #ef4444); }
     .topic-heat-pill { cursor:help; }
+    .asg-card, .help-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; background:var(--card); }
+    .asg-card.due-soon { border-color:#f59e0b; }
+    .asg-card.done { border-color:#22c55e; }
+    .bubble-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:6px 14px; margin-top:8px; }
+    .bubble-row { display:flex; align-items:center; gap:4px; font-size:0.8rem; }
+    .bubble-row .qn { width:24px; text-align:right; color:var(--muted); font-weight:700; }
+    .bubble { width:24px; height:24px; min-height:24px; padding:0; border-radius:50%; border:1.5px solid var(--border); background:var(--card); font-size:0.7rem; font-weight:700; cursor:pointer; color:var(--text); }
+    .bubble.on { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .bubble.ok { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .bubble.bad { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .bubble.key { box-shadow:0 0 0 2px #16a34a inset; }
+    .help-card.open { border-left:4px solid #ef4444; }
+    .help-card.answered { border-left:4px solid #22c55e; }
+    .help-thumb { width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:zoom-in; background:var(--border); }
+    .refl-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; background:var(--card); }
+    .refl-card.pending { border-color:#f59e0b; }
+    .refl-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-top:8px; align-items:end; }
+    .refl-bar { display:flex; height:14px; border-radius:8px; overflow:hidden; background:var(--border); margin:6px 0 4px; }
+    .refl-bar span { display:block; height:100%; }
     .next-exam-strip { margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; border-radius:14px; border:1px solid #f59e0b; background:linear-gradient(90deg, rgba(245,158,11,0.14), rgba(245,158,11,0.04)); }
     .next-exam-strip .ne-title { font-weight:800; font-size:0.95rem; }
     .next-exam-strip .ne-sub { font-size:0.8rem; color:var(--muted); margin-top:2px; }
@@ -855,6 +874,37 @@
     /* =========================================================
        16) YAZDIRMA
        ========================================================= */
+    /* Veli görüşme raporu */
+    .report-overlay { position:fixed; inset:0; z-index:9000; background:rgba(15,23,42,0.72); overflow:auto; padding:24px 12px; }
+    .report-toolbar { max-width:820px; margin:0 auto 10px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+    .report-page { max-width:820px; margin:0 auto; background:#fff; color:#0f172a; border-radius:12px; padding:28px 32px; font-size:13px; line-height:1.45; box-shadow:0 20px 50px rgba(0,0,0,0.35); }
+    .report-page h1 { font-size:20px; margin:0; }
+    .report-page h2 { font-size:14px; margin:18px 0 6px; padding-bottom:4px; border-bottom:2px solid #dbeafe; color:#1d4ed8; }
+    .report-head { display:flex; gap:14px; align-items:center; border-bottom:3px solid #1d4ed8; padding-bottom:12px; }
+    .report-kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:12px; }
+    .report-kpi { border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; }
+    .report-kpi b { display:block; font-size:18px; }
+    .report-kpi span { font-size:11px; color:#64748b; }
+    .report-page table { width:100%; border-collapse:collapse; font-size:12px; }
+    .report-page th, .report-page td { border-bottom:1px solid #e2e8f0; padding:4px 6px; text-align:left; }
+    .report-page th { background:#f1f5f9; }
+    .report-two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .report-sign { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:28px; }
+    .report-sign div { border-top:1px solid #94a3b8; padding-top:4px; text-align:center; font-size:11px; color:#475569; }
+    .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
+    @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
+    @media print {
+      html, body.printing-report { background:#fff !important; }
+      body.printing-report > *:not(#reportOverlay) { display:none !important; }
+      body.printing-report .report-page { font-size:11.5px !important; line-height:1.35 !important; }
+      body.printing-report .report-page h2 { margin:10px 0 4px !important; }
+      body.printing-report .report-two, body.printing-report table, body.printing-report .report-sign { break-inside: avoid; }
+      body.printing-report #reportOverlay { position:static !important; background:#fff !important; padding:0 !important; overflow:visible !important; }
+      body.printing-report .report-toolbar { display:none !important; }
+      body.printing-report .report-page { box-shadow:none !important; border-radius:0 !important; max-width:100% !important; padding:0 !important; }
+      body.printing-report .report-page * { color-adjust: exact; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: A4; margin: 14mm; }
+    }
     @media print {
       header, #loginSection, .nav-tabs-card, .app-sidebar, .toast, #studentControls, #teacherControls, #teacherGuidanceCard, .no-print, button, select, input {
         display: none !important;
@@ -1010,7 +1060,10 @@
           <h3 id="detailStudentTitle">Öğrenci Detayı</h3>
           <small id="detailStudentMeta" class="section-desc"></small>
         </div>
-        <button type="button" onclick="closeStudentDetailModal()" aria-label="Pencereyi kapat">✕ Kapat</button>
+        <div class="row-actions" style="margin:0;">
+          <button type="button" class="primary" onclick="openParentMeetingReport(detailTargetStudentId)">🖨️ Veli Görüşme Raporu</button>
+          <button type="button" onclick="closeStudentDetailModal()" aria-label="Pencereyi kapat">✕ Kapat</button>
+        </div>
       </div>
 
       <div id="detailGuidanceSummary" class="info-box" style="margin-top:12px; margin-bottom:0;"></div>
@@ -1018,6 +1071,7 @@
       <div id="detailParentNoteBox" class="info-box hidden" style="margin-top:10px; margin-bottom:0; border-left:4px solid var(--success);"></div>
       <div id="detailTopicWeaknessBox" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
       <div id="detailMistakePhotosBox" class="info-box hidden" style="margin-top:10px; margin-bottom:0;"></div>
+      <div id="detailReflectionBox" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
       <details class="panel" style="margin-top:10px;" open>
         <summary>🗓️ Haftalık Çalışma Planı</summary>
         <div class="panel-body"><div id="detailWeeklyPlanBox"></div></div>
@@ -1543,6 +1597,16 @@
           <div class="panel-body"><div id="studentCapabilitiesBox" class="info-box help-box" style="margin-bottom:0;"></div></div>
         </details>
 
+        <details class="panel" open>
+          <summary>📚 Ödevlerim <span id="stuAsgBadge" class="pill pill-amber hidden" style="margin-left:6px;"></span></summary>
+          <div class="panel-body"><div id="stuAssignmentsBox"></div></div>
+        </details>
+
+        <details class="panel">
+          <summary>🆘 Takıldım — Öğretmene Sor <span id="stuHelpBadge" class="pill pill-green hidden" style="margin-left:6px;"></span></summary>
+          <div class="panel-body"><div id="stuHelpBox"></div></div>
+        </details>
+
         <details class="panel">
           <summary>📲 Telegram: Hatırlatma &amp; Hızlı Kayıt <small>İsteğe bağlı</small></summary>
           <div class="panel-body"><div id="studentTelegramBox"></div></div>
@@ -1681,6 +1745,16 @@
             <button type="button" class="primary" onclick="copyWeeklyMentorSummary()">📋 Haftalık Mentör Özeti Kopyala</button>
           </div>
         </div>
+
+        <details class="panel" id="teacherHelpPanel">
+          <summary>🆘 Takıldım Kutusu <span id="tchHelpBadge" class="pill pill-red hidden" style="margin-left:6px;"></span> <small>Öğrencilerin takıldığı sorular</small></summary>
+          <div class="panel-body"><div id="teacherHelpBox"></div></div>
+        </details>
+
+        <details class="panel" id="teacherAssignPanel">
+          <summary>📚 Ödev &amp; Test Dağıtımı <small>Şubeye test ata, cevap anahtarıyla otomatik puanla</small></summary>
+          <div class="panel-body"><div id="teacherAssignBox"></div></div>
+        </details>
 
         <div class="grid search-grid">
           <div>
@@ -2128,6 +2202,11 @@
           </div>
         </details>
 
+        <details id="superAdminBackupsPanel" class="panel hidden">
+          <summary>🗄️ Otomatik Haftalık Yedekler <small>Her pazar 03:00 • son 8 yedek</small></summary>
+          <div class="panel-body"><div id="backupsBox"></div></div>
+        </details>
+
         <details id="superAdminSettingsTab" class="panel hidden">
           <summary>🛠️ Süper Admin — Bağlantı, Yedek ve Telegram Ayarları</summary>
           <div class="panel-body">
@@ -2244,6 +2323,7 @@
             <button type="button" class="primary" onclick="exportComprehensiveMasterReport('ALL')">Soru + Deneme Tam Çıktı (.xlsx)</button>
           </div>
         </div>
+        <div id="stuExamReflectBox" class="hidden" style="margin-bottom:14px;"></div>
 
         <div id="studentNetTrendBox" class="hidden" style="margin-bottom:16px;"></div>
 
@@ -2905,6 +2985,874 @@
       stu.weeklyPlan = { ...(stu.weeklyPlan || {}), items };
       savePlanAndRerender(stu, scope);
       showNotice(`${added} madde bu haftaya kopyalandı.`);
+    }
+
+    // ---------------------------------------------------------
+    // VELİ GÖRÜŞME RAPORU (yazdır / PDF olarak kaydet)
+    // ---------------------------------------------------------
+    function buildParentMeetingReportHtml(stu) {
+      const track = inferStudentTrack(stu);
+      const goal = getDailyTargetForTrack(track);
+      const today = todayStr(0);
+      const start = todayStr(-27);
+      const days = [...Array(28)].map((_, i) => todayStr(-27 + i));
+      const mine = l => l.studentId === stu.id || l.username === stu.username;
+      const logs = state.logs.filter(l => mine(l) && l.date >= start && l.date <= today);
+      const dayTotal = d => sumCounts(logs.find(l => l.date === d)?.counts);
+      const totals = days.map(dayTotal);
+      const total = totals.reduce((a, b) => a + b, 0);
+      const activeDays = totals.filter(x => x > 0).length;
+      const goalDays = totals.filter(x => x >= goal).length;
+      const pages = logs.reduce((a, l) => a + (Number(l.bookPages) || 0), 0);
+      const weeks = [0, 1, 2, 3].map(w => ({
+        label: `${days[w * 7].slice(8)}.${days[w * 7].slice(5, 7)}–${days[w * 7 + 6].slice(8)}.${days[w * 7 + 6].slice(5, 7)}`,
+        sum: totals.slice(w * 7, w * 7 + 7).reduce((a, b) => a + b, 0),
+        goalDays: totals.slice(w * 7, w * 7 + 7).filter(x => x >= goal).length
+      }));
+      const maxW = Math.max(1, ...weeks.map(w => w.sum));
+      const bySubject = {};
+      logs.forEach(l => Object.entries(l.counts || {}).forEach(([k, v]) => { bySubject[k] = (bySubject[k] || 0) + (Number(v) || 0); }));
+      const subjRows = getDailySubjectsForTrack(track).map(s => [s, bySubject[s] || 0]);
+
+      const exams = state.exams.filter(e => (e.studentId === stu.id || e.username === stu.username))
+        .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6);
+      const examRows = exams.map((e, i) => {
+        const prev = exams.slice(i + 1).find(x => (x.examType || "") === (e.examType || ""));
+        const delta = prev ? Number(e.net) - Number(prev.net) : null;
+        return `<tr><td>${escapeHtml(e.date || "")}</td><td>${escapeHtml(e.name || "")}</td><td>${escapeHtml(e.examType || track)}</td><td><b>${Number(e.net || 0).toFixed(2)}</b></td><td>${delta === null ? "—" : `<span class="${delta >= 0 ? "report-up" : "report-down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta).toFixed(2)}</span>`}</td><td>${escapeHtml(e.errorTag || "")}</td></tr>`;
+      }).join("");
+
+      const weak = computeTopicWeakness(stu).slice(0, 5);
+      const mr = stu.mistakeReviews || [];
+      const mrDone = mr.filter(m => m.d1 && m.d7 && m.d21).length;
+      const plan = weekPlanStats(stu, weekMonday(0));
+      const planPrev = weekPlanStats(stu, weekMonday(-1));
+      const streak = computeStudentStreak(stu.id);
+
+      // Otomatik öneriler
+      const recs = [];
+      if (activeDays < 20) recs.push(`Son 4 haftada ${28 - activeDays} gün hiç kayıt yok. Akşamları kısa bir "bugün kaydını girdin mi?" hatırlatması düzeni oturtabilir.`);
+      if (goalDays / 28 < 0.5) recs.push(`Günlük hedef (${goal} soru) günlerin yalnızca %${Math.round(goalDays / 28 * 100)}'inde tutturuldu. Hedefi birlikte gerçekçi bir sayıya çekip istikrarı ödüllendirmek faydalı olur.`);
+      if (weeks[3].sum < weeks[2].sum * 0.8) recs.push(`Son hafta soru sayısı bir önceki haftaya göre %${Math.round((1 - weeks[3].sum / Math.max(1, weeks[2].sum)) * 100)} düştü; yorgunluk ya da moral durumunu konuşmak iyi olur.`);
+      if (weak[0]) recs.push(`Öncelikli konu: <b>${escapeHtml(weak[0].subject)} – ${escapeHtml(weak[0].topic)}</b> (${weak[0].wrong} soru kaçtı; en sık neden: ${escapeHtml(weak[0].mainReason)}). Bu hafta bu konuya ayrılan zamanı sorabilirsiniz.`);
+      const zeroSubj = subjRows.filter(([, v]) => v === 0).map(([k]) => k);
+      if (zeroSubj.length) recs.push(`Son 4 haftada hiç çalışılmamış ders(ler): ${escapeHtml(zeroSubj.join(", "))}.`);
+      if (mr.length && mrDone / mr.length < 0.3) recs.push(`Yanlış defterindeki tekrarların çoğu tamamlanmamış (${mrDone}/${mr.length}). 1-7-21 gün tekrarları kalıcı öğrenmenin anahtarı.`);
+      if (!recs.length) recs.push("Çalışma düzeni çok iyi gidiyor. Emeğini takdir etmeniz motivasyonunu daha da artıracaktır.");
+
+      const kpi = (v, l) => `<div class="report-kpi"><b>${v}</b><span>${l}</span></div>`;
+      return `
+        <div class="report-head">
+          <svg width="56" height="56" aria-hidden="true"><use href="#ygLogo"/></svg>
+          <div style="flex:1;">
+            <h1>Veli Görüşme Raporu</h1>
+            <div style="color:#475569;">${escapeHtml(stu.name)} • No: ${escapeHtml(stu.studentNo || "-")} • ${escapeHtml(stu.branch || "-")} • ${escapeHtml(track)}${track === "YKS" ? "/" + escapeHtml(inferStudentFieldType(stu)) : ""}</div>
+            <div style="color:#64748b; font-size:12px;">Dönem: ${escapeHtml(formatTurkishLongDate(start))} – ${escapeHtml(formatTurkishLongDate(today))} (son 4 hafta)</div>
+          </div>
+          <div style="text-align:right; font-size:11px; color:#64748b;">Hazırlayan<br><b style="color:#0f172a;">${escapeHtml(currentUser?.name || "Yakup Gürpınar")}</b><br>${escapeHtml(nowTrTimestamp())}</div>
+        </div>
+        <div class="report-kpis">
+          ${kpi(total, "toplam soru (4 hafta)")}
+          ${kpi(Math.round(total / 28), "günlük ortalama soru")}
+          ${kpi(`${goalDays}/28`, `hedef (${goal}) tutturulan gün`)}
+          ${kpi(`${streak} gün`, "güncel kayıt serisi")}
+        </div>
+        <div class="report-two">
+          <div>
+            <h2>Haftalık Soru Sayısı</h2>
+            <svg viewBox="0 0 360 120" width="100%" height="120" role="img" aria-label="Haftalık soru sayısı">
+              ${weeks.map((w, i) => { const h = Math.round((w.sum / maxW) * 80); const x = 20 + i * 85; return `<rect x="${x}" y="${95 - h}" width="55" height="${h}" rx="5" fill="${i === 3 ? "#1d4ed8" : "#93c5fd"}"/><text x="${x + 27}" y="${90 - h}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${w.sum}</text><text x="${x + 27}" y="112" text-anchor="middle" font-size="9" fill="#64748b">${w.label}</text>`; }).join("")}
+            </svg>
+            <div style="font-size:11px; color:#64748b;">Haftalık hedef tutturulan gün: ${weeks.map(w => w.goalDays + "/7").join(" • ")}${pages ? ` • Kitap: ${pages} sayfa` : ""}</div>
+          </div>
+          <div>
+            <h2>Derslere Göre Soru (4 hafta)</h2>
+            <table><tbody>${subjRows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td style="width:45%;"><div style="height:8px; border-radius:6px; background:#e2e8f0;"><div style="height:8px; border-radius:6px; background:#2563eb; width:${Math.round(v / Math.max(1, ...subjRows.map(r => r[1])) * 100)}%;"></div></div></td><td style="text-align:right;"><b>${v}</b></td></tr>`).join("")}</tbody></table>
+          </div>
+        </div>
+        <h2>Deneme Sonuçları (son ${exams.length})</h2>
+        ${exams.length ? `<table><thead><tr><th>Tarih</th><th>Deneme</th><th>Tür</th><th>Net</th><th>Değişim</th><th>Gözlem</th></tr></thead><tbody>${examRows}</tbody></table>` : `<div style="color:#64748b;">Bu dönemde deneme kaydı yok.</div>`}
+        <div class="report-two">
+          <div>
+            <h2>Konu Bazlı Eksikler</h2>
+            ${weak.length ? `<ol style="margin:0; padding-left:18px;">${weak.map(w => `<li><b>${escapeHtml(w.topic)}</b> (${escapeHtml(w.subject)}) — ${w.wrong} soru, ${escapeHtml(w.mainReason)}</li>`).join("")}</ol>` : `<div style="color:#64748b;">Yanlış defterine konu eklenmemiş.</div>`}
+          </div>
+          <div>
+            <h2>Alışkanlıklar</h2>
+            <div>Yanlış defteri: <b>${mr.length}</b> kayıt, tekrarları tamamlanan <b>${mrDone}</b></div>
+            <div>Haftalık plana uyum: bu hafta <b>%${plan.pct}</b> (${plan.done}/${plan.due}), geçen hafta <b>%${planPrev.pct}</b> (${planPrev.done}/${planPrev.due})</div>
+            ${stu.habitContract ? `<div>Haftalık söz: ${escapeHtml(stu.habitContract)} (${(stu.habitDays || []).filter(Boolean).length}/7)</div>` : ""}
+            ${Number(stu.targetNet) > 0 ? `<div>Hedef: <b>${Number(stu.targetNet)} net</b> ${stu.targetGoalLabel ? "• " + escapeHtml(stu.targetGoalLabel) : ""}</div>` : ""}
+            ${(() => { const r = reflectionSummary(stu); return r.n ? `<div>Deneme öz-analizi (son ${r.n}): dikkat hatası <b>${r.careless}</b>, konu eksiği <b>${r.gap}</b> soru${r.timeIssues ? `, ${r.timeIssues} denemede süre sorunu` : ""}</div>` : ""; })()}
+          </div>
+        </div>
+        <h2>Öğretmen Değerlendirmesi</h2>
+        ${stu.specialNote ? `<div style="margin-bottom:6px;">${escapeHtml(stu.specialNote)}</div>` : ""}
+        ${stu.actionTask ? `<div><b>Bu haftanın görevi:</b> ${escapeHtml(stu.actionTask)} ${stu.actionCompleted ? "✅" : ""}</div>` : ""}
+        <h2>Görüşmede Konuşulacaklar (otomatik öneriler)</h2>
+        <ul style="margin:0; padding-left:18px;">${recs.map(r => `<li>${r}</li>`).join("")}</ul>
+        <h2>Görüşme Notları</h2>
+        <div style="height:56px; border:1px dashed #cbd5e1; border-radius:8px;"></div>
+        <div class="report-sign"><div>Öğretmen — ${escapeHtml(currentUser?.name || "")}</div><div>Veli</div></div>`;
+    }
+
+    function openParentMeetingReport(studentId) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      document.getElementById("reportOverlay")?.remove();
+      const ov = document.createElement("div");
+      ov.id = "reportOverlay";
+      ov.className = "report-overlay";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-label", "Veli görüşme raporu");
+      ov.innerHTML = `
+        <div class="report-toolbar">
+          <button type="button" class="primary" onclick="printParentMeetingReport()">🖨️ Yazdır / PDF olarak kaydet</button>
+          <button type="button" onclick="closeParentMeetingReport()">✕ Kapat</button>
+        </div>
+        <div class="report-page">${buildParentMeetingReportHtml(stu)}</div>`;
+      document.body.appendChild(ov);
+      ov.addEventListener("click", e => { if (e.target === ov) closeParentMeetingReport(); });
+    }
+
+    function printParentMeetingReport() {
+      document.body.classList.add("printing-report");
+      const done = () => { document.body.classList.remove("printing-report"); window.removeEventListener("afterprint", done); };
+      window.addEventListener("afterprint", done);
+      try { window.print(); } catch (_) { showNotice("Bu ekranda yazdırma desteklenmiyor; uygulamayı kendi adresinden açıp deneyin."); }
+      setTimeout(done, 60000);
+    }
+
+    function closeParentMeetingReport() {
+      document.getElementById("reportOverlay")?.remove();
+      document.body.classList.remove("printing-report");
+    }
+
+    // ---------------------------------------------------------
+    // DENEME SONRASI 2 DAKİKALIK ÖZ-ANALİZ
+    // ---------------------------------------------------------
+    const REFL_TIME = { ok: "Süre yetti", last: "Son bölüme yetişemedim", short: "Süre çok yetmedi" };
+
+    function studentExamsSorted(stu) {
+      return state.exams.filter(e => e.studentId === stu.id || e.username === stu.username)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    }
+
+    function reflectionSummary(stu, limit = 5) {
+      const refl = stu.examReflections || {};
+      const exams = studentExamsSorted(stu).filter(e => refl[e.id]).slice(0, limit);
+      let careless = 0, gap = 0, timeIssues = 0;
+      const hard = {};
+      exams.forEach(e => {
+        const r = refl[e.id];
+        careless += Number(r.careless) || 0;
+        gap += Number(r.gap) || 0;
+        if (r.time && r.time !== "ok") timeIssues++;
+        if (r.hardest) hard[r.hardest] = (hard[r.hardest] || 0) + 1;
+      });
+      const topHard = Object.entries(hard).sort((a, b) => b[1] - a[1])[0];
+      return { n: exams.length, careless, gap, timeIssues, topHard: topHard ? topHard[0] : "", lastChange: exams[0] ? refl[exams[0].id].change : "" };
+    }
+
+    function reflectionInsightHtml(stu, forTeacher) {
+      const s = reflectionSummary(stu);
+      if (!s.n) return forTeacher ? `<span style="color:var(--muted);">Öğrenci henüz deneme sonrası öz-analiz doldurmadı.</span>` : "";
+      const tot = Math.max(1, s.careless + s.gap);
+      const pc = Math.round(s.careless / tot * 100), pg = 100 - pc;
+      const msg = s.careless > s.gap
+        ? "Kaybın çoğu <b>dikkat/işlem hatası</b>: konu tekrarından çok, işlem kontrolü ve soru okuma alışkanlığı önemli."
+        : (s.gap > s.careless ? "Kaybın çoğu <b>bilgi/konu eksiği</b>: yanlış defteri ve konu tekrarına ağırlık verilmeli." : "Dikkat hatası ve konu eksiği dengeli.");
+      return `<div><strong>Son ${s.n} denemenin öz-analizi:</strong> ${s.careless + s.gap} soru kaybı</div>
+        <div class="refl-bar" title="Dikkat hatası %${pc} • Konu eksiği %${pg}"><span style="width:${pc}%; background:#f59e0b;"></span><span style="width:${pg}%; background:#ef4444;"></span></div>
+        <div style="font-size:0.8rem;"><span style="color:#b45309;">■</span> Dikkat/işlem: ${s.careless} (%${pc}) &nbsp; <span style="color:#dc2626;">■</span> Konu eksiği: ${s.gap} (%${pg})${s.timeIssues ? ` &nbsp; ⏱️ ${s.timeIssues} denemede süre sorunu` : ""}${s.topHard ? ` &nbsp; 🧗 En çok zorlanılan: ${escapeHtml(s.topHard)}` : ""}</div>
+        <div style="font-size:0.84rem; margin-top:4px;">${msg}</div>
+        ${s.lastChange ? `<div style="font-size:0.8rem; margin-top:4px; color:var(--muted);">Son "bir dahaki sefere değiştireceğim": <em>${escapeHtml(s.lastChange)}</em></div>` : ""}`;
+    }
+
+    function renderStudentExamReflections() {
+      const box = document.getElementById("stuExamReflectBox");
+      if (!box) return;
+      if (currentUser?.role !== "student") { box.classList.add("hidden"); return; }
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const exams = studentExamsSorted(stu).slice(0, 6);
+      if (!exams.length) { box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      const refl = stu.examReflections || {};
+      const subjects = [...new Set(exams.flatMap(e => Object.keys(e.subjects || {})))];
+      const pending = exams.filter(e => !refl[e.id]);
+      box.innerHTML = `<div class="info-box" style="margin:0;">
+          <strong>🧠 Deneme Sonrası 2 Dakikalık Analiz</strong>
+          <div style="font-size:0.82rem; color:var(--muted); margin-top:2px;">Her denemeden sonra 4 kısa soru: zamanla kaybının dikkatten mi, konu eksiğinden mi geldiği ortaya çıkar.</div>
+          <div style="margin-top:8px;">${reflectionInsightHtml(stu, false)}</div>
+        </div>
+        ${pending.slice(0, 2).map(e => `
+          <div class="refl-card pending">
+            <div><strong>${escapeHtml(e.name || "Deneme")}</strong> <small style="color:var(--muted);">• ${escapeHtml(e.date || "")} • ${Number(e.net || 0).toFixed(2)} net • ${e.wrong ?? "?"} yanlış</small></div>
+            <div class="refl-grid">
+              <div><label for="rf_time_${escapeHtml(e.id)}">Süre</label><select id="rf_time_${escapeHtml(e.id)}">${Object.entries(REFL_TIME).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+              <div><label for="rf_care_${escapeHtml(e.id)}">Dikkat/işlem hatası (soru)</label><input id="rf_care_${escapeHtml(e.id)}" type="number" min="0" max="120" value="0" inputmode="numeric" /></div>
+              <div><label for="rf_gap_${escapeHtml(e.id)}">Bilmediğim konu (soru)</label><input id="rf_gap_${escapeHtml(e.id)}" type="number" min="0" max="120" value="0" inputmode="numeric" /></div>
+              <div><label for="rf_hard_${escapeHtml(e.id)}">En zorlandığım bölüm</label><select id="rf_hard_${escapeHtml(e.id)}"><option value="">—</option>${subjects.map(s => `<option>${escapeHtml(s)}</option>`).join("")}</select></div>
+            </div>
+            <label for="rf_change_${escapeHtml(e.id)}" style="margin-top:8px;">Bir sonraki denemede değiştireceğim tek şey</label>
+            <input id="rf_change_${escapeHtml(e.id)}" placeholder="Örn: Paragrafı en sona bırakacağım / işlemleri kenarda kontrol edeceğim" />
+            <div class="row-actions" style="margin-top:8px;"><button type="button" class="success" onclick="saveExamReflection('${escapeHtml(e.id)}')">Analizi Kaydet</button></div>
+          </div>`).join("")}
+        ${pending.length > 2 ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:6px;">${pending.length - 2} deneme daha analiz bekliyor; yukarıdakileri kaydedince sıradakiler görünür.</div>` : ""}`;
+    }
+
+    function saveExamReflection(examId) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const v = id => document.getElementById(id + examId)?.value;
+      const careless = Math.max(0, Math.min(120, Math.round(Number(v("rf_care_")) || 0)));
+      const gap = Math.max(0, Math.min(120, Math.round(Number(v("rf_gap_")) || 0)));
+      stu.examReflections = { ...(stu.examReflections || {}) };
+      stu.examReflections[examId] = { time: v("rf_time_") || "ok", careless, gap, hardest: v("rf_hard_") || "", change: (v("rf_change_") || "").trim().slice(0, 200), at: todayStr(0) };
+      // En fazla son 30 deneme
+      const keep = new Set(studentExamsSorted(stu).slice(0, 30).map(e => e.id));
+      Object.keys(stu.examReflections).forEach(k => { if (!keep.has(k)) delete stu.examReflections[k]; });
+      saveState();
+      upsertCoachingToCloud(stu, ["reflections"]);
+      renderStudentExamReflections();
+      showNotice(gap > 0
+        ? `Analiz kaydedildi. Bilmediğin ${gap} soruyu "Hedef" sekmesindeki yanlış defterine konu olarak eklemeyi unutma.`
+        : "Analiz kaydedildi. Harika, her deneme bir öncekinden daha bilinçli olacak.");
+    }
+
+    // ---------------------------------------------------------
+    // HEDEF NET / PUAN PLANI: kalan süre, gereken haftalık artış, gidişat tahmini, ders dağılımı
+    // ---------------------------------------------------------
+    function computeTargetPlan(stu, stat, targetNet) {
+      const track = inferStudentTrack(stu);
+      const examDate = state.examDates?.[track] || "";
+      const daysLeft = examDate ? diffDaysFromTodayTr(examDate) : null;
+      const weeksLeft = daysLeft !== null ? Math.max(0, daysLeft / 7) : null;
+      const exams = studentExamsSorted(stu);
+      const type = exams[0]?.examType || (track === "YKS" ? "TYT" : "LGS");
+      const same = exams.filter(e => (e.examType || type) === type).slice(0, 6).reverse(); // eskiden yeniye
+      const base = same.length >= 3
+        ? same.slice(-3).reduce((a, e) => a + Number(e.net || 0), 0) / 3
+        : Number(stat.lastNet || 0);
+      // Deneme başına eğilim (en küçük kareler); deneme tarihleri arası ~1 hafta varsayımıyla haftalık eğilim
+      let trendPerExam = 0;
+      if (same.length >= 3) {
+        const n = same.length, xs = same.map((_, i) => i), ys = same.map(e => Number(e.net || 0));
+        const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+        const num = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0);
+        const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1;
+        trendPerExam = num / den;
+      }
+      const needed = Math.max(0, targetNet - base);
+      const perWeek = weeksLeft ? needed / Math.max(1, weeksLeft) : null;
+      const projected = weeksLeft !== null ? base + trendPerExam * weeksLeft : null;
+      // Gereken artışı, en çok "boşluğu" olan derslere orantılı dağıt
+      const loss = Object.entries(stat.subLoss || {}).filter(([, v]) => v > 0);
+      const lossSum = loss.reduce((a, [, v]) => a + v, 0) || 1;
+      const alloc = loss.map(([k, v]) => ({ subject: k, plus: Math.min(v, needed * v / lossSum), room: v }))
+        .sort((a, b) => b.plus - a.plus).slice(0, 4);
+      const scoreNow = calcEstimatedScoreFromNet(base, track, type);
+      const scoreTarget = calcEstimatedScoreFromNet(targetNet, track, type);
+      return { track, type, examDate, daysLeft, weeksLeft, base, trendPerExam, needed, perWeek, projected, alloc, scoreNow, scoreTarget, examCount: same.length };
+    }
+
+    function targetPlanHtml(stu, stat, targetNet) {
+      const p = computeTargetPlan(stu, stat, targetNet);
+      if (!p.needed && p.base >= targetNet) return "";
+      const fmt = x => Number(x).toFixed(2);
+      let pace = "";
+      if (p.daysLeft !== null && p.daysLeft > 0) {
+        if (p.examCount >= 3) {
+          const weeksToTarget = p.trendPerExam > 0.05 ? p.needed / p.trendPerExam : null;
+          pace = weeksToTarget !== null && weeksToTarget <= p.weeksLeft
+            ? `<div style="color:var(--success); font-weight:700;">📈 Bu tempo sürerse hedefe yaklaşık ${Math.max(1, Math.ceil(weeksToTarget))} haftada (haftada bir deneme varsayımıyla) ulaşırsın — sınavdan önce yetişiyorsun!</div>`
+            : (weeksToTarget !== null
+              ? `<div style="color:#b45309; font-weight:700;">📉 Bu tempoyla hedefe ~${Math.ceil(weeksToTarget)} haftada ulaşılıyor ama sınava ${p.weeksLeft.toFixed(0)} hafta var. Haftalık artışı biraz hızlandırmak gerekiyor.</div>`
+              : `<div style="color:#b45309; font-weight:700;">📉 Son denemelerde net artmıyor. Hedef için haftada +${fmt(p.perWeek)} net artış gerekiyor; konu eksiklerine odaklanmak iyi olur.</div>`);
+        } else {
+          pace = `<div style="color:var(--muted);">Gidişat tahmini için aynı türde en az 3 deneme gerekiyor.</div>`;
+        }
+      }
+      return `
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <div><strong>🎯 Hedef Planı (${escapeHtml(p.type)})</strong> <small style="color:var(--muted);">• dayanak: son ${Math.min(3, p.examCount) || 1} denemenin ortalaması ${fmt(p.base)} net → hedefe <strong>${fmt(p.needed)} net</strong> var</small></div>
+          ${p.daysLeft !== null && p.daysLeft > 0
+            ? `<div>Sınava <strong>${p.daysLeft} gün</strong> (~${p.weeksLeft.toFixed(1)} hafta) var → her hafta ortalama <strong>+${fmt(p.perWeek)} net</strong> artış gerekiyor.</div>`
+            : `<div style="color:var(--muted);">Sınav tarihi girilmediği için haftalık plan hesaplanamadı.</div>`}
+          ${p.examCount >= 3 ? `<div>Şu anki eğilimin: deneme başına <strong>${p.trendPerExam >= 0 ? "+" : ""}${fmt(p.trendPerExam)} net</strong>.</div>` : ""}
+          ${pace}
+          ${p.alloc.length ? `<div style="margin-top:4px;">Bu farkı kapatmanın en kolay yolu (en çok boşluk olan dersler):</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">${p.alloc.map(a => `<span class="pill pill-blue" title="Bu derste en fazla ${fmt(a.room)} net daha alınabilir">${escapeHtml(a.subject)} +${fmt(a.plus)}</span>`).join("")}</div>` : ""}
+          <div style="font-size:0.78rem; color:var(--muted); margin-top:6px;">Tahmini puan (yaklaşık, resmî hesap değildir): şu an ~${p.scoreNow} → hedef ~${p.scoreTarget}</div>
+        </div>`;
+    }
+
+    // =========================================================
+    // ORTAK: FOTOĞRAF YÜKLEME & GÖRÜNTÜLEME (Takıldım / cevaplar)
+    // =========================================================
+    async function uploadAppPhoto(ownerUsername, prefix, file) {
+      if (useCloudPhotos() && navigator.onLine !== false) {
+        const { blob } = await compressImageFile(file, 1280, 0.72);
+        const path = `${ownerUsername}/${prefix}_${Date.now()}.jpg`;
+        const { error } = await supaClient.storage.from(MISTAKE_PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) throw new Error(error.message || "Fotoğraf yüklenemedi.");
+        return { path, data: null };
+      }
+      if (useCloudPhotos()) throw new Error("İnternet yokken fotoğraflı soru gönderilemiyor. Bağlantı gelince tekrar deneyin.");
+      const { dataUrl } = await compressImageFile(file, 720, 0.6);
+      return { path: null, data: dataUrl };
+    }
+
+    const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+    function appThumbHtml(path, data, caption, cls = "help-thumb") {
+      if (!path && !data) return "";
+      const cap = escapeHtml(caption || "");
+      return data
+        ? `<img class="${cls}" alt="Fotoğraf" src="${escapeHtml(data)}" data-cap="${cap}" onclick="openImageLightbox(this.src, this.dataset.cap)" />`
+        : `<img class="${cls}" alt="Fotoğraf" src="${BLANK_GIF}" data-ph-path="${escapeHtml(path)}" data-cap="${cap}" onclick="openImageLightbox(this.src, this.dataset.cap)" />`;
+    }
+
+    async function hydratePathThumbs(root) {
+      for (const img of (root || document).querySelectorAll("img[data-ph-path]")) {
+        const url = await getMistakePhotoUrl({ photoPath: img.dataset.phPath });
+        if (url) { img.src = url; img.removeAttribute("data-ph-path"); }
+      }
+    }
+
+    function openImageLightbox(src, caption) {
+      if (!src || src === BLANK_GIF) return;
+      document.getElementById("photoLightbox")?.remove();
+      const box = document.createElement("div");
+      box.id = "photoLightbox";
+      box.className = "photo-lightbox";
+      box.setAttribute("role", "dialog");
+      box.innerHTML = `<img src="${escapeHtml(src)}" alt="Fotoğraf" /><div class="cap">${escapeHtml(caption || "")}</div>
+        <button type="button" onclick="document.getElementById('photoLightbox')?.remove()">✕ Kapat</button>`;
+      box.addEventListener("click", e => { if (e.target === box) box.remove(); });
+      document.body.appendChild(box);
+    }
+
+    function fmtDateTimeTr(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return String(iso);
+      return d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function usingCloudData() { return Boolean(supaClient && authState.active); }
+
+    async function loadExtrasFromCloud() {
+      if (!usingCloudData()) return;
+      try {
+        const [h, a, s] = await Promise.all([
+          supaClient.from("help_requests").select("*").order("created_at", { ascending: false }).limit(300),
+          supaClient.from("assignments").select("id, title, track, branch, subject, topic, question_count, due_date, active, created_by, created_at").order("created_at", { ascending: false }).limit(200),
+          supaClient.from("assignment_submissions").select("*").order("submitted_at", { ascending: false }).limit(3000)
+        ]);
+        if (!h.error) state.helpRequests = h.data || [];
+        if (!a.error) state.assignments = (a.data || []).map(x => ({ ...x, answer_key: (state.assignments || []).find(o => o.id === x.id)?.answer_key || "" }));
+        if (!s.error) state.submissions = s.data || [];
+        saveState();
+      } catch (err) { console.error("extras", err); }
+    }
+
+    // =========================================================
+    // TAKILDIM KUTUSU
+    // =========================================================
+    function myHelpRequests(stu) {
+      return (state.helpRequests || []).filter(h => h.student_username === stu.username)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    }
+
+    function renderStudentHelp() {
+      const box = document.getElementById("stuHelpBox");
+      if (!box || currentUser?.role !== "student") return;
+      const keepNote = document.getElementById("helpNote")?.value || "";
+      setTimeout(() => { const n = document.getElementById("helpNote"); if (n && !n.value && keepNote) n.value = keepNote; }, 0);
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const subjects = getDailySubjectsForTrack(inferStudentTrack(stu));
+      const list = myHelpRequests(stu).filter(h => h.status !== "closed").slice(0, 10);
+      const answered = list.filter(h => h.status === "answered").length;
+      const badge = document.getElementById("stuHelpBadge");
+      if (badge) { badge.textContent = answered ? `${answered} cevap` : ""; badge.classList.toggle("hidden", !answered); }
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Çözemediğin sorunun fotoğrafını çek ya da kısaca yaz; öğretmenin cevabı buraya (ve bağlıysan Telegram'a) gelir.</small>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items:end;">
+          <div><label for="helpSubject">Ders</label><select id="helpSubject" onchange="refreshHelpTopicList()">${subjects.map(s => `<option>${escapeHtml(s)}</option>`).join("")}</select></div>
+          <div><label for="helpTopic">Konu</label><input id="helpTopic" list="helpTopicList" autocomplete="off" placeholder="Örn: Üslü İfadeler" /><datalist id="helpTopicList"></datalist></div>
+          <div><label for="helpPhoto">📷 Soru fotoğrafı</label><input id="helpPhoto" type="file" accept="image/*" capture="environment" /></div>
+        </div>
+        <label for="helpNote" style="margin-top:8px;">Nerede takıldın?</label>
+        <textarea id="helpNote" rows="2" maxlength="600" placeholder="Örn: 2. adımda üsleri nasıl topladığımı anlamadım"></textarea>
+        <div class="row-actions"><button type="button" class="primary" id="helpSendBtn" onclick="submitHelpRequest()">🆘 Öğretmene Gönder</button></div>
+        ${list.length ? list.map(h => `
+          <div class="help-card ${h.status}">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong>${escapeHtml(h.subject)}${h.topic ? " – " + escapeHtml(h.topic) : ""}</strong>
+              <span class="pill ${h.status === "answered" ? "pill-green" : "pill-amber"}">${h.status === "answered" ? "Cevaplandı" : "Bekliyor"}</span>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:6px; align-items:flex-start;">
+              ${appThumbHtml(h.photo_path, h.photo_data, "Sorum")}
+              <div style="font-size:0.86rem;">${escapeHtml(h.note || "")}<div style="font-size:0.74rem; color:var(--muted);">${escapeHtml(fmtDateTimeTr(h.created_at))}</div></div>
+            </div>
+            ${h.status === "answered" ? `
+              <div style="margin-top:8px; padding:8px; border-radius:8px; background:var(--pill-green-bg);">
+                <div style="font-size:0.78rem; font-weight:700;">🧑‍🏫 ${escapeHtml(h.answered_by || "Öğretmen")} • ${escapeHtml(fmtDateTimeTr(h.answered_at))}</div>
+                <div style="display:flex; gap:10px; margin-top:4px; align-items:flex-start;">
+                  ${appThumbHtml(h.answer_photo_path, h.answer_photo_data, "Öğretmenin cevabı")}
+                  <div style="font-size:0.88rem;">${escapeHtml(h.answer_text || "")}</div>
+                </div>
+              </div>
+              <div class="row-actions" style="margin-top:6px;"><button type="button" class="chip-btn" onclick="closeHelpRequest('${escapeHtml(h.id)}')">✅ Anladım, kapat</button></div>` : ""}
+          </div>`).join("") : ""}`;
+      refreshHelpTopicList();
+      hydratePathThumbs(box);
+    }
+
+    function refreshHelpTopicList() {
+      const sub = document.getElementById("helpSubject")?.value;
+      const dl = document.getElementById("helpTopicList");
+      if (dl) dl.innerHTML = getTopicsForSubject(sub).map(t => `<option value="${escapeHtml(t)}"></option>`).join("");
+    }
+
+    async function submitHelpRequest() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const subject = document.getElementById("helpSubject")?.value || "";
+      const topicRaw = (document.getElementById("helpTopic")?.value || "").trim();
+      const note = (document.getElementById("helpNote")?.value || "").trim();
+      const file = document.getElementById("helpPhoto")?.files?.[0];
+      if (!note && !file) return alert("Lütfen sorunun fotoğrafını ekleyin ya da nerede takıldığınızı yazın.");
+      const btn = document.getElementById("helpSendBtn");
+      if (btn) btn.disabled = true;
+      try {
+        let photo = { path: null, data: null };
+        if (file) photo = await uploadAppPhoto(stu.username || stu.studentNo, "help", file);
+        const row = { student_username: stu.username, subject, topic: topicRaw ? matchCatalogTopic(subject, topicRaw) : "", note: note.slice(0, 600), photo_path: photo.path, status: "open" };
+        if (usingCloudData()) {
+          if (navigator.onLine === false) throw new Error("İnternet bağlantısı yok; soruyu bağlantı gelince gönderebilirsin.");
+          const { data, error } = await supaClient.from("help_requests").insert(row).select().single();
+          if (error) throw new Error(error.message);
+          state.helpRequests = [data, ...(state.helpRequests || [])];
+        } else {
+          state.helpRequests = [{ ...row, id: "h_" + Date.now(), photo_data: photo.data, created_at: new Date().toISOString() }, ...(state.helpRequests || [])];
+        }
+        saveState();
+        ["helpNote", "helpTopic", "helpPhoto"].forEach(i => { const el = document.getElementById(i); if (el) el.value = ""; });
+        renderStudentHelp();
+        showNotice("Sorun öğretmenine gönderildi. Cevap gelince burada göreceksin.");
+      } catch (err) {
+        alert(err.message || "Gönderilemedi.");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function closeHelpRequest(id) {
+      const h = (state.helpRequests || []).find(x => x.id === id);
+      if (!h) return;
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("help_requests").update({ status: "closed" }).eq("id", id);
+        if (error) return alert(error.message);
+      }
+      h.status = "closed";
+      saveState();
+      currentUser?.role === "teacher" ? renderTeacherHelp() : renderStudentHelp();
+    }
+
+    function renderTeacherHelp() {
+      const box = document.getElementById("teacherHelpBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      const drafts = {};
+      box.querySelectorAll("textarea[id^=ans_]").forEach(t => { if (t.value) drafts[t.id] = t.value; });
+      setTimeout(() => Object.entries(drafts).forEach(([k, v]) => { const t = document.getElementById(k); if (t && !t.value) t.value = v; }), 0);
+      const mine = new Map(state.students.map(s => [s.username, s]));
+      const list = (state.helpRequests || []).filter(h => mine.has(h.student_username) && h.status !== "closed")
+        .sort((a, b) => (a.status === "open" ? 0 : 1) - (b.status === "open" ? 0 : 1) || String(b.created_at).localeCompare(String(a.created_at)))
+        .slice(0, 30);
+      const open = list.filter(h => h.status === "open").length;
+      const badge = document.getElementById("tchHelpBadge");
+      if (badge) { badge.textContent = open ? `${open} yeni` : ""; badge.classList.toggle("hidden", !open); }
+      if (open) document.getElementById("teacherHelpPanel")?.setAttribute("open", "");
+      if (!list.length) {
+        box.innerHTML = emptyStateHtml("🆘", "Bekleyen soru yok", "Öğrenciler 'Takıldım' bölümünden soru gönderdiğinde burada ve Telegram'da görünür.");
+        return;
+      }
+      box.innerHTML = list.map(h => {
+        const s = mine.get(h.student_username);
+        return `
+          <div class="help-card ${h.status}">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <span><strong>${escapeHtml(s?.name || h.student_username)}</strong> <small style="color:var(--muted);">${escapeHtml(s?.branch || "")} • ${escapeHtml(fmtDateTimeTr(h.created_at))}</small></span>
+              <span class="pill ${h.status === "open" ? "pill-red" : "pill-green"}">${h.status === "open" ? "Cevap bekliyor" : "Cevaplandı"}</span>
+            </div>
+            <div style="font-weight:700; margin-top:4px;">${escapeHtml(h.subject)}${h.topic ? " – " + escapeHtml(h.topic) : ""}</div>
+            <div style="display:flex; gap:10px; margin-top:6px; align-items:flex-start;">
+              ${appThumbHtml(h.photo_path, h.photo_data, `${s?.name || ""} • ${h.subject}`)}
+              <div style="font-size:0.88rem;">${escapeHtml(h.note || "")}</div>
+            </div>
+            ${h.status === "open" ? `
+              <label for="ans_${escapeHtml(h.id)}" style="margin-top:8px;">Cevabınız</label>
+              <textarea id="ans_${escapeHtml(h.id)}" rows="2" maxlength="1500" placeholder="Kısa açıklama ya da ipucu..."></textarea>
+              <div class="grid" style="grid-template-columns: 1fr auto auto; align-items:end; gap:8px;">
+                <div><label for="ansp_${escapeHtml(h.id)}">📷 Çözüm fotoğrafı (isteğe bağlı)</label><input id="ansp_${escapeHtml(h.id)}" type="file" accept="image/*" capture="environment" /></div>
+                <button type="button" class="success" onclick="answerHelpRequest('${escapeHtml(h.id)}')">Cevapla</button>
+                <button type="button" class="chip-btn" onclick="closeHelpRequest('${escapeHtml(h.id)}')">Kapat</button>
+              </div>` : `
+              <div style="margin-top:6px; font-size:0.84rem; color:var(--muted);">Cevap: ${escapeHtml(h.answer_text || "(fotoğraflı)")}</div>`}
+          </div>`;
+      }).join("");
+      hydratePathThumbs(box);
+    }
+
+    async function answerHelpRequest(id) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const h = (state.helpRequests || []).find(x => x.id === id);
+      if (!h) return;
+      const text = (document.getElementById("ans_" + id)?.value || "").trim();
+      const file = document.getElementById("ansp_" + id)?.files?.[0];
+      if (!text && !file) return alert("Lütfen bir açıklama yazın ya da çözüm fotoğrafı ekleyin.");
+      try {
+        let photo = { path: null, data: null };
+        if (file) photo = await uploadAppPhoto(h.student_username, "cevap", file);
+        const patch = { status: "answered", answer_text: text, answer_photo_path: photo.path, answered_by: currentUser.name || currentUser.username, answered_at: new Date().toISOString() };
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("help_requests").update(patch).eq("id", id);
+          if (error) throw new Error(error.message);
+        }
+        Object.assign(h, patch, photo.data ? { answer_photo_data: photo.data } : {});
+        saveState();
+        renderTeacherHelp();
+        showNotice("Cevap gönderildi; öğrenci Telegram'a bağlıysa bildirim de aldı.");
+      } catch (err) {
+        alert(err.message || "Cevap gönderilemedi.");
+      }
+    }
+
+    // =========================================================
+    // ÖDEV & TEST DAĞITIMI
+    // =========================================================
+    const asgOptions = track => track === "YKS" ? ["A", "B", "C", "D", "E"] : ["A", "B", "C", "D"];
+    let asgDraftAnswers = {};
+
+    function eligibleStudentsFor(a) {
+      return state.students.filter(s => inferStudentTrack(s) === a.track && (!a.branch || s.branch === a.branch));
+    }
+    function submissionOf(a, username) {
+      return (state.submissions || []).find(x => x.assignment_id === a.id && x.student_username === username);
+    }
+    function cleanKey(k) { return String(k || "").toUpperCase().replace(/[^A-EX]/g, ""); }
+
+    function renderStudentAssignments() {
+      const box = document.getElementById("stuAssignmentsBox");
+      if (!box || currentUser?.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const track = inferStudentTrack(stu);
+      const today = todayStr(0);
+      const list = (state.assignments || []).filter(a => a.active !== false && a.track === track && (!a.branch || a.branch === stu.branch))
+        .sort((a, b) => String(a.due_date || "9999").localeCompare(String(b.due_date || "9999")));
+      const pending = list.filter(a => !submissionOf(a, stu.username));
+      const badge = document.getElementById("stuAsgBadge");
+      if (badge) { badge.textContent = pending.length ? `${pending.length} bekliyor` : ""; badge.classList.toggle("hidden", !pending.length); }
+      if (!list.length) {
+        box.innerHTML = emptyStateHtml("📚", "Atanmış ödev yok", "Öğretmenin test atadığında burada görünür; cevaplarını işaretleyip anında puanını görürsün.");
+        return;
+      }
+      const opts = asgOptions(track);
+      box.innerHTML = list.map(a => {
+        const sub = submissionOf(a, stu.username);
+        const late = a.due_date && a.due_date < today;
+        const soon = a.due_date && !late && diffDaysFromTodayTr(a.due_date) <= 1;
+        const head = `<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span><strong>${escapeHtml(a.title)}</strong> <small style="color:var(--muted);">• ${escapeHtml(a.subject)}${a.topic ? " – " + escapeHtml(a.topic) : ""} • ${a.question_count} soru</small></span>
+            ${sub ? `<span class="pill pill-green">${Number(sub.net).toFixed(2)} net</span>` : `<span class="pill ${late ? "pill-red" : (soon ? "pill-amber" : "pill-blue")}">${a.due_date ? (late ? "Süresi geçti: " : "Son gün: ") + escapeHtml(a.due_date.slice(8) + "." + a.due_date.slice(5, 7)) : "Süre yok"}</span>`}
+          </div>`;
+        if (sub) {
+          const key = cleanKey(sub.key_revealed || a.answer_key || "");
+          return `<div class="asg-card done">${head}
+            <div style="font-size:0.84rem; margin-top:4px;">✅ ${sub.correct} doğru • ❌ ${sub.wrong} yanlış • ⬜ ${sub.blank} boş</div>
+            ${key ? `<details style="margin-top:6px;"><summary style="font-size:0.8rem; cursor:pointer;">Cevaplarımı anahtarla karşılaştır</summary><div class="bubble-grid">${[...Array(a.question_count)].map((_, i) => {
+              const my = (sub.answers || "")[i] || "-"; const k = key[i] || "";
+              return `<div class="bubble-row"><span class="qn">${i + 1}</span>${opts.map(o => `<span class="bubble ${my === o ? (o === k || k === "X" ? "ok" : "bad") : (o === k ? "key" : "")}" style="display:inline-flex; align-items:center; justify-content:center;">${o}</span>`).join("")}</div>`;
+            }).join("")}</div></details>` : ""}
+          </div>`;
+        }
+        const draft = asgDraftAnswers[a.id] || "";
+        return `<div class="asg-card ${soon || late ? "due-soon" : ""}">${head}
+          <div class="bubble-grid" role="group" aria-label="${escapeHtml(a.title)} cevap kâğıdı">${[...Array(a.question_count)].map((_, i) =>
+            `<div class="bubble-row"><span class="qn">${i + 1}</span>${opts.map(o => `<button type="button" class="bubble ${draft[i] === o ? "on" : ""}" onclick="pickAsgAnswer('${escapeHtml(a.id)}', ${i}, '${o}')" aria-label="Soru ${i + 1} ${o}">${o}</button>`).join("")}</div>`).join("")}</div>
+          <div class="row-actions" style="margin-top:8px;">
+            <button type="button" class="success" onclick="submitAssignmentAnswers('${escapeHtml(a.id)}')">Gönder ve Puanla</button>
+            <small style="color:var(--muted); align-self:center;">Boş bıraktığın sorular boş sayılır. Gönderdikten sonra değiştirilemez.</small>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function pickAsgAnswer(id, i, opt) {
+      const a = (state.assignments || []).find(x => x.id === id);
+      if (!a) return;
+      const arr = (asgDraftAnswers[id] || "").padEnd(a.question_count, "-").split("");
+      arr[i] = arr[i] === opt ? "-" : opt;
+      asgDraftAnswers[id] = arr.join("");
+      renderStudentAssignments();
+    }
+
+    function gradeLocally(a, answers) {
+      const key = cleanKey(a.answer_key);
+      let c = 0, w = 0, b = 0;
+      for (let i = 0; i < a.question_count; i++) {
+        const my = answers[i] || "-", k = key[i] || "";
+        if (!/[A-E]/.test(my)) b++;
+        else if (!k || k === "X" || my === k) c++;
+        else w++;
+      }
+      const net = Number((c - w / (a.track === "YKS" ? 4 : 3)).toFixed(2));
+      return { correct: c, wrong: w, blank: b, net, key };
+    }
+
+    async function submitAssignmentAnswers(id) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      const a = (state.assignments || []).find(x => x.id === id);
+      if (!stu || !a) return;
+      const answers = (asgDraftAnswers[id] || "").padEnd(a.question_count, "-").slice(0, a.question_count);
+      const blanks = answers.split("").filter(x => x === "-").length;
+      if (blanks === a.question_count) return alert("Hiç cevap işaretlemedin.");
+      if (blanks && !confirm(`${blanks} soru boş. Yine de gönderilsin mi?`)) return;
+      try {
+        let res;
+        if (usingCloudData()) {
+          if (navigator.onLine === false) throw new Error("İnternet yokken gönderilemiyor; bağlantı gelince tekrar dene.");
+          const { data, error } = await supaClient.rpc("submit_assignment", { p_id: id, p_answers: answers });
+          if (error) throw new Error(error.message);
+          res = data;
+        } else {
+          res = gradeLocally(a, answers);
+        }
+        state.submissions = [{ id: "sub_" + Date.now(), assignment_id: id, student_username: stu.username, answers, correct: res.correct, wrong: res.wrong, blank: res.blank, net: res.net, key_revealed: res.key, submitted_at: new Date().toISOString() }, ...(state.submissions || [])];
+        delete asgDraftAnswers[id];
+        // Yanlış + boşları yanlış defterine ekle
+        const lost = (Number(res.wrong) || 0) + (Number(res.blank) || 0);
+        if (lost > 0 && a.subject) {
+          stu.mistakeReviews = stu.mistakeReviews || [];
+          stu.mistakeReviews.unshift({ id: "mr_" + Date.now(), subject: a.subject, reason: "Konu Eksikliği", topic: a.topic || a.title, wrongCount: Math.min(50, lost), source: a.title, addedAt: todayStr(0), d1: false, d7: false, d21: false });
+          upsertCoachingToCloud(stu, ["studentGrowth"]);
+        }
+        saveState();
+        renderStudentAssignments();
+        showNotice(`Puanın: ${Number(res.net).toFixed(2)} net (${res.correct} D • ${res.wrong} Y • ${res.blank} B)${lost && a.subject ? ". Kaçan sorular yanlış defterine eklendi." : ""}`);
+      } catch (err) {
+        alert(err.message || "Gönderilemedi.");
+      }
+    }
+
+    function refreshAsgTopicList() {
+      const dl = document.getElementById("asgTopicList");
+      if (dl) dl.innerHTML = getTopicsForSubject(document.getElementById("asgSubject")?.value).map(t => `<option value="${escapeHtml(t)}"></option>`).join("");
+    }
+
+    let asgFormTrack = null;
+    function renderTeacherAssignments(forceForm = false) {
+      const box = document.getElementById("teacherAssignBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      if (!document.getElementById("asgFormWrap")) box.innerHTML = `<div id="asgFormWrap"></div><div id="asgListWrap"></div>`;
+      const tracks = ["LGS", "YKS"];
+      const selTrack = document.getElementById("asgTrack")?.value || "LGS";
+      const branches = Array.from(new Set(state.students.filter(s => inferStudentTrack(s) === selTrack).map(s => s.branch).filter(Boolean))).sort();
+      const subjects = getDailySubjectsForTrack(selTrack);
+      const list = (state.assignments || []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 30);
+      if (forceForm || asgFormTrack !== selTrack || !document.getElementById("asgTitle")) {
+        const keep = { title: document.getElementById("asgTitle")?.value || "" };
+        asgFormTrack = selTrack;
+        document.getElementById("asgFormWrap").innerHTML = `
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items:end;">
+          <div><label for="asgTitle">Başlık</label><input id="asgTitle" placeholder="Örn: Üslü İfadeler Tarama-1" /></div>
+          <div><label for="asgTrack">Kademe</label><select id="asgTrack" onchange="renderTeacherAssignments(true)">${tracks.map(t => `<option ${t === selTrack ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <div><label for="asgBranch">Şube</label><select id="asgBranch"><option value="">Tüm ${selTrack} öğrencileri</option>${branches.map(b => `<option>${escapeHtml(b)}</option>`).join("")}</select></div>
+          <div><label for="asgSubject">Ders</label><select id="asgSubject" onchange="refreshAsgTopicList()">${subjects.map(s => `<option>${escapeHtml(s)}</option>`).join("")}</select></div>
+          <div><label for="asgTopic">Konu</label><input id="asgTopic" list="asgTopicList" autocomplete="off" /><datalist id="asgTopicList">${getTopicsForSubject(subjects[0]).map(t => `<option value="${escapeHtml(t)}"></option>`).join("")}</datalist></div>
+          <div><label for="asgCount">Soru sayısı</label><input id="asgCount" type="number" min="1" max="200" value="20" inputmode="numeric" /></div>
+          <div><label for="asgDue">Son gün</label><input id="asgDue" type="date" value="${todayStr(3)}" /></div>
+        </div>
+        <label for="asgKey" style="margin-top:8px;">Cevap anahtarı <small style="color:var(--muted);">(${selTrack === "YKS" ? "A–E" : "A–D"}; boşluklar önemsiz; iptal edilen soru için X)</small></label>
+        <input id="asgKey" placeholder="Örn: ABCDA BBCDA CDABA DCBAB" autocomplete="off" style="font-family:ui-monospace, Menlo, monospace; letter-spacing:0.08em;" oninput="this.nextElementSibling.textContent = cleanKey(this.value).length + ' / ' + (document.getElementById('asgCount').value || 0) + ' cevap'" />
+        <small style="color:var(--muted);">0 / 20 cevap</small>
+        <div class="row-actions"><button type="button" class="primary" onclick="createAssignment()">📤 Ödevi Ata</button></div>`;
+        const t = document.getElementById("asgTitle"); if (t) t.value = keep.title;
+      }
+      document.getElementById("asgListWrap").innerHTML = `
+        <h4 style="margin:14px 0 6px;">Atanan ödevler</h4>
+        ${list.length ? list.map(a => {
+          const el = eligibleStudentsFor(a);
+          const subs = el.map(s => submissionOf(a, s.username)).filter(Boolean);
+          const avg = subs.length ? subs.reduce((x, y) => x + Number(y.net), 0) / subs.length : null;
+          const missing = el.filter(s => !submissionOf(a, s.username));
+          return `<div class="asg-card ${a.active === false ? "" : "due-soon"}" style="${a.active === false ? "opacity:0.6;" : ""}">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <span><strong>${escapeHtml(a.title)}</strong> <small style="color:var(--muted);">• ${escapeHtml(a.track)}${a.branch ? " / " + escapeHtml(a.branch) : ""} • ${escapeHtml(a.subject)}${a.topic ? " – " + escapeHtml(a.topic) : ""} • ${a.question_count} soru${a.due_date ? " • son gün " + escapeHtml(a.due_date) : ""}</small></span>
+              <span class="pill ${subs.length === el.length && el.length ? "pill-green" : "pill-amber"}">${subs.length}/${el.length} teslim${avg !== null ? ` • ort. ${avg.toFixed(2)} net` : ""}</span>
+            </div>
+            <details style="margin-top:6px;"><summary style="font-size:0.82rem; cursor:pointer;">Sonuçlar</summary>
+              <div class="table-wrap"><table><thead><tr><th>Öğrenci</th><th>Net</th><th>D/Y/B</th><th>Zaman</th></tr></thead><tbody>
+                ${el.map(s => { const sb = submissionOf(a, s.username); return `<tr><td>${escapeHtml(s.name)}</td><td>${sb ? `<b>${Number(sb.net).toFixed(2)}</b>` : `<span class="pill pill-red">Teslim yok</span>`}</td><td>${sb ? `${sb.correct}/${sb.wrong}/${sb.blank}` : "-"}</td><td>${sb ? escapeHtml(fmtDateTimeTr(sb.submitted_at)) : "-"}</td></tr>`; }).join("")}
+              </tbody></table></div>
+              ${missing.length ? `<div style="font-size:0.8rem; margin-top:4px;">Teslim etmeyen: ${missing.map(s => escapeHtml(s.name)).join(", ")}</div>` : ""}
+            </details>
+            <div class="row-actions" style="margin-top:6px;">
+              <button type="button" class="chip-btn" onclick="toggleAssignmentActive('${escapeHtml(a.id)}')">${a.active === false ? "Teslimi yeniden aç" : "Teslimi kapat"}</button>
+              <button type="button" class="chip-btn" onclick="deleteAssignment('${escapeHtml(a.id)}')">🗑️ Sil</button>
+            </div>
+          </div>`;
+        }).join("") : `<div style="color:var(--muted); font-size:0.86rem;">Henüz ödev atanmadı.</div>`}`;
+    }
+
+    async function createAssignment() {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const v = id => (document.getElementById(id)?.value || "").trim();
+      const title = v("asgTitle"), track = v("asgTrack") || "LGS", branch = v("asgBranch"), subject = v("asgSubject");
+      const topicRaw = v("asgTopic");
+      const count = Math.round(Number(v("asgCount")) || 0);
+      const key = cleanKey(v("asgKey"));
+      const due = v("asgDue");
+      if (!title) return alert("Ödev başlığını yazın.");
+      if (count < 1 || count > 200) return alert("Soru sayısı 1–200 arasında olmalı.");
+      if (key.length !== count) return alert(`Cevap anahtarında ${key.length} cevap var, soru sayısı ${count}. Lütfen eşitleyin.`);
+      if (track === "LGS" && /E/.test(key)) return alert("LGS testlerinde E şıkkı yok; anahtarı kontrol edin.");
+      const row = { title, track, branch, subject, topic: topicRaw ? matchCatalogTopic(subject, topicRaw) : "", question_count: count, answer_key: key, due_date: due || null, active: true, created_by: currentUser.username || "" };
+      try {
+        if (usingCloudData()) {
+          const newId = (crypto.randomUUID ? crypto.randomUUID() : null);
+          const ins = newId ? { ...row, id: newId } : row;
+          const { error } = await supaClient.from("assignments").insert(ins);
+          if (error) throw new Error(error.message);
+          row.id = newId;
+          if (!newId) await loadExtrasFromCloud();
+        } else {
+          row.id = "asg_" + Date.now();
+        }
+        if (row.id) state.assignments = [{ ...row, created_at: new Date().toISOString() }, ...(state.assignments || [])];
+        saveState();
+        ["asgTitle", "asgTopic", "asgKey"].forEach(i => { const el = document.getElementById(i); if (el) el.value = ""; });
+        const kc = document.getElementById("asgKey")?.nextElementSibling; if (kc) kc.textContent = "0 cevap";
+        renderTeacherAssignments();
+        showNotice(`Ödev atandı: ${eligibleStudentsFor(row).length} öğrenci. Telegram'a bağlı öğrencilere bildirim gitti.`);
+      } catch (err) {
+        alert("Ödev atanamadı: " + (err.message || ""));
+      }
+    }
+
+    async function toggleAssignmentActive(id) {
+      const a = (state.assignments || []).find(x => x.id === id);
+      if (!a) return;
+      const next = a.active === false;
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("assignments").update({ active: next }).eq("id", id);
+        if (error) return alert(error.message);
+      }
+      a.active = next;
+      saveState();
+      renderTeacherAssignments();
+    }
+
+    async function deleteAssignment(id) {
+      const a = (state.assignments || []).find(x => x.id === id);
+      if (!a) return;
+      if (!confirm(`"${a.title}" ödevi ve tüm öğrenci sonuçları kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) return;
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("assignments").delete().eq("id", id);
+        if (error) return alert(error.message);
+      }
+      state.assignments = (state.assignments || []).filter(x => x.id !== id);
+      state.submissions = (state.submissions || []).filter(x => x.assignment_id !== id);
+      saveState();
+      renderTeacherAssignments();
+    }
+
+    // =========================================================
+    // OTOMATİK HAFTALIK YEDEKLER (Süper Admin)
+    // =========================================================
+    let backupsCache = [];
+    async function renderBackups() {
+      const box = document.getElementById("backupsBox");
+      if (!box || !currentUser?.superAdmin) return;
+      if (!usingCloudData()) {
+        box.innerHTML = `<div class="info-box" style="margin:0;">Otomatik yedekler güvenli girişte (Supabase) çalışır. Yerel modda "Tam Sistem Yedeği İndir (.json)" düğmesini kullanın.</div>`;
+        return;
+      }
+      box.innerHTML = `<div style="color:var(--muted);">Yedekler yükleniyor…</div>`;
+      const { data, error } = await supaClient.from("backups").select("id, created_at, kind, counts").order("created_at", { ascending: false }).limit(12);
+      if (error) { box.innerHTML = `<div class="alert-box">Yedek listesi okunamadı: ${escapeHtml(error.message)}</div>`; return; }
+      backupsCache = data || [];
+      const students = state.students.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Her pazar 03:00'te tüm veriler (öğrenciler, günlük kayıtlar, denemeler, koçluk notları, ödevler) otomatik yedeklenir; son 8 yedek saklanır. Yanlışlıkla silinen bir öğrencinin verisini buradan geri yükleyebilirsiniz.</small>
+        <div class="row-actions" style="margin-top:0;"><button type="button" class="primary" onclick="makeBackupNow()">💾 Şimdi yedek al</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Tarih</th><th>Tür</th><th>İçerik</th><th></th></tr></thead><tbody>
+          ${backupsCache.map(b => `<tr><td>${escapeHtml(fmtDateTimeTr(b.created_at))}</td><td>${b.kind === "auto" ? "Otomatik" : "Elle"}</td><td style="font-size:0.78rem;">${escapeHtml(Object.entries(b.counts || {}).map(([k, v]) => `${k}: ${v}`).join(" • ") || "—")}</td>
+            <td><button type="button" class="chip-btn" onclick="downloadBackup(${b.id})">⬇️ JSON</button></td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted);">Henüz yedek yok.</td></tr>`}
+        </tbody></table></div>
+        ${backupsCache.length ? `
+        <h4 style="margin:12px 0 6px;">Bir öğrencinin verisini geri yükle</h4>
+        <div class="grid" style="grid-template-columns: 1fr 1fr auto; align-items:end;">
+          <div><label for="restoreBackupSel">Yedek</label><select id="restoreBackupSel">${backupsCache.map(b => `<option value="${b.id}">${escapeHtml(fmtDateTimeTr(b.created_at))}</option>`).join("")}</select></div>
+          <div><label for="restoreStudentSel">Öğrenci</label><select id="restoreStudentSel">${students.map(s => `<option value="${escapeHtml(s.username)}">${escapeHtml(s.name)} (${escapeHtml(s.studentNo || "")})</option>`).join("")}</select></div>
+          <button type="button" class="success" onclick="restoreStudentFromBackup()">♻️ Geri yükle</button>
+        </div>
+        <small style="color:var(--muted);">Günlük kayıtlar, denemeler ve koçluk verisi yedekteki hâliyle yeniden yazılır; yedekte olmayan yeni kayıtlar silinmez.</small>` : ""}`;
+    }
+
+    async function makeBackupNow() {
+      const { error } = await supaClient.rpc("make_backup", { p_kind: "manual" });
+      if (error) return alert("Yedek alınamadı: " + error.message);
+      showNotice("Yedek alındı.");
+      renderBackups();
+    }
+
+    async function fetchBackupPayload(id) {
+      const { data, error } = await supaClient.from("backups").select("payload, created_at").eq("id", id).single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    async function downloadBackup(id) {
+      try {
+        const d = await fetchBackupPayload(id);
+        const blob = new Blob([JSON.stringify(d.payload, null, 1)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `LGS_YKS_Yedek_${String(d.created_at).slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } catch (err) { alert("İndirilemedi: " + err.message); }
+    }
+
+    async function restoreStudentFromBackup() {
+      const id = Number(document.getElementById("restoreBackupSel")?.value);
+      const username = document.getElementById("restoreStudentSel")?.value;
+      if (!id || !username) return;
+      try {
+        const d = await fetchBackupPayload(id);
+        const p = d.payload || {};
+        const logs = (p.daily_logs || []).filter(r => r.student_username === username);
+        const exams = (p.exam_results || []).filter(r => r.student_username === username);
+        const coach = (p.student_coaching || []).filter(r => r.student_username === username);
+        if (!logs.length && !exams.length && !coach.length) return alert("Bu yedekte bu öğrenciye ait veri yok.");
+        if (!confirm(`${fmtDateTimeTr(d.created_at)} yedeğinden geri yüklenecek: ${logs.length} günlük kayıt, ${exams.length} deneme, ${coach.length ? "koçluk notları" : "koçluk notu yok"}. Bu öğrencinin aynı günlere ait mevcut kayıtlarının üzerine yazılacak. Devam edilsin mi?`)) return;
+        const strip = r => { const { id: _i, ...rest } = r; return rest; };
+        if (logs.length) { const { error } = await supaClient.from("daily_logs").upsert(logs.map(strip), { onConflict: "student_username,log_date" }); if (error) throw error; }
+        if (exams.length) { const { error } = await supaClient.from("exam_results").upsert(exams, { onConflict: "id" }); if (error) throw error; }
+        if (coach.length) { const { error } = await supaClient.from("student_coaching").upsert(coach, { onConflict: "student_username" }); if (error) throw error; }
+        await syncFromSupabase(false, "Öğrencinin verisi yedekten geri yüklendi.");
+      } catch (err) {
+        alert("Geri yüklenemedi: " + (err.message || ""));
+      }
     }
 
     function renderStudentTopicWeakness(stu) {
@@ -3656,6 +4604,17 @@
           LGS: nextExamDate("06-06"),
           YKS: nextExamDate("06-20")
         },
+        assignments: [
+          { id: "asg_demo1", title: "Üslü İfadeler Tarama-1", track: "LGS", branch: "", subject: "Matematik", topic: "Üslü İfadeler", question_count: 10, answer_key: "ABCDABCDAB", due_date: todayStr(2), active: true, created_by: "yakup", created_at: new Date().toISOString() },
+          { id: "asg_demo2", title: "TYT Paragraf Hız Testi", track: "YKS", branch: "", subject: "Paragraf", topic: "Ana Düşünce", question_count: 12, answer_key: "ABCDEABCDEAB", due_date: todayStr(3), active: true, created_by: "yakup", created_at: new Date().toISOString() }
+        ],
+        submissions: [
+          { id: "sub_demo1", assignment_id: "asg_demo1", student_username: "zeynep", answers: "ABCDABCDBB", correct: 9, wrong: 1, blank: 0, net: 8.67, submitted_at: new Date().toISOString() }
+        ],
+        helpRequests: [
+          { id: "h_demo1", student_username: "zeynep", subject: "Fen Bilimleri", topic: "Basınç", note: "Sıvı basıncında kabın şekli neden önemli değil, anlamadım.", photo_path: null, status: "open", created_at: new Date().toISOString() },
+          { id: "h_demo2", student_username: "ahmet", subject: "Matematik", topic: "Üslü İfadeler", note: "Negatif üslü ifadeyi kesre çevirirken işaret karışıyor.", photo_path: null, status: "answered", answer_text: "a⁻ⁿ = 1/aⁿ — üssün işareti değişir, tabanın işareti değişmez. Örnek: (−2)⁻² = 1/4.", answered_by: "Yakup Gürpınar", answered_at: new Date().toISOString(), created_at: new Date(Date.now() - 86400000).toISOString() }
+        ],
         nextExams: {
           LGS: { enabled: true, name: "Özdebir LGS Deneme-4", date: todayStr(3), time: "10:00" },
           YKS: { enabled: true, name: "3D TYT Deneme-5", date: todayStr(4), time: "10:15" },
@@ -4268,6 +5227,7 @@
         updateDbBadge(true, "Supabase: Bağlı (Canlı)");
         updateLastSyncClock("Bulut Eşitlendi");
         await loadExamDatesFromCloud();
+        await loadExtrasFromCloud();
 
         if (brRes.data?.length) {
           state.branches = Array.from(new Set([...state.branches, ...brRes.data.map(b => b.name)]));
@@ -4607,6 +5567,9 @@
           focus_minutes_today: getFocusMinutesToday(stu),
           focus_date: stu.focusDate || ""
         });
+      }
+      if (groups.includes("reflections")) {
+        Object.assign(p, { exam_reflections: stu.examReflections && typeof stu.examReflections === "object" ? stu.examReflections : {} });
       }
       if (groups.includes("plan")) {
         Object.assign(p, { weekly_plan: stu.weeklyPlan && Array.isArray(stu.weeklyPlan.items) ? stu.weeklyPlan : { items: [] } });
@@ -5846,7 +6809,12 @@ notify pgrst, 'reload schema';`;
               ${topicWeaknessListHtml(weakTop, { limit: 3 })}</div>`
           : "";
         renderWeeklyPlan(stu, "parentWeeklyPlanBox", "par", false);
-        pCoachBox.innerHTML = weakHtml + `
+        const pAsg = (state.assignments || []).filter(a => a.track === inferStudentTrack(stu) && (!a.branch || a.branch === stu.branch));
+        const pSubs = pAsg.map(a => submissionOf(a, stu.username)).filter(Boolean);
+        const asgLine = pAsg.length
+          ? `<div class="info-box" style="margin-top:8px;"><strong>📚 Ödevler:</strong> ${pSubs.length}/${pAsg.length} teslim edildi${pSubs.length ? ` • ortalama ${(pSubs.reduce((x, y) => x + Number(y.net), 0) / pSubs.length).toFixed(2)} net` : ""}${pAsg.length > pSubs.length ? ` • bekleyen: ${pAsg.filter(a => !submissionOf(a, stu.username)).map(a => escapeHtml(a.title)).slice(0, 3).join(", ")}` : ""}</div>`
+          : "";
+        pCoachBox.innerHTML = asgLine + weakHtml + `
           <div class="info-box">
             <div><strong>Öğretmen Notu (${escapeHtml(stu.noteAuthor || "Mentör")} • ${escapeHtml(stu.noteUpdatedAt || "-")}):</strong> ${escapeHtml(stu.specialNote || "Henüz özel not girilmedi.")}</div>
             <div style="margin-top:6px;"><strong>Haftalık Koçluk Adımı:</strong> ${escapeHtml(stu.actionTask || "Tanımlı görev yok")} ${stu.actionTask ? `<span class="pill ${stu.actionCompleted ? "pill-green" : "pill-amber"}">${stu.actionCompleted ? "Tamamlandı" : "Devam Ediyor"}</span>` : ""}</div>
@@ -6655,6 +7623,7 @@ notify pgrst, 'reload schema';`;
       document.getElementById("analyticsTrackWrap")?.classList.toggle("hidden", !isTeacher);
       document.getElementById("analyticsSearchInput")?.classList.toggle("hidden", !isTeacher);
       document.getElementById("superAdminSettingsTab").classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("superAdminBackupsPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("passwordRequestsPanel")?.classList.toggle("hidden", !(isSuperAdmin && authState.active));
       passwordRequests = [];
@@ -6687,6 +7656,7 @@ notify pgrst, 'reload schema';`;
           document.getElementById("cfgChatId").value = state.telegram?.teacherChatId || "";
           renderCoachingSyncStatus();
           renderSecurityStatus();
+          renderBackups();
         }
         document.getElementById("cfgDailyTarget").value = state.dailyTarget || 80;
         document.getElementById("cfgYksDailyTarget").value = state.yksDailyTarget || 150;
@@ -6799,6 +7769,8 @@ notify pgrst, 'reload schema';`;
     function loadStudentTodayForm() {
       if (!currentUser || currentUser.role !== "student") return;
       renderStudentExamCountdownBanner();
+      renderStudentAssignments();
+      renderStudentHelp();
       const freshStu = state.students.find(s => s.id === currentUser.id) || currentUser;
       const track = inferStudentTrack(freshStu);
       const subjectList = getDailySubjectsForTrack(track);
@@ -6918,9 +7890,10 @@ notify pgrst, 'reload schema';`;
           const diff = Number((Number(stat.lastNet) - targetNet).toFixed(2));
           const needed = Math.max(0, Number((targetNet - Number(stat.lastNet)).toFixed(2)));
           const halfNeed = (needed / 2).toFixed(2);
-          gapBox.innerHTML = diff >= 0
+          gapBox.innerHTML = (diff >= 0
             ? `<strong>Harika!</strong> Son deneme netiniz (<strong>${Number(stat.lastNet).toFixed(2)}</strong>) hedef netinizin (<strong>${targetNet}</strong>) <strong>+${diff} net</strong> üzerinde.`
-            : `<strong>Hedef Fark Analizi:</strong> Son deneme netiniz <strong>${Number(stat.lastNet).toFixed(2)}</strong> • Hedef netiniz <strong>${targetNet}</strong> (Kalan fark: <strong>${needed} net</strong>).<br/><small style="color:var(--muted);">Senaryo: Ana derslerde +${halfNeed} ve diğer derslerde +${halfNeed} net artış hedefe yaklaştırır.</small>`;
+            : `<strong>Hedef Fark Analizi:</strong> Son deneme netiniz <strong>${Number(stat.lastNet).toFixed(2)}</strong> • Hedef netiniz <strong>${targetNet}</strong> (Kalan fark: <strong>${needed} net</strong>).`)
+            + targetPlanHtml(freshStu, stat, targetNet);
         } else if (targetNet > 0) {
           gapBox.innerHTML = `Hedefiniz <strong>${escapeHtml(freshStu.targetGoalLabel || track)}</strong> için <strong>${targetNet} Net</strong> olarak kaydedildi. Deneme girdikçe fark ve senaryo otomatik hesaplanır.`;
         } else {
@@ -8287,6 +9260,8 @@ notify pgrst, 'reload schema';`;
           : `<strong>🎯 Konu Bazlı Eksikler:</strong> <span style="color:var(--muted);">Öğrenci henüz yanlış defterine konu eklemedi.</span>`;
       }
       renderDetailMistakePhotos(stu);
+      const reflBox = document.getElementById("detailReflectionBox");
+      if (reflBox) reflBox.innerHTML = `<strong>🧠 Deneme Sonrası Öz-Analiz</strong><div style="margin-top:6px;">${reflectionInsightHtml(stu, true)}</div>`;
       wpWeekOffset.det = 0;
       renderWeeklyPlan(stu, "detailWeeklyPlanBox", "det", true);
       const guideEl = document.getElementById("detailGuidanceSummary");
@@ -9201,6 +10176,7 @@ notify pgrst, 'reload schema';`;
       const stats = computeLastNStatsForStudents(studentsList, n);
       renderExamVisualAnalytics(studentsList, stats, n);
       renderPersonalNetTrend(studentsList);
+      renderStudentExamReflections();
 
       const isTeacher = currentUser.role === "teacher";
       const box = document.getElementById("examsBox");
@@ -9423,6 +10399,8 @@ notify pgrst, 'reload schema';`;
         return;
       }
       // Görünürlük sekme sistemi (applyActiveSectionTabs) tarafından yönetilir.
+      renderTeacherHelp();
+      renderTeacherAssignments();
 
       const todayTr = todayStr(0);
       const missingToday = studentsList.filter(s => {

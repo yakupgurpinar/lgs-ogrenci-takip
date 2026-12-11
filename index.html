@@ -947,6 +947,55 @@
     .report-two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
     .report-sign { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:28px; }
     .report-sign div { border-top:1px solid #94a3b8; padding-top:4px; text-align:center; font-size:11px; color:#475569; }
+
+    .sr-page { padding:26px 30px; }
+    .sr-head { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:16px 18px; border-radius:14px; background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#0ea5e9); color:#fff; }
+    .sr-head-l { display:flex; gap:12px; align-items:center; }
+    .sr-head-l svg { background:#fff; border-radius:12px; padding:3px; }
+    .sr-eyebrow { font-size:11px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; font-weight:700; }
+    .sr-page .sr-head h1 { font-size:22px; color:#fff; margin:2px 0; }
+    .sr-meta { font-size:12px; opacity:.92; }
+    .sr-head-r { text-align:right; font-size:13px; font-weight:700; }
+    .sr-head-r small { display:block; font-weight:400; font-size:10.5px; opacity:.85; margin-top:4px; }
+    .sr-kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:12px 0 4px; }
+    .sr-kpi { border:1px solid #e2e8f0; border-radius:12px; padding:9px 10px; background:#f8fafc; }
+    .sr-kpi b { display:block; font-size:20px; line-height:1.1; }
+    .sr-kpi span { font-size:10.5px; color:#64748b; }
+    .sr-kpi-red { background:#fef2f2; border-color:#fecaca; } .sr-kpi-red b { color:#b91c1c; }
+    .sr-kpi-green { background:#f0fdf4; border-color:#bbf7d0; } .sr-kpi-green b { color:#15803d; }
+    .sr-section { margin-top:14px; }
+    .sr-page .sr-section h2 { display:flex; align-items:center; gap:8px; font-size:14px; margin:0 0 8px; padding-bottom:5px; border-bottom:2px solid #dbeafe; color:#1e3a8a; }
+    .sr-badge { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1d4ed8; color:#fff; font-size:11px; }
+    .sr-priority { border:1.5px solid #fecaca; border-left:5px solid #dc2626; border-radius:12px; padding:10px 12px; background:#fffafa; }
+    .sr-priority h2 { color:#991b1b !important; border-bottom-color:#fecaca !important; }
+    .sr-priority .sr-badge { background:#dc2626; }
+    .sr-page .sr-table th { font-size:10.5px; color:#475569; text-transform:none; letter-spacing:0; }
+    .sr-page .sr-table td { vertical-align:top; }
+    .sr-row-hot td { background:#fff1f2; }
+    .sr-num { color:#94a3b8; width:18px; }
+    .sr-sub { font-size:10.5px; color:#64748b; }
+    .sr-chip { display:inline-block; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; }
+    .sr-red { background:#fee2e2; color:#b91c1c; } .sr-amber { background:#fef3c7; color:#92400e; } .sr-blue { background:#dbeafe; color:#1d4ed8; } .sr-gray { background:#f1f5f9; color:#475569; }
+    .sr-ok { padding:10px 12px; border-radius:10px; background:#f0fdf4; color:#15803d; font-weight:700; }
+    .sr-foot { font-size:10.5px; color:#64748b; margin-top:6px; }
+    .sr-page .sr-grid th, .sr-page .sr-grid td { text-align:center; padding:5px 4px; border:1px solid #eef2f7; }
+    .sr-page .sr-grid td:first-child, .sr-page .sr-grid th:first-child { text-align:left; }
+    .sr-page .sr-grid th small { font-weight:400; color:#94a3b8; }
+    .sr-grid tfoot td { font-weight:700; background:#f8fafc; }
+    .sr-tot { font-weight:800; background:#eff6ff; }
+    .sr-hit { color:#15803d; background:#dcfce7 !important; } .sr-zero { color:#b91c1c; }
+    .sr-chart { margin-top:8px; border:1px solid #eef2f7; border-radius:10px; padding:6px 8px 0; }
+    .sr-two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .sr-list { margin:0; padding-left:18px; }
+    .sr-notes { height:60px; border:1px dashed #cbd5e1; border-radius:10px; }
+    @media (max-width:640px) { .sr-kpis { grid-template-columns:repeat(2,1fr); } .sr-two { grid-template-columns:1fr; } .sr-head { flex-direction:column; align-items:flex-start; } .sr-head-r { text-align:left; } .sr-page .sr-table { font-size:11px; } }
+    @media print {
+      body.printing-report .sr-section, body.printing-report .sr-kpis, body.printing-report .sr-head { break-inside:avoid; }
+      body.printing-report .sr-page .sr-table tr { break-inside:avoid; }
+      body.printing-report .sr-priority table { break-inside:auto; }
+      body.printing-report .sr-chart svg { height:100px; display:block; margin:0 auto; }
+      body.printing-report .sr-section { margin-top:10px; }
+    }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -1117,6 +1166,7 @@
           <small id="detailStudentMeta" class="section-desc"></small>
         </div>
         <div class="row-actions" style="margin:0;">
+          <button type="button" id="srReportBtn" class="primary hidden" onclick="openStudentWeeklyReport(detailTargetStudentId)">📄 Haftalık Öğrenci Raporu</button>
           <button type="button" class="primary" onclick="openParentMeetingReport(detailTargetStudentId)">🖨️ Veli Görüşme Raporu</button>
           <button type="button" onclick="closeStudentDetailModal()" aria-label="Pencereyi kapat">✕ Kapat</button>
         </div>
@@ -4923,6 +4973,173 @@
         showNotice(`✅ ${rows.length} ödev verildi → ${students} öğrenci. Telegram'a bağlı öğrencilere bildirim gitti.`);
       } catch (err) {
         alert("Ödev verilemedi: " + (err.message || ""));
+      }
+    }
+
+    // ---------------------------------------------------------
+    // ÖĞRENCİ HAFTALIK RAPORU (Süper Admin) — yazdır / PDF
+    // ---------------------------------------------------------
+    const SR_DAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+
+    function srOpenHomeworks(stu) {
+      const today = todayStr(0);
+      const list = (state.bookHomeworks || []).filter(h => inAudience(stu, h));
+      const rows = list.map(h => {
+        const st = hwStatusRow(h, stu.username);
+        const t = st?.teacher_status || null;
+        const done = Boolean(st?.done);
+        if (t === "complete") return null;                 // öğretmen onayladı → tamam
+        if (done && !t) return null;                       // öğrenci yaptı, kontrol bekliyor → açık sayılmaz
+        const late = h.due_date && h.due_date < today ? Math.round((new Date(today) - new Date(h.due_date)) / 864e5) : 0;
+        const left = h.due_date && h.due_date >= today ? Math.round((new Date(h.due_date) - new Date(today)) / 864e5) : null;
+        return { h, st, t, done, late, left, book: bookOf(h) };
+      }).filter(Boolean);
+      // öncelik: öğretmen "yapmadı" > gecikme gün sayısı > "eksik" > teslim tarihi yakın
+      const rank = r => (r.t === "missing" ? 3000 : 0) + r.late * 10 + (r.t === "partial" ? 500 : 0);
+      rows.sort((a, b) => rank(b) - rank(a) || String(a.h.due_date || "9999").localeCompare(String(b.h.due_date || "9999")));
+      return { rows, total: list.length };
+    }
+
+    function buildStudentWeeklyReportHtml(stu) {
+      const track = inferStudentTrack(stu);
+      const goal = getDailyTargetForTrack(track);
+      const days = [...Array(7)].map((_, i) => todayStr(-6 + i));
+      const mine = l => l.studentId === stu.id || l.username === stu.username;
+      const logs = state.logs.filter(l => mine(l) && l.date >= days[0] && l.date <= days[6]);
+      const subjects = getDailySubjectsForTrack(track).slice();
+      logs.forEach(l => Object.keys(l.counts || {}).forEach(k => { if (!subjects.includes(k) && Number(l.counts[k]) > 0) subjects.push(k); }));
+      const cell = (d, s) => logs.filter(l => l.date === d).reduce((a, l) => a + (Number(l.counts?.[s]) || 0), 0);
+      const grid = subjects.map(s => days.map(d => cell(d, s)));
+      const dayTot = days.map((_, i) => grid.reduce((a, r) => a + r[i], 0));
+      const total = dayTot.reduce((a, b) => a + b, 0);
+      const goalDays = dayTot.filter(x => x >= goal).length;
+      const activeDays = dayTot.filter(x => x > 0).length;
+      const maxCell = Math.max(1, ...grid.flat());
+      const heat = v => v ? `background:rgba(37,99,235,${(0.12 + 0.6 * v / maxCell).toFixed(2)}); color:${v / maxCell > 0.55 ? "#fff" : "#0f172a"}; font-weight:700;` : "color:#cbd5e1;";
+      const dlabel = d => { const dt = new Date(d + "T12:00:00"); return `${SR_DAYS[dt.getDay()]}<br><small>${d.slice(8)}.${d.slice(5, 7)}</small>`; };
+
+      const hw = srOpenHomeworks(stu);
+      const lateN = hw.rows.filter(r => r.late > 0).length;
+      const hwStatusChip = r => {
+        if (r.t === "missing") return `<span class="sr-chip sr-red">✘ Yapmadı</span>`;
+        if (r.t === "partial") return `<span class="sr-chip sr-amber">½ Eksik</span>`;
+        if (r.late) return `<span class="sr-chip sr-red">${r.late} gün gecikti</span>`;
+        if (r.left === 0) return `<span class="sr-chip sr-amber">Bugün teslim</span>`;
+        if (r.left !== null) return `<span class="sr-chip sr-blue">${r.left} gün kaldı</span>`;
+        return `<span class="sr-chip sr-gray">Tarihsiz</span>`;
+      };
+      const hwRows = hw.rows.map((r, i) => `<tr class="${r.late || r.t === "missing" ? "sr-row-hot" : ""}">
+          <td class="sr-num">${i + 1}</td>
+          <td><b>${escapeHtml(r.h.subject)}</b></td>
+          <td>${escapeHtml(r.book?.title || "—")}${r.h.unit ? `<div class="sr-sub">${escapeHtml(r.h.unit)}</div>` : ""}</td>
+          <td>${escapeHtml(r.h.title || "")}${r.st?.teacher_note ? `<div class="sr-sub">“${escapeHtml(r.st.teacher_note)}”</div>` : ""}</td>
+          <td style="white-space:nowrap;">${r.h.due_date ? escapeHtml(r.h.due_date.slice(8) + "." + r.h.due_date.slice(5, 7) + "." + r.h.due_date.slice(0, 4)) : "—"}</td>
+          <td>${hwStatusChip(r)}</td>
+          <td style="text-align:center;">${r.done ? "✔" : "—"}</td>
+          <td style="text-align:center;">${r.st?.parent_checked ? "✔" : "—"}</td>
+        </tr>`).join("");
+
+      // günlük çubuk grafik
+      const maxD = Math.max(goal, ...dayTot, 1);
+      const W = 640, H = 150, bw = 54, gap = (W - 40 - 7 * bw) / 6;
+      const gy = 120 - Math.round(goal / maxD * 95);
+      const chart = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Günlük soru sayısı">
+        ${dayTot.map((v, i) => { const h = Math.round(v / maxD * 95); const x = 20 + i * (bw + gap); const ok = v >= goal; return `<rect x="${x}" y="${120 - h}" width="${bw}" height="${Math.max(h, 1)}" rx="7" fill="${ok ? "#16a34a" : (v ? "#3b82f6" : "#e2e8f0")}"/><text x="${x + bw / 2}" y="${114 - h}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${v}</text><text x="${x + bw / 2}" y="138" text-anchor="middle" font-size="11" fill="#64748b">${SR_DAYS[new Date(days[i] + "T12:00:00").getDay()]} ${days[i].slice(8)}</text>`; }).join("")}
+        <line x1="12" x2="${W - 12}" y1="${gy}" y2="${gy}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="${W - 14}" y="${gy - 4}" text-anchor="end" font-size="10" font-weight="700" fill="#b45309">Hedef ${goal}</text>
+      </svg>`;
+
+      const exams = studentExamsSorted(stu).slice(0, 3);
+      const weak = computeTopicWeakness(stu).slice(0, 3);
+      const kpi = (v, l, cls = "") => `<div class="sr-kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
+      const fmt = d => `${d.slice(8)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+
+      return `
+        <div class="sr-head">
+          <div class="sr-head-l">
+            <svg width="46" height="46" aria-hidden="true"><use href="#ygLogo"/></svg>
+            <div>
+              <div class="sr-eyebrow">Haftalık Öğrenci Raporu</div>
+              <h1>${escapeHtml(stu.name)}</h1>
+              <div class="sr-meta">No: ${escapeHtml(stu.studentNo || "-")} • ${escapeHtml(stu.branch || "-")} • ${escapeHtml(track)}${track === "YKS" ? " / " + escapeHtml(inferStudentFieldType(stu)) : ""}</div>
+            </div>
+          </div>
+          <div class="sr-head-r">
+            <div>${fmt(days[0])} – ${fmt(days[6])}</div>
+            <small>Hazırlayan: ${escapeHtml(currentUser?.name || "")}<br>${escapeHtml(nowTrTimestamp())}</small>
+          </div>
+        </div>
+
+        <div class="sr-kpis">
+          ${kpi(hw.rows.length, "tamamlanmamış ödev", hw.rows.length ? "sr-kpi-red" : "sr-kpi-green")}
+          ${kpi(lateN, "teslim tarihi geçmiş", lateN ? "sr-kpi-red" : "")}
+          ${kpi(total, "toplam soru (7 gün)")}
+          ${kpi(Math.round(total / 7), "günlük ortalama")}
+          ${kpi(`${goalDays}/7`, `hedef (${goal}) tutan gün`, goalDays >= 5 ? "sr-kpi-green" : "")}
+        </div>
+
+        <section class="sr-section sr-priority">
+          <h2><span class="sr-badge">1</span> Öncelikli: Tamamlanmamış Ödevler</h2>
+          ${hw.rows.length ? `<table class="sr-table">
+            <thead><tr><th>#</th><th>Ders</th><th>Kitap / Ünite</th><th>Ödev</th><th>Teslim</th><th>Durum</th><th>Öğrenci<br>“yaptım”</th><th>Veli<br>kontrol</th></tr></thead>
+            <tbody>${hwRows}</tbody></table>
+            <div class="sr-foot">Toplam ${hw.total} ödevden ${hw.total - hw.rows.length} tanesi tamamlandı ya da öğretmen kontrolünü bekliyor. Liste öncelik sırasına göredir: yapılmayan ve geciken ödevler üstte.</div>`
+          : `<div class="sr-ok">✔ Tamamlanmamış ödev yok${hw.total ? ` (${hw.total} ödevin tamamı yapıldı)` : ""}.</div>`}
+        </section>
+
+        <section class="sr-section">
+          <h2><span class="sr-badge">2</span> Son 7 Günlük Soru Çizelgesi</h2>
+          <table class="sr-table sr-grid">
+            <thead><tr><th>Ders</th>${days.map(d => `<th>${dlabel(d)}</th>`).join("")}<th>Toplam</th></tr></thead>
+            <tbody>
+              ${subjects.map((s, si) => `<tr><td><b>${escapeHtml(s)}</b></td>${grid[si].map(v => `<td style="${heat(v)}">${v || "·"}</td>`).join("")}<td class="sr-tot">${grid[si].reduce((a, b) => a + b, 0)}</td></tr>`).join("")}
+            </tbody>
+            <tfoot><tr><td>Günlük toplam</td>${dayTot.map(v => `<td class="${v >= goal ? "sr-hit" : (v ? "" : "sr-zero")}">${v}${v >= goal ? " ✔" : ""}</td>`).join("")}<td class="sr-tot">${total}</td></tr></tfoot>
+          </table>
+          <div class="sr-chart">${chart}</div>
+          <div class="sr-foot">${activeDays}/7 gün kayıt girildi. Yeşil sütunlar günlük hedefin (${goal} soru) tutturulduğu günlerdir.</div>
+        </section>
+
+        <div class="sr-two">
+          <section class="sr-section">
+            <h2><span class="sr-badge">3</span> Son Denemeler</h2>
+            ${exams.length ? `<table class="sr-table"><thead><tr><th>Tarih</th><th>Deneme</th><th>Net</th></tr></thead><tbody>${exams.map(e => `<tr><td>${escapeHtml(e.date || "")}</td><td>${escapeHtml(e.name || "")}</td><td><b>${Number(e.net || 0).toFixed(2)}</b></td></tr>`).join("")}</tbody></table>` : `<div class="sr-sub">Deneme kaydı yok.</div>`}
+          </section>
+          <section class="sr-section">
+            <h2><span class="sr-badge">4</span> Öncelikli Konu Eksikleri</h2>
+            ${weak.length ? `<ol class="sr-list">${weak.map(w => `<li><b>${escapeHtml(w.topic)}</b> <span class="sr-sub">(${escapeHtml(w.subject)}) — ${w.wrong} yanlış</span></li>`).join("")}</ol>` : `<div class="sr-sub">Yanlış defterine konu eklenmemiş.</div>`}
+          </section>
+        </div>
+
+        <section class="sr-section">
+          <h2>Notlar</h2>
+          ${stu.specialNote ? `<div style="margin-bottom:6px;">${escapeHtml(stu.specialNote)}</div>` : ""}
+          <div class="sr-notes"></div>
+        </section>
+        <div class="report-sign"><div>Öğretmen / Yönetici</div><div>Veli</div></div>`;
+    }
+
+    function openStudentWeeklyReport(studentId) {
+      if (!currentUser?.superAdmin) return showNotice("Öğrenci raporunu yalnızca Süper Admin alabilir.");
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      document.getElementById("reportOverlay")?.remove();
+      const ov = document.createElement("div");
+      ov.id = "reportOverlay";
+      ov.className = "report-overlay";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-label", "Haftalık öğrenci raporu");
+      ov.innerHTML = `
+        <div class="report-toolbar">
+          <span style="color:#e2e8f0; font-size:12px; margin-right:auto; align-self:center;">PDF için yazdırma penceresinde “PDF olarak kaydet” seçin.</span>
+          <button type="button" class="primary" onclick="printParentMeetingReport()">🖨️ Yazdır / PDF</button>
+          <button type="button" onclick="closeParentMeetingReport()">✕ Kapat</button>
+        </div>
+        <div class="report-page sr-page">${buildStudentWeeklyReportHtml(stu)}</div>`;
+      document.body.appendChild(ov);
+      ov.addEventListener("click", e => { if (e.target === ov) closeParentMeetingReport(); });
+      if (typeof loadHomeworkFromCloud === "function" && usingCloudData()) {
+        loadHomeworkFromCloud().then(() => { const p = ov.querySelector(".sr-page"); if (p && document.body.contains(ov)) p.innerHTML = buildStudentWeeklyReportHtml(stu); });
       }
     }
 
@@ -8809,6 +9026,7 @@ notify pgrst, 'reload schema';`;
       document.getElementById("superAdminBackupsPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("branchTeacherPanel")?.classList.toggle("hidden", !isSuperAdmin);
       ["examDatesPanel", "studentAddPanel", "studentImportPanel", "studentListPanel"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !isSuperAdmin));
+      document.getElementById("srReportBtn")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("passwordRequestsPanel")?.classList.toggle("hidden", !(isSuperAdmin && authState.active));
       passwordRequests = [];
@@ -9824,7 +10042,7 @@ notify pgrst, 'reload schema';`;
                       <td>${authState.active ? (s.hasAuth ? '<span class="pill pill-green">🔒 Hesap aktif</span>' : '<span class="pill pill-amber">Hesap yok</span>') : `<code>${escapeHtml(s.password || "123")}</code>`}</td>
                       <td style="white-space:nowrap;">
                         ${canEdit ? `<button type="button" class="link-btn" onclick="resetStudentPassword('${escapeHtml(s.id)}')">${authState.active && !s.hasAuth ? "Hesap Aç" : "Şifre Sıfırla"}</button>` : ""}
-                        ${currentUser?.superAdmin ? `<button type="button" class="link-btn" onclick="openStudentInfoEditor('${escapeHtml(s.id)}')">Düzenle</button> <button type="button" class="danger" style="padding:5px 9px; min-height:30px;" onclick="deleteStudentAccount('${escapeHtml(s.id)}')">Sil</button>` : ""}
+                        ${currentUser?.superAdmin ? `<button type="button" class="link-btn" onclick="openStudentWeeklyReport('${escapeHtml(s.id)}')">📄 Rapor</button> <button type="button" class="link-btn" onclick="openStudentInfoEditor('${escapeHtml(s.id)}')">Düzenle</button> <button type="button" class="danger" style="padding:5px 9px; min-height:30px;" onclick="deleteStudentAccount('${escapeHtml(s.id)}')">Sil</button>` : ""}
                       </td>
                     </tr>
                   `;

@@ -397,6 +397,34 @@
     .topic-weak-bar { height:6px; border-radius:6px; background:var(--border); margin-top:5px; overflow:hidden; }
     .topic-weak-bar > span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #f59e0b, #ef4444); }
     .topic-heat-pill { cursor:help; }
+    .g-legend { font-size:0.78rem; color:var(--muted); margin-bottom:8px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+    .g-legend .g-cell { width:24px; height:24px; min-height:24px; font-size:0.75rem; display:inline-flex; }
+    .g-wrap { overflow:auto; max-height:70vh; border:1px solid var(--border); border-radius:12px; }
+    .g-table { border-collapse:separate; border-spacing:0; font-size:0.8rem; width:max-content; min-width:100%; }
+    .g-table th, .g-table td { padding:4px; border-bottom:1px solid var(--border); text-align:center; background:var(--card); }
+    .g-table th { text-transform:none; letter-spacing:0; }
+    .g-table thead th { position:sticky; top:0; z-index:2; vertical-align:bottom; }
+    .g-sticky { position:sticky; left:0; z-index:3; text-align:left !important; min-width:150px; max-width:190px; box-shadow:2px 0 0 var(--border); }
+    .g-table thead .g-sticky { z-index:4; }
+    .g-name { display:table-cell; } .g-name strong { display:block; font-size:0.84rem; } .g-name small { color:var(--muted); font-weight:500; }
+    .g-row-act button { margin-top:2px; font-size:0.68rem; padding:1px 6px; min-height:0; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; }
+    .g-col { min-width:86px; max-width:120px; }
+    .g-col-due { box-shadow: inset 0 -3px 0 #f59e0b; }
+    .g-col-sub { font-size:0.66rem; color:var(--muted); font-weight:600; }
+    .g-col-title { font-size:0.74rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:118px; margin:0 auto; }
+    .g-col-date { font-size:0.66rem; color:var(--muted); }
+    .g-col-act { display:flex; gap:2px; justify-content:center; margin-top:3px; }
+    .g-col-act button { font-size:0.72rem; padding:1px 5px; min-height:0; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; }
+    .g-cell { position:relative; width:40px; height:36px; min-height:36px; padding:0; border-radius:9px; border:1.5px solid var(--border); font-weight:800; font-size:1rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+    .g-none { background:var(--card); color:var(--muted); }
+    .g-complete { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .g-partial { background:#f59e0b; border-color:#f59e0b; color:#fff; }
+    .g-missing { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .g-na { color:var(--border); }
+    .g-dot { position:absolute; top:2px; right:2px; width:7px; height:7px; border-radius:50%; background:#2563eb; border:1px solid #fff; display:inline-block; }
+    .g-legend .g-dot { position:static; }
+    .g-dot-p { right:auto; left:2px; background:#a855f7; }
+    .g-sum { white-space:nowrap; font-weight:700; } .g-s-c { color:#16a34a; } .g-s-p { color:#d97706; } .g-s-m { color:#dc2626; }
     .chip-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
     .hw-subnav { margin:10px 0 12px; position:sticky; top:0; z-index:5; background:var(--card); padding:6px 0; }
     .hw-subnav .chip-btn { font-size:0.92rem; padding:8px 14px; }
@@ -4485,8 +4513,9 @@
     function renderHomeworkCheck() {
       const box = document.getElementById("hwCheckWrap");
       if (!box) return;
+      if (hwCheckMode === "grid") return renderClassCheckGrid(box);
       const all = checkableHomeworks();
-      if (!all.length) { box.innerHTML = emptyStateHtml("✅", "Kontrol edilecek ödev yok", "Ödev verdiğinizde son gün geldiğinde burada sıraya girer."); return; }
+      if (!all.length) { box.innerHTML = hwModeSwitchHtml() + emptyStateHtml("✅", "Kontrol edilecek ödev yok", "Ödev verdiğinizde son gün geldiğinde burada sıraya girer."); return; }
       const today = todayStr(0);
       const pending = h => hwCheckCounts(h).none > 0;
       const groups = [
@@ -4509,7 +4538,7 @@
       const queue = all.filter(pending);
       const nextH = queue.find(x => x.id !== h.id);
 
-      box.innerHTML = `
+      box.innerHTML = hwModeSwitchHtml() + `
         <div class="hw-check-layout">
           <div class="hw-queue">
             ${groups.map(([title, l]) => `<div class="hw-queue-title">${title} <small>(${l.length})</small></div>
@@ -4561,6 +4590,128 @@
             </div>
           </div>
         </div>`;
+    }
+
+    // ---------- 🏫 SINIF LİSTESİ (tablo) ile hızlı kontrol ----------
+    let hwCheckMode = "grid";
+    const GRID_CYCLE = [null, "complete", "partial", "missing"];
+    const GRID_LOOK = {
+      none: { icon: "?", cls: "g-none", label: "Kontrol edilmedi" },
+      complete: { icon: "✔", cls: "g-complete", label: "Tamamladı" },
+      partial: { icon: "½", cls: "g-partial", label: "Eksik" },
+      missing: { icon: "✘", cls: "g-missing", label: "Yapmadı" }
+    };
+
+    function hwModeSwitchHtml() {
+      return `<div class="chip-row" style="margin-bottom:10px;">
+        <button type="button" class="chip-btn ${hwCheckMode === "grid" ? "hw-tab-on" : ""}" onclick="hwCheckMode='grid'; renderHomeworkCheck();">🏫 Sınıf listesi</button>
+        <button type="button" class="chip-btn ${hwCheckMode === "single" ? "hw-tab-on" : ""}" onclick="hwCheckMode='single'; renderHomeworkCheck();">📋 Ödev ödev</button>
+      </div>`;
+    }
+
+    function renderClassCheckGrid(box) {
+      const all = checkableHomeworks();
+      const classes = Array.from(new Set(all.flatMap(h => hwAudience(h).map(s => s.branch)).filter(Boolean)))
+        .sort((a, b) => (myTeachBranches().includes(b) - myTeachBranches().includes(a)) || a.localeCompare(b, "tr"));
+      if (!classes.length) { box.innerHTML = hwModeSwitchHtml() + emptyStateHtml("🏫", "Kontrol edilecek ödev yok", "Ödev verdiğinizde sınıf listesi burada açılır."); return; }
+      const cls = classes.includes(state.hwGridClass) ? state.hwGridClass : classes[0];
+      state.hwGridClass = cls;
+      const subjects = Array.from(new Set(all.map(h => h.subject))).sort((a, b) => a.localeCompare(b, "tr"));
+      const subj = subjects.includes(state.hwGridSubject) ? state.hwGridSubject : "";
+      const range = state.hwGridRange || "recent";
+      const today = todayStr(0);
+      let cols = all.filter(h => hwAudience(h).some(s => s.branch === cls) && (!subj || h.subject === subj));
+      if (range === "recent") cols = cols.filter(h => !h.due_date || (h.due_date >= todayStr(-14) && h.due_date <= todayStr(7)));
+      if (range === "pending") cols = cols.filter(h => hwAudience(h).some(s => s.branch === cls && !hwStatusRow(h, s.username)?.teacher_status) && (!h.due_date || h.due_date <= today));
+      cols = cols.sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")) || String(a.subject).localeCompare(String(b.subject))).slice(-20);
+      const students = state.students.filter(s => s.branch === cls).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+
+      const cell = (h, s) => {
+        if (!inAudience(s, h)) return `<td class="g-na">—</td>`;
+        const st = hwStatusRow(h, s.username);
+        const k = st?.teacher_status || "none";
+        const look = GRID_LOOK[k];
+        const tip = `${s.name} • ${h.subject} ${h.title}: ${look.label}${st?.done ? " • öğrenci: yaptım" : ""}${st?.parent_checked ? " • veli kontrol etti" : ""}${st?.teacher_note ? " • not: " + st.teacher_note : ""}`;
+        return `<td><button type="button" class="g-cell ${look.cls}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" onclick="cycleGridCell('${escapeHtml(h.id)}','${escapeHtml(s.username)}')">${look.icon}${st?.done ? `<i class="g-dot" title="öğrenci: yaptım"></i>` : ""}${st?.parent_checked ? `<i class="g-dot g-dot-p" title="veli kontrol etti"></i>` : ""}</button></td>`;
+      };
+      const colStats = h => {
+        const aud = hwAudience(h).filter(s => s.branch === cls);
+        const c = { complete: 0, partial: 0, missing: 0, none: 0 };
+        aud.forEach(s => c[hwStatusRow(h, s.username)?.teacher_status || "none"]++);
+        return c;
+      };
+
+      box.innerHTML = hwModeSwitchHtml() + `
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items:end; margin-bottom:8px;">
+          <div><label for="gridClass">Sınıf</label><select id="gridClass" onchange="state.hwGridClass=this.value; renderHomeworkCheck();">${classes.map(c => `<option ${c === cls ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}</select></div>
+          <div><label for="gridSubject">Ders</label><select id="gridSubject" onchange="state.hwGridSubject=this.value; renderHomeworkCheck();"><option value="">Tüm dersler</option>${subjects.map(x => `<option ${x === subj ? "selected" : ""}>${escapeHtml(x)}</option>`).join("")}</select></div>
+          <div><label for="gridRange">Gösterilen ödevler</label><select id="gridRange" onchange="state.hwGridRange=this.value; renderHomeworkCheck();">
+            <option value="recent" ${range === "recent" ? "selected" : ""}>Son 2 hafta + bu hafta</option>
+            <option value="pending" ${range === "pending" ? "selected" : ""}>Yalnızca kontrol bekleyen</option>
+            <option value="all" ${range === "all" ? "selected" : ""}>Tümü (son 20)</option></select></div>
+        </div>
+        <div class="g-legend">Hücreye dokundukça değişir: <span class="g-cell g-none">?</span> Kontrol edilmedi → <span class="g-cell g-complete">✔</span> Tamamladı → <span class="g-cell g-partial">½</span> Eksik → <span class="g-cell g-missing">✘</span> Yapmadı → ? • <i class="g-dot"></i> öğrenci "yaptım" dedi • <i class="g-dot g-dot-p"></i> veli kontrol etti</div>
+        ${!cols.length ? `<div style="color:var(--muted); padding:10px;">Bu seçimde ödev yok. "Gösterilen ödevler"i "Tümü" yapmayı deneyin.</div>` : `
+        <div class="g-wrap"><table class="g-table">
+          <thead>
+            <tr><th class="g-sticky">Öğrenci (${students.length})</th>${cols.map(h => { const c = colStats(h);
+              return `<th class="g-col ${h.due_date && h.due_date <= today && c.none ? "g-col-due" : ""}">
+                <div class="g-col-sub">${escapeHtml(h.subject)}</div>
+                <div class="g-col-title" title="${escapeHtml((bookOf(h)?.title || "") + " • " + h.title)}">${escapeHtml(h.title)}</div>
+                <div class="g-col-date">${h.due_date ? escapeHtml(h.due_date.slice(8) + "." + h.due_date.slice(5, 7)) : "—"} • ${c.complete + c.partial + c.missing}/${c.complete + c.partial + c.missing + c.none}</div>
+                <div class="g-col-act">
+                  <button type="button" title="'Yaptım' diyenleri Tamamladı yap" onclick="gridColumnBulk('${escapeHtml(h.id)}','declared')">⚡</button>
+                  <button type="button" title="Kontrol edilmeyenlerin hepsi Tamamladı" onclick="gridColumnBulk('${escapeHtml(h.id)}','complete')">✔</button>
+                  <button type="button" title="Kontrol edilmeyenlerin hepsi Yapmadı" onclick="gridColumnBulk('${escapeHtml(h.id)}','missing')">✘</button>
+                  <button type="button" title="Bu ödevi tek tek aç" onclick="state.hwCheckSel='${escapeHtml(h.id)}'; hwCheckMode='single'; renderHomeworkCheck();">↗</button>
+                </div>
+              </th>`; }).join("")}<th>Özet</th></tr>
+          </thead>
+          <tbody>
+            ${students.map(s => {
+              const mine = cols.filter(h => inAudience(s, h));
+              const k = { complete: 0, partial: 0, missing: 0, none: 0 };
+              mine.forEach(h => k[hwStatusRow(h, s.username)?.teacher_status || "none"]++);
+              return `<tr><th class="g-sticky g-name"><strong>${escapeHtml(s.name)}</strong><small>${escapeHtml(s.studentNo || "")}</small>
+                  <span class="g-row-act"><button type="button" title="Bu öğrencinin kontrol edilmemiş tüm ödevleri Tamamladı" onclick="gridRowBulk('${escapeHtml(s.username)}','complete')">✔ hepsi</button></span></th>
+                ${cols.map(h => cell(h, s)).join("")}
+                <td class="g-sum"><span class="g-s-c">${k.complete}</span>/<span class="g-s-p">${k.partial}</span>/<span class="g-s-m">${k.missing}</span>${k.none ? ` <small>?${k.none}</small>` : ""}</td></tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>`}
+        <small style="color:var(--muted); display:block; margin-top:6px;">Her dokunuş anında kaydedilir. "Eksik" ve "Yapmadı" Telegram'a bağlı veliye bildirilir. Özet sütunu: tamamladı / eksik / yapmadı.</small>`;
+    }
+
+    async function cycleGridCell(hid, username) {
+      const st = (state.homeworkStatus || []).find(x => x.homework_id === hid && x.student_username === username);
+      const cur = st?.teacher_status || null;
+      const next = GRID_CYCLE[(GRID_CYCLE.indexOf(cur) + 1) % GRID_CYCLE.length];
+      await setHomeworkCheck(hid, [username], next === null ? "" : next);
+    }
+
+    function gridColumnBulk(hid, mode) {
+      const h = (state.bookHomeworks || []).find(x => x.id === hid);
+      if (!h) return;
+      const aud = hwAudience(h).filter(s => s.branch === state.hwGridClass);
+      const users = (mode === "declared"
+        ? aud.filter(s => hwDone(h, s.username) && !hwStatusRow(h, s.username)?.teacher_status)
+        : aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status)).map(s => s.username);
+      if (!users.length) return showNotice("Bu ödevde işaretlenecek öğrenci kalmadı.");
+      const status = mode === "missing" ? "missing" : "complete";
+      if (mode !== "declared" && !confirm(`${h.title}: kontrol edilmemiş ${users.length} öğrenci "${GRID_LOOK[status].label}" olarak işaretlensin mi?`)) return;
+      setHomeworkCheck(hid, users, status);
+    }
+
+    async function gridRowBulk(username, status) {
+      const cls = state.hwGridClass;
+      const subj = state.hwGridSubject || "";
+      const stu = state.students.find(s => s.username === username);
+      if (!stu) return;
+      const hws = checkableHomeworks().filter(h => inAudience(stu, h) && hwAudience(h).some(s => s.branch === cls) && (!subj || h.subject === subj)
+        && !hwStatusRow(h, username)?.teacher_status && (!h.due_date || h.due_date <= todayStr(0)));
+      if (!hws.length) return showNotice(`${stu.name}: kontrol bekleyen (son günü gelmiş) ödev yok.`);
+      if (!confirm(`${stu.name}: son günü gelmiş ${hws.length} ödevin hepsi "${GRID_LOOK[status].label}" olarak işaretlensin mi?`)) return;
+      for (const h of hws) await setHomeworkCheck(h.id, [username], status);
     }
 
     function bulkHomeworkCheck(status, mode) {

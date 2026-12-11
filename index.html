@@ -397,6 +397,34 @@
     .topic-weak-bar { height:6px; border-radius:6px; background:var(--border); margin-top:5px; overflow:hidden; }
     .topic-weak-bar > span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #f59e0b, #ef4444); }
     .topic-heat-pill { cursor:help; }
+    .chip-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .hw-subnav { margin:10px 0 12px; position:sticky; top:0; z-index:5; background:var(--card); padding:6px 0; }
+    .hw-subnav .chip-btn { font-size:0.92rem; padding:8px 14px; }
+    .hw-tab-on { background:var(--primary) !important; color:#fff !important; border-color:var(--primary) !important; }
+    .hw-check-layout { display:grid; grid-template-columns: 280px 1fr; gap:14px; align-items:start; }
+    .hw-queue { display:flex; flex-direction:column; gap:6px; max-height:640px; overflow:auto; padding-right:4px; }
+    .hw-queue-title { font-size:0.78rem; font-weight:800; color:var(--muted); margin-top:6px; text-transform:uppercase; letter-spacing:0.03em; }
+    .hw-queue-item { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; min-height:0; }
+    .hw-queue-item.on { border-color:var(--primary); box-shadow:0 0 0 2px rgba(37,99,235,0.2); }
+    @media (max-width: 860px) { .hw-check-layout { grid-template-columns: 1fr; } .hw-check-main { order:-1; } .hw-queue { max-height:220px; border-top:1px dashed var(--border); padding-top:6px; } }
+    .hw-q-sub { font-size:0.72rem; color:var(--muted); } .hw-q-title { font-weight:700; font-size:0.86rem; } .hw-q-meta { font-size:0.72rem; color:var(--muted); }
+    .hw-check-main { border:1px solid var(--border); border-radius:12px; padding:12px; background:var(--card); }
+    .hw-filter-row, .hw-bulk { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .hw-student-list { display:flex; flex-direction:column; gap:4px; margin-top:10px; }
+    .hw-stu-row { display:grid; grid-template-columns: minmax(140px, 1fr) auto minmax(90px, 160px); gap:8px; align-items:center; padding:6px 8px; border-radius:10px; border:1px solid var(--border); border-left-width:4px; }
+    .hw-stu-row.st-complete { border-left-color:#16a34a; } .hw-stu-row.st-partial { border-left-color:#f59e0b; } .hw-stu-row.st-missing { border-left-color:#dc2626; }
+    .hw-stu-name { display:flex; flex-direction:column; } .hw-stu-name small { color:var(--muted); font-size:0.72rem; }
+    .hw-seg { display:inline-flex; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .hw-seg-btn { border:none; border-radius:0; background:var(--card); color:var(--text); padding:8px 12px; min-height:38px; font-weight:700; cursor:pointer; }
+    .hw-seg-btn + .hw-seg-btn { border-left:1px solid var(--border); }
+    .hw-seg-btn.seg-complete.on { background:#16a34a; color:#fff; } .hw-seg-btn.seg-partial.on { background:#f59e0b; color:#fff; } .hw-seg-btn.seg-missing.on { background:#dc2626; color:#fff; }
+    .hw-note { min-height:34px; padding:4px 8px; font-size:0.8rem; }
+    @media (max-width: 640px) { .hw-stu-row { grid-template-columns: 1fr auto; } .hw-note { grid-column: 1 / -1; } .hw-seg-btn span { display:none; } .hw-seg-btn { padding:8px 14px; font-size:1rem; } }
+    .hw-step { display:flex; gap:10px; margin-bottom:12px; }
+    .hw-step-n { flex:0 0 28px; height:28px; border-radius:50%; background:var(--primary); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
+    .hw-step-body { flex:1; min-width:0; }
+    .hw-step-t { font-weight:800; margin-bottom:6px; } .hw-step-t small { font-weight:500; color:var(--muted); }
+    .hw-summary { position:sticky; bottom:0; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:12px; background:var(--pill-blue-bg, #dbeafe); border:1px solid var(--primary); font-size:0.88rem; }
     .asg-card, .help-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; background:var(--card); }
     .asg-card.due-soon { border-color:#f59e0b; }
     .asg-card.done { border-color:#22c55e; }
@@ -1838,31 +1866,17 @@
       <div id="teacherHomeworkCard" class="card hidden">
         <div class="section-head">
           <div>
-            <h3>📋 Ödev Planı — Branş Öğretmeni</h3>
-            <small class="section-desc">Dersinize ait kaynak kitapları atayın, kitaptan ödev verin ve kimin yaptığını takip edin. Mentörü olduğunuz öğrencilerin tüm derslerdeki ödevlerini de görebilirsiniz.</small>
+            <h3>📋 Ödev Planı</h3>
+            <small class="section-desc">Kontrol Et: sırası gelen ödevleri tek dokunuşla işaretleyin • Ödev Ver: sınıf → kitap → ünite → tarih • Takip: kim yaptı, kim yapmadı.</small>
           </div>
         </div>
         <div id="hwTeacherInfo" class="info-box" style="margin-top:0;"></div>
-        <details class="panel">
-          <summary>📗 Kaynak Kitaplar <small>Öğrenciye / şubeye kitap ata</small></summary>
-          <div class="panel-body"><div id="bookFormWrap"></div><div id="bookListWrap" style="margin-top:10px;"></div></div>
-        </details>
-        <details class="panel" open>
-          <summary>📋 Ödev Ver <small>Kitaptan test / sayfa aralığı</small></summary>
-          <div class="panel-body"><div id="hwFormWrap"></div></div>
-        </details>
-        <details class="panel" open>
-          <summary>✅ Ödev Kontrolü <small>Sınıf listesiyle toplu onay: tam / eksik / yapılmadı</small></summary>
-          <div class="panel-body"><div id="hwCheckWrap"></div></div>
-        </details>
-        <details class="panel">
-          <summary>📊 Ödev Takibi</summary>
-          <div class="panel-body"><div id="hwTrackWrap"></div></div>
-        </details>
-        <details class="panel">
-          <summary>🔎 Dersimdeki Öğrenciler <small>Ders neti, haftalık soru, zayıf konu, ödev durumu</small></summary>
-          <div class="panel-body"><div id="branchStudentsWrap"></div></div>
-        </details>
+        <div id="hwSubNav" class="chip-row hw-subnav"></div>
+        <div id="hwPane_check"><div id="hwCheckWrap"></div></div>
+        <div id="hwPane_give" class="hidden"><div id="hwFormWrap"></div></div>
+        <div id="hwPane_track" class="hidden"><div id="hwTrackWrap"></div></div>
+        <div id="hwPane_books" class="hidden"><div id="bookFormWrap"></div><div id="bookListWrap" style="margin-top:10px;"></div></div>
+        <div id="hwPane_students" class="hidden"><div id="branchStudentsWrap"></div></div>
       </div>
 
       <div id="teacherEntryCard" class="card hidden">
@@ -2078,7 +2092,7 @@
         </div>
         <div id="teacherCapabilitiesBox" class="info-box help-box"></div>
 
-        <details class="panel" open>
+        <details id="examDatesPanel" class="panel hidden" open>
           <summary>📅 Sınav Tarihleri &amp; Geri Sayımlar <small>LGS / YKS tarihi ve isteğe bağlı "sıradaki deneme" sayacı</small></summary>
           <div class="panel-body">
             <h4 style="margin:0 0 6px;">🎓 Asıl Sınav Tarihleri</h4>
@@ -2153,7 +2167,7 @@
           </div>
         </details>
 
-        <details class="panel">
+        <details id="studentAddPanel" class="panel hidden">
           <summary>👤 Öğrenci Ekle / Güncelle &amp; Şube Yönetimi</summary>
           <div class="panel-body">
             <div class="grid">
@@ -2205,7 +2219,7 @@
         </details>
 
 
-        <details class="panel">
+        <details id="studentImportPanel" class="panel hidden">
           <summary>📥 Toplu Öğrenci Aktarımı <small>Excel .xlsx veya hızlı satır listesi</small></summary>
           <div class="panel-body">
             <small style="color:var(--muted); display:block; margin-bottom:8px;">
@@ -2222,8 +2236,8 @@
           </div>
         </details>
 
-        <details class="panel" open>
-          <summary>📋 Öğrenci Listesi <small>Şifre sıfırlama ve silme</small></summary>
+        <details id="studentListPanel" class="panel hidden" open>
+          <summary>📋 Öğrenci Listesi <small>Düzenleme, şifre sıfırlama ve silme</small></summary>
           <div class="panel-body">
             <div id="superAdminStudentList"></div>
           </div>
@@ -4060,127 +4074,11 @@
     }
 
     // ---------- Öğretmen: Ödev Planı sekmesi ----------
-    function renderTeacherHomework() {
-      const card = document.getElementById("teacherHomeworkCard");
-      if (!card || currentUser?.role !== "teacher") return;
-      const subs = mySubjectsList();
-      const info = document.getElementById("hwTeacherInfo");
-      if (info) {
-        info.innerHTML = subs.length
-          ? `<strong>Derslerin:</strong> ${escapeHtml(currentUser.superAdmin ? "Tümü (Süper Admin)" : subs.join(", "))}${myTeachBranches().length ? ` • <strong>Şubeler:</strong> ${escapeHtml(myTeachBranches().join(", "))}` : ""}`
-          : `Size henüz ders atanmamış. Süper Admin, Ayarlar › <strong>Branş Öğretmenleri</strong> bölümünden derslerinizi işaretlediğinde kitap ve ödev verebilirsiniz. Mentörü olduğunuz öğrencilerin ödev durumunu aşağıda görebilirsiniz.`;
-      }
-      renderBookForm();
-      renderHomeworkForm();
-      renderBookList();
-      renderHomeworkTracking();
-      renderHomeworkCheck();
-      renderBranchStudentView();
-    }
-
     const TSTAT = {
       complete: { label: "Tam", icon: "✔", cls: "pill-green" },
       partial: { label: "Eksik", icon: "½", cls: "pill-amber" },
       missing: { label: "Yapmadı", icon: "✘", cls: "pill-red" }
     };
-
-    function checkableHomeworks() {
-      const subs = mySubjectsList();
-      const mentees = new Set(state.students.filter(s => (s.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase()).map(s => s.username));
-      return (state.bookHomeworks || []).filter(h => currentUser.superAdmin || subs.includes(h.subject) || hwAudience(h).some(s => mentees.has(s.username)))
-        .sort((a, b) => String(b.due_date || "").localeCompare(String(a.due_date || "")) || String(a.subject).localeCompare(String(b.subject)));
-    }
-
-    function renderHomeworkCheck() {
-      const box = document.getElementById("hwCheckWrap");
-      if (!box) return;
-      const list = checkableHomeworks();
-      if (!list.length) { box.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">Kontrol edilecek ödev yok.</div>`; return; }
-      const sel = document.getElementById("hwCheckSel")?.value;
-      const h = list.find(x => x.id === sel) || list.find(x => x.due_date && x.due_date <= todayStr(0)) || list[0];
-      const cls = document.getElementById("hwCheckClass")?.value || "";
-      const aud = hwAudience(h).filter(s => !cls || s.branch === cls).sort((a, b) => String(a.branch).localeCompare(String(b.branch)) || String(a.name).localeCompare(String(b.name), "tr"));
-      const branches = Array.from(new Set(hwAudience(h).map(s => s.branch))).sort();
-      const counts = { complete: 0, partial: 0, missing: 0, none: 0 };
-      aud.forEach(s => { const t = hwStatusRow(h, s.username)?.teacher_status; counts[t || "none"]++; });
-      box.innerHTML = `
-        <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:end;">
-          <div><label for="hwCheckSel">Ödev</label><select id="hwCheckSel" onchange="renderHomeworkCheck()">${list.map(x => `<option value="${escapeHtml(x.id)}" ${x.id === h.id ? "selected" : ""}>${escapeHtml(x.due_date ? x.due_date.slice(8) + "." + x.due_date.slice(5, 7) : "--")} • ${escapeHtml(x.subject)} • ${escapeHtml(bookOf(x)?.title || "")} • ${escapeHtml(x.title)} (${escapeHtml(audienceLabel(x))})</option>`).join("")}</select></div>
-          <div><label for="hwCheckClass">Sınıf</label><select id="hwCheckClass" onchange="renderHomeworkCheck()"><option value="">Tümü</option>${branches.map(b => `<option ${b === cls ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
-          <span class="pill pill-green">✔ Tam ${counts.complete}</span><span class="pill pill-amber">½ Eksik ${counts.partial}</span><span class="pill pill-red">✘ Yapmadı ${counts.missing}</span><span class="pill" style="background:var(--border); color:var(--text);">? Kontrol edilmedi ${counts.none}</span>
-        </div>
-        <div class="row-actions" style="margin-top:8px; flex-wrap:wrap;">
-          <label style="display:flex; gap:6px; align-items:center; margin:0;"><input type="checkbox" id="hwChkAll" onchange="document.querySelectorAll('.hw-chk-row').forEach(c => c.checked = this.checked)" /> Tümünü seç</label>
-          <span style="color:var(--muted); align-self:center;">Seçilenler:</span>
-          <button type="button" class="success" onclick="bulkHomeworkCheck('complete')">✔ Tam</button>
-          <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('partial')">½ Eksik</button>
-          <button type="button" class="danger" style="min-height:34px;" onclick="bulkHomeworkCheck('missing')">✘ Yapmadı</button>
-          <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('complete', 'declared')" title="Öğrencinin 'yaptım' işaretlediği ve henüz kontrol edilmemiş herkes">⚡ "Yaptım" diyenleri Tam onayla</button>
-          <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('missing', 'rest')" title="Kontrol edilmemiş kalan herkes">Kalanları "Yapmadı" say</button>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th></th><th>Öğrenci</th><th>Öğrenci beyanı</th><th>Veli</th><th>Öğretmen kontrolü</th><th>Not</th></tr></thead><tbody>
-          ${aud.map(s => {
-            const st = hwStatusRow(h, s.username);
-            const t = st?.teacher_status;
-            const u = escapeHtml(s.username);
-            return `<tr>
-              <td><input type="checkbox" class="hw-chk-row" value="${u}" aria-label="${escapeHtml(s.name)} seç" /></td>
-              <td><strong>${escapeHtml(s.name)}</strong> <small style="color:var(--muted);">${escapeHtml(s.branch)} • ${escapeHtml(s.studentNo || "")}</small></td>
-              <td>${st?.done ? `<span class="pill pill-green">✅ Yaptım</span>` : `<span style="color:var(--muted);">—</span>`}</td>
-              <td>${st?.parent_checked ? "👪 ✓" : "—"}</td>
-              <td style="white-space:nowrap;">${Object.entries(TSTAT).map(([k, v]) => `<button type="button" class="chip-btn" style="${t === k ? "outline:2px solid var(--primary); font-weight:800;" : "opacity:0.75;"}" onclick="setHomeworkCheck('${escapeHtml(h.id)}', ['${u}'], '${k}')">${v.icon} ${v.label}</button>`).join(" ")}</td>
-              <td><input data-hw-note="${u}" value="${escapeHtml(st?.teacher_note || "")}" placeholder="isteğe bağlı" style="min-width:120px;" onchange="setHomeworkCheck('${escapeHtml(h.id)}', ['${u}'], null, this.value)" /></td>
-            </tr>`;
-          }).join("")}
-        </tbody></table></div>
-        <small style="color:var(--muted);">"Eksik" ya da "Yapmadı" işaretlenince Telegram'a bağlı veliye bilgi gider.</small>`;
-    }
-
-    function bulkHomeworkCheck(status, mode) {
-      const h = (state.bookHomeworks || []).find(x => x.id === document.getElementById("hwCheckSel")?.value);
-      if (!h) return;
-      const cls = document.getElementById("hwCheckClass")?.value || "";
-      const aud = hwAudience(h).filter(s => !cls || s.branch === cls);
-      let users;
-      if (mode === "declared") users = aud.filter(s => hwDone(h, s.username) && !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username);
-      else if (mode === "rest") users = aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username);
-      else users = [...document.querySelectorAll(".hw-chk-row:checked")].map(c => c.value);
-      if (!users.length) return showNotice(mode ? "Bu kurala uyan öğrenci yok." : "Önce listeden öğrenci seçin.");
-      setHomeworkCheck(h.id, users, status);
-    }
-
-    async function setHomeworkCheck(hid, usernames, status, note) {
-      if (!currentUser || currentUser.role !== "teacher") return;
-      const now = new Date().toISOString();
-      state.homeworkStatus = state.homeworkStatus || [];
-      const rows = usernames.map(u => {
-        const st = state.homeworkStatus.find(x => x.homework_id === hid && x.student_username === u);
-        return {
-          homework_id: hid, student_username: u,
-          done: Boolean(st?.done), done_at: st?.done_at || now,
-          parent_checked: Boolean(st?.parent_checked), parent_checked_at: st?.parent_checked_at || null,
-          teacher_status: status === null || status === undefined ? (st?.teacher_status || null) : status,
-          teacher_note: note !== undefined ? String(note).slice(0, 200) : (st?.teacher_note || ""),
-          checked_by: currentUser.name || currentUser.username, checked_at: now
-        };
-      });
-      if (usingCloudData()) {
-        if (navigator.onLine === false) return alert("İnternet yokken kontrol kaydedilemiyor.");
-        const { error } = await supaClient.from("homework_status").upsert(rows, { onConflict: "homework_id,student_username" });
-        if (error) return alert("Kaydedilemedi: " + error.message);
-      }
-      rows.forEach(r => {
-        const st = state.homeworkStatus.find(x => x.homework_id === r.homework_id && x.student_username === r.student_username);
-        if (st) Object.assign(st, { teacher_status: r.teacher_status, teacher_note: r.teacher_note, checked_by: r.checked_by, checked_at: r.checked_at });
-        else state.homeworkStatus.push(r);
-      });
-      saveState();
-      renderHomeworkCheck();
-      renderHomeworkTracking();
-      if (status) showNotice(`${rows.length} öğrenci "${TSTAT[status].label}" olarak işaretlendi.`);
-    }
 
     function trackSubjectOptions(track) {
       const subs = mySubjectsList();
@@ -4236,7 +4134,7 @@
       saveState();
       ["bkTitle", "bkPub"].forEach(i => { const el = document.getElementById(i); if (el) el.value = ""; });
       renderBookList();
-      renderHomeworkForm(true);
+      renderHomeworkForm();
       showNotice(`"${row.title}" ${audienceLabel(row)} için eklendi; ${row.units.length} ünite/konu otomatik eklendi.`);
     }
 
@@ -4274,29 +4172,6 @@
       return Array.isArray(b?.units) ? b.units : [];
     }
 
-    async function addCustomUnitToBook() {
-      const b = (state.books || []).find(x => x.id === document.getElementById("hwBook")?.value);
-      const inp = document.getElementById("hwNewUnit");
-      const name = (inp?.value || "").trim().slice(0, 80);
-      if (!b || !name) return;
-      if (!canTeachSubject(b.subject)) return alert("Bu kitapta değişiklik yetkiniz yok.");
-      if (bookUnits(b).some(u => u.name.toLocaleLowerCase("tr-TR") === name.toLocaleLowerCase("tr-TR"))) {
-        inp.value = "";
-        return renderHwUnitChecks([name]);
-      }
-      const units = [...bookUnits(b), { name }];
-      if (usingCloudData()) {
-        const { error } = await supaClient.from("books").update({ units }).eq("id", b.id);
-        if (error) return alert(error.message);
-      }
-      b.units = units;
-      saveState();
-      inp.value = "";
-      renderHwUnitChecks([name]);
-      renderBookList();
-      showNotice(`"${name}" ${b.title} ünitelerine eklendi.`);
-    }
-
     async function saveBookUnits(id) {
       const b = (state.books || []).find(x => x.id === id);
       if (!b || !canTeachSubject(b.subject)) return;
@@ -4309,7 +4184,7 @@
       b.units = units;
       saveState();
       renderBookList();
-      renderHomeworkForm(true);
+      renderHomeworkForm();
       showNotice(`${b.title}: ${units.length} ünite kaydedildi.`);
     }
 
@@ -4334,136 +4209,6 @@
             <div class="row-actions" style="margin-top:6px;"><button type="button" class="chip-btn" onclick="deleteBook('${escapeHtml(b.id)}')">Kitabı sil</button></div>
           </div>`;
         }).join("") : `<div style="color:var(--muted); font-size:0.86rem;">Henüz kitap atanmadı.</div>`;
-    }
-
-    function renderHomeworkForm(force = false) {
-      const wrap = document.getElementById("hwFormWrap");
-      if (!wrap) return;
-      const books = myBooks();
-      wrap.closest("details")?.classList.toggle("hidden", !mySubjectsList().length);
-      if (!books.length) { wrap.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">Ödev vermek için önce yukarıdan bir kaynak kitap ekleyin.</div>`; return; }
-      if (!force && document.getElementById("hwBook")) return;
-      wrap.innerHTML = `
-        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items:end;">
-          <div style="grid-column: 1 / -1;"><label for="hwBook">Kitap</label><select id="hwBook" onchange="refreshHwUnitSelect()">${books.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.subject)} • ${escapeHtml(b.title)} (${escapeHtml(audienceLabel(b))})</option>`).join("")}</select></div>
-          <div style="grid-column: 1 / -1;">
-            <label>Ünite / konu <small style="color:var(--muted);">(birden fazla seçebilirsiniz — her biri ayrı ödev olur)</small></label>
-            <div id="hwUnitChecks" style="display:flex; flex-wrap:wrap; gap:4px 12px; max-height:170px; overflow:auto; padding:6px; border:1px solid var(--border); border-radius:10px;"></div>
-            <div style="display:flex; gap:6px; margin-top:6px;"><input id="hwNewUnit" placeholder="Listede yok mu? Yeni ünite/konu yazın" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomUnitToBook();}" /><button type="button" class="chip-btn" onclick="addCustomUnitToBook()">➕ Ekle</button></div>
-          </div>
-          <div style="grid-column: 1 / -1;">
-            <label>Sınıflar <small style="color:var(--muted);">(seçtiğiniz her sınıfa aynı ödev verilir)</small></label>
-            <div id="hwClassChecks" style="display:flex; flex-wrap:wrap; gap:4px 12px;"></div>
-          </div>
-          <div><label for="hwFrom">Test/sayfa başlangıç <small style="color:var(--muted);">(isteğe bağlı)</small></label><input id="hwFrom" type="number" min="1" inputmode="numeric" placeholder="Örn: 12" /></div>
-          <div><label for="hwTo">Bitiş <small style="color:var(--muted);">(isteğe bağlı)</small></label><input id="hwTo" type="number" min="1" inputmode="numeric" placeholder="Örn: 15" /></div>
-          <div><label for="hwDue">Son gün</label><input id="hwDue" type="date" value="${todayStr(3)}" /></div>
-        </div>
-        <label for="hwNote" style="margin-top:8px;">Not (isteğe bağlı)</label>
-        <input id="hwNote" maxlength="300" placeholder="Örn: Yanlışlarını deftere çöz, cuma birlikte bakacağız" />
-        <details style="margin-top:8px;"><summary style="cursor:pointer; font-size:0.86rem;">🔑 Cevap anahtarı ekle (isteğe bağlı — öğrenci cevaplarını işaretler, otomatik puanlanır)</summary>
-          <div class="grid" style="grid-template-columns: 120px 1fr; align-items:end; margin-top:6px;">
-            <div><label for="hwKeyCount">Soru sayısı</label><input id="hwKeyCount" type="number" min="1" max="200" inputmode="numeric" /></div>
-            <div><label for="hwKey">Anahtar</label><input id="hwKey" placeholder="ABCDA BBCDA ..." style="font-family:ui-monospace, Menlo, monospace;" /></div>
-          </div>
-        </details>
-        <div class="row-actions"><button type="button" class="primary" onclick="createBookHomework()">📋 Ödevi Ver</button></div>`;
-      refreshHwUnitSelect();
-    }
-
-    function refreshHwUnitSelect() {
-      renderHwUnitChecks();
-      renderHwClassChecks();
-    }
-
-    function renderHwUnitChecks(extraChecked = []) {
-      const b = (state.books || []).find(x => x.id === document.getElementById("hwBook")?.value);
-      const box = document.getElementById("hwUnitChecks");
-      if (!box) return;
-      const prev = new Set([...box.querySelectorAll("input:checked")].map(i => i.value).concat(extraChecked));
-      const hws = (state.bookHomeworks || []).filter(h => h.book_id === b?.id);
-      const units = bookUnits(b);
-      box.innerHTML = units.length ? units.map(u => {
-        const n = hws.filter(h => h.unit === u.name).length;
-        return `<label style="display:flex; gap:4px; align-items:center; margin:0; font-weight:500; font-size:0.84rem;"><input type="checkbox" class="hw-unit-cb" value="${escapeHtml(u.name)}" ${prev.has(u.name) ? "checked" : ""} /> ${escapeHtml(u.name)}${n ? ` <small style="color:var(--success);">✓${n}</small>` : ""}</label>`;
-      }).join("") : `<span style="color:var(--muted); font-size:0.84rem;">Bu kitapta ünite yok; aşağıdan ekleyin ya da yalnızca test aralığı girin.</span>`;
-    }
-
-    function renderHwClassChecks() {
-      const b = (state.books || []).find(x => x.id === document.getElementById("hwBook")?.value);
-      const box = document.getElementById("hwClassChecks");
-      if (!box || !b) return;
-      if (b.student_username) {
-        box.innerHTML = `<span class="pill pill-blue">Kitap tek öğrenciye atanmış: ${escapeHtml(audienceLabel(b))}</span>`;
-        return;
-      }
-      const branches = Array.from(new Set(state.students.filter(s => inferStudentTrack(s) === b.track).map(s => s.branch).filter(Boolean))).sort()
-        .filter(br => !b.branch || br === b.branch);
-      box.innerHTML = branches.map(br => `<label style="display:flex; gap:4px; align-items:center; margin:0; font-weight:500;"><input type="checkbox" class="hw-class-cb" value="${escapeHtml(br)}" ${b.branch === br || (!b.branch && myTeachBranches().includes(br)) ? "checked" : ""} /> ${escapeHtml(br)} <small style="color:var(--muted);">(${state.students.filter(s => s.branch === br && inferStudentTrack(s) === b.track).length})</small></label>`).join("")
-        + (branches.length > 1 ? `<button type="button" class="chip-btn" onclick="document.querySelectorAll('.hw-class-cb').forEach(c => c.checked = true)">Tümü</button>` : "");
-    }
-
-    async function createBookHomework() {
-      const book = (state.books || []).find(b => b.id === document.getElementById("hwBook")?.value);
-      if (!book || !canTeachSubject(book.subject)) return alert("Bu kitaptan ödev verme yetkiniz yok.");
-      const units = [...document.querySelectorAll(".hw-unit-cb:checked")].map(i => i.value);
-      const classes = book.student_username ? [book.branch || ""] : [...document.querySelectorAll(".hw-class-cb:checked")].map(i => i.value);
-      const from = Math.round(Number(document.getElementById("hwFrom")?.value) || 0);
-      const to = Math.round(Number(document.getElementById("hwTo")?.value) || 0) || from;
-      if (!from && !units.length) return alert("En az bir ünite seçin ya da test/sayfa aralığı yazın.");
-      if (!book.student_username && !classes.length) return alert("En az bir sınıf seçin.");
-      if (from && to < from) return alert("Bitiş, başlangıçtan küçük olamaz.");
-      if (book.total_units && to > book.total_units) return alert(`Bu kitapta ${book.total_units} ${book.unit_label} var.`);
-      const range = from ? (from === to ? `${book.unit_label} ${from}` : `${book.unit_label} ${from}–${to}`) : "";
-      const unitList = units.length ? units : [""];
-      const total = unitList.length * classes.length;
-      if (total > 1 && !confirm(`${unitList.length} ünite × ${classes.length} sınıf = ${total} ödev oluşturulacak. Devam edilsin mi?`)) return;
-      const title = unitList[0] ? (range ? `${unitList[0]} • ${range}` : unitList[0]) : range;
-      const unit = unitList[0];
-      const due = document.getElementById("hwDue")?.value || null;
-      const note = (document.getElementById("hwNote")?.value || "").trim();
-      const keyCount = Math.round(Number(document.getElementById("hwKeyCount")?.value) || 0);
-      const key = cleanKey(document.getElementById("hwKey")?.value || "");
-      let assignmentId = null;
-      try {
-        if (keyCount || key) {
-          if (key.length !== keyCount) return alert(`Cevap anahtarında ${key.length} cevap var, soru sayısı ${keyCount}.`);
-          if (book.track === "LGS" && /E/.test(key)) return alert("LGS testlerinde E şıkkı yok.");
-          const asg = { id: newUuid(), title: `${book.title} • ${title}`, track: book.track, branch: book.branch || "", subject: book.subject, topic: "", question_count: keyCount, answer_key: key, due_date: due, active: true, created_by: currentUser.username || "" };
-          if (book.student_username) asg.branch = (state.students.find(s => s.username === book.student_username)?.branch) || "";
-          if (usingCloudData()) {
-            const { error } = await supaClient.from("assignments").insert(asg);
-            if (error) throw new Error(error.message);
-          }
-          state.assignments = [{ ...asg, created_at: new Date().toISOString() }, ...(state.assignments || [])];
-          assignmentId = asg.id;
-        }
-        const rows = [];
-        unitList.forEach(u => classes.forEach(cl => {
-          rows.push({ id: newUuid(), book_id: book.id, subject: book.subject, title: u ? (range ? `${u} • ${range}` : u) : range, unit: u, track: book.track,
-            branch: book.student_username ? (book.branch || "") : cl, student_username: book.student_username || "", due_date: due, note,
-            assignment_id: assignmentId, created_by: currentUser.username || "" });
-        }));
-        if (usingCloudData()) {
-          const { error } = await supaClient.from("book_homeworks").insert(rows);
-          if (error) throw new Error(error.message);
-        }
-        const now = new Date().toISOString();
-        state.bookHomeworks = [...rows.map(r => ({ ...r, created_at: now })), ...(state.bookHomeworks || [])];
-        const row = rows[0];
-        saveState();
-        ["hwFrom", "hwTo", "hwNote", "hwKeyCount", "hwKey"].forEach(i => { const el = document.getElementById(i); if (el) el.value = ""; });
-        renderHomeworkTracking();
-        renderBookList();
-        refreshHwUnitSelect();
-        showNotice(rows.length > 1
-          ? `${rows.length} ödev verildi (${unitList.filter(Boolean).length || 1} ünite × ${classes.length} sınıf) → ${rows.reduce((a, r) => a + hwAudience(r).length, 0)} öğrenci ödevi.`
-          : `Ödev verildi: ${book.title} • ${title} → ${hwAudience(row).length} öğrenci.`);
-        document.querySelectorAll(".hw-unit-cb").forEach(c => { c.checked = false; });
-        renderHwUnitChecks();
-      } catch (err) {
-        alert("Ödev verilemedi: " + (err.message || ""));
-      }
     }
 
     async function updateBookHomework(id, patch) {
@@ -4531,7 +4276,7 @@
             ${h.note ? `<div style="font-size:0.82rem; margin-top:2px;">📝 ${escapeHtml(h.note)}</div>` : ""}
             ${missing.length ? `<div style="font-size:0.8rem; margin-top:4px; color:${late ? "var(--danger)" : "var(--muted)"};">${late ? "Geciken" : "Henüz yapmayan"}: ${missing.map(s => escapeHtml(s.name)).join(", ")}</div>` : ""}
             ${canTeachSubject(h.subject) ? `<div class="row-actions" style="margin-top:6px;">
-              <button type="button" class="chip-btn" onclick="document.getElementById('hwCheckSel').value='${escapeHtml(h.id)}'; renderHomeworkCheck(); document.getElementById('hwCheckWrap').scrollIntoView({behavior:'smooth'});">✅ Kontrol et</button>
+              <button type="button" class="chip-btn" onclick="state.hwCheckSel='${escapeHtml(h.id)}'; switchHwSubTab('check');">✅ Kontrol et</button>
               <input type="date" value="${escapeHtml(h.due_date || "")}" onchange="updateBookHomework('${escapeHtml(h.id)}', { due_date: this.value || null })" title="Son günü değiştir" style="max-width:160px;" />
               <button type="button" class="chip-btn" onclick="deleteBookHomework('${escapeHtml(h.id)}')">Sil</button></div>` : ""}
           </div>`;
@@ -4656,6 +4401,380 @@
       </div>`;
     }
 
+    // =========================================================
+    // ÖDEV PLANI — sade çalışma alanı (Kontrol • Ödev Ver • Takip • Kitaplar • Öğrencilerim)
+    // =========================================================
+    const HW_TABS = [
+      ["check", "✅ Kontrol Et"], ["give", "📋 Ödev Ver"], ["track", "📊 Takip"], ["books", "📗 Kitaplar"], ["students", "🔎 Öğrencilerim"]
+    ];
+    let hwDraft = { classes: new Set(), bookId: "", units: new Set(), track: "" };
+    let hwCheckFilter = "all";
+
+    function renderTeacherHomework() {
+      const card = document.getElementById("teacherHomeworkCard");
+      if (!card || currentUser?.role !== "teacher") return;
+      const subs = mySubjectsList();
+      const canGive = subs.length > 0;
+      let tab = state.hwSubTab || "check";
+      if (!canGive && (tab === "give" || tab === "books")) tab = "check";
+      if (tab === "students" && (currentUser.superAdmin || !canGive)) tab = "check";
+
+      renderHwHeader();
+      const nav = document.getElementById("hwSubNav");
+      if (nav) {
+        nav.innerHTML = HW_TABS.filter(([k]) => (canGive || (k !== "give" && k !== "books")) && (k !== "students" || (canGive && !currentUser.superAdmin)))
+          .map(([k, label]) => `<button type="button" class="chip-btn ${k === tab ? "hw-tab-on" : ""}" onclick="switchHwSubTab('${k}')">${label}</button>`).join("");
+      }
+      HW_TABS.forEach(([k]) => document.getElementById("hwPane_" + k)?.classList.toggle("hidden", k !== tab));
+      if (tab === "check") renderHomeworkCheck();
+      if (tab === "give") renderHomeworkForm();
+      if (tab === "track") renderHomeworkTracking();
+      if (tab === "books") { renderBookForm(); renderBookList(); }
+      if (tab === "students") renderBranchStudentView();
+    }
+
+    function renderHwHeader() {
+      const subs = mySubjectsList();
+      const canGive = subs.length > 0;
+      const info = document.getElementById("hwTeacherInfo");
+      if (info) {
+        const today = todayStr(0);
+        const list = checkableHomeworks();
+        const dueToday = list.filter(h => h.due_date === today).length;
+        let waitingStudents = 0, lateUnchecked = 0;
+        list.filter(h => h.due_date && h.due_date <= today).forEach(h => {
+          const n = hwAudience(h).filter(s => !hwStatusRow(h, s.username)?.teacher_status).length;
+          waitingStudents += n;
+          if (n && h.due_date < today) lateUnchecked++;
+        });
+        info.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span><strong>${escapeHtml(currentUser.name || "")}</strong> • ${canGive ? escapeHtml(currentUser.superAdmin ? "Tüm dersler (Süper Admin)" : subs.join(", ")) : "Ders atanmadı (yalnızca mentör görünümü)"}</span>
+            <span class="pill pill-blue">Bugün kontrol: ${dueToday} ödev</span>
+            <span class="pill ${waitingStudents ? "pill-amber" : "pill-green"}">Kontrol bekleyen: ${waitingStudents} öğrenci</span>
+            ${lateUnchecked ? `<span class="pill pill-red">Kontrolü geciken: ${lateUnchecked} ödev</span>` : ""}
+          </div>`;
+      }
+    }
+
+    function switchHwSubTab(k) {
+      state.hwSubTab = k;
+      saveState();
+      renderTeacherHomework();
+    }
+
+    function checkableHomeworks() {
+      const subs = mySubjectsList();
+      const mentees = new Set(state.students.filter(s => (s.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase()).map(s => s.username));
+      return (state.bookHomeworks || []).filter(h => currentUser.superAdmin || subs.includes(h.subject) || hwAudience(h).some(s => mentees.has(s.username)))
+        .sort((a, b) => String(b.due_date || "").localeCompare(String(a.due_date || "")) || String(a.subject).localeCompare(String(b.subject)));
+    }
+
+    function hwCheckCounts(h) {
+      const aud = hwAudience(h);
+      const c = { total: aud.length, complete: 0, partial: 0, missing: 0, none: 0, declared: 0 };
+      aud.forEach(s => {
+        const st = hwStatusRow(h, s.username);
+        c[st?.teacher_status || "none"]++;
+        if (st?.done) c.declared++;
+      });
+      return c;
+    }
+
+    // ---------- ✅ KONTROL ET ----------
+    function renderHomeworkCheck() {
+      const box = document.getElementById("hwCheckWrap");
+      if (!box) return;
+      const all = checkableHomeworks();
+      if (!all.length) { box.innerHTML = emptyStateHtml("✅", "Kontrol edilecek ödev yok", "Ödev verdiğinizde son gün geldiğinde burada sıraya girer."); return; }
+      const today = todayStr(0);
+      const pending = h => hwCheckCounts(h).none > 0;
+      const groups = [
+        ["⏰ Bugün kontrol", all.filter(h => h.due_date === today)],
+        ["⚠️ Kontrolü geciken", all.filter(h => h.due_date && h.due_date < today && pending(h))],
+        ["📅 Yaklaşan", all.filter(h => !h.due_date || h.due_date > today).sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9"))).slice(0, 8)],
+        ["✔ Tamamlanan", all.filter(h => h.due_date && h.due_date < today && !pending(h)).slice(0, 6)]
+      ].filter(([, l]) => l.length);
+      const sel = document.getElementById("hwCheckSel")?.value || state.hwCheckSel;
+      const h = all.find(x => x.id === sel) || groups[0]?.[1][0] || all[0];
+      state.hwCheckSel = h.id;
+      const cls = document.getElementById("hwCheckClass")?.value || "";
+      const branches = Array.from(new Set(hwAudience(h).map(s => s.branch))).sort();
+      let aud = hwAudience(h).filter(s => !cls || s.branch === cls)
+        .sort((a, b) => String(a.branch).localeCompare(String(b.branch)) || String(a.name).localeCompare(String(b.name), "tr"));
+      if (hwCheckFilter === "unchecked") aud = aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status);
+      if (hwCheckFilter === "declared") aud = aud.filter(s => hwStatusRow(h, s.username)?.done);
+      const c = hwCheckCounts(h);
+      const pct = c.total ? Math.round((c.total - c.none) / c.total * 100) : 0;
+      const queue = all.filter(pending);
+      const nextH = queue.find(x => x.id !== h.id);
+
+      box.innerHTML = `
+        <div class="hw-check-layout">
+          <div class="hw-queue">
+            ${groups.map(([title, l]) => `<div class="hw-queue-title">${title} <small>(${l.length})</small></div>
+              ${l.map(x => { const k = hwCheckCounts(x); const done = k.total - k.none;
+                return `<button type="button" class="hw-queue-item ${x.id === h.id ? "on" : ""}" onclick="state.hwCheckSel='${escapeHtml(x.id)}'; const s=document.getElementById('hwCheckSel'); if(s) s.value='${escapeHtml(x.id)}'; renderHomeworkCheck();">
+                  <span class="hw-q-sub">${escapeHtml(x.subject)} • ${escapeHtml(audienceLabel(x))}</span>
+                  <span class="hw-q-title">${escapeHtml(x.title)}</span>
+                  <span class="hw-q-meta">${x.due_date ? escapeHtml(x.due_date.slice(8) + "." + x.due_date.slice(5, 7)) : "—"} • ${done}/${k.total} kontrol${k.declared ? ` • ${k.declared} "yaptım"` : ""}</span>
+                </button>`; }).join("")}`).join("")}
+          </div>
+          <div class="hw-check-main">
+            <input type="hidden" id="hwCheckSel" value="${escapeHtml(h.id)}" />
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:flex-start;">
+              <div>
+                <div style="font-weight:800; font-size:1rem;">${escapeHtml(h.subject)} • ${escapeHtml(h.title)}</div>
+                <div style="font-size:0.8rem; color:var(--muted);">${escapeHtml(bookOf(h)?.title || "")} • ${escapeHtml(audienceLabel(h))}${h.due_date ? " • son gün " + escapeHtml(formatTurkishLongDate(h.due_date)) : ""}${h.note ? " • 📝 " + escapeHtml(h.note) : ""}</div>
+              </div>
+              ${branches.length > 1 ? `<select id="hwCheckClass" onchange="renderHomeworkCheck()" style="max-width:160px;"><option value="">Tüm sınıflar</option>${branches.map(b => `<option ${b === cls ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>` : ""}
+            </div>
+            <div class="wp-progress" style="margin-top:8px;"><span style="width:${pct}%"></span></div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; font-size:0.8rem;">
+              <span class="pill pill-green">✔ Tam ${c.complete}</span><span class="pill pill-amber">½ Eksik ${c.partial}</span><span class="pill pill-red">✘ Yapmadı ${c.missing}</span><span class="pill" style="background:var(--border); color:var(--text);">? Bekleyen ${c.none}</span>
+            </div>
+            <div class="hw-filter-row">
+              ${[["all", "Tümü"], ["unchecked", "Kontrol edilmeyen"], ["declared", "\"Yaptım\" diyen"]].map(([k, l]) => `<button type="button" class="chip-btn ${hwCheckFilter === k ? "hw-tab-on" : ""}" onclick="hwCheckFilter='${k}'; renderHomeworkCheck();">${l}</button>`).join("")}
+            </div>
+            <div class="hw-bulk">
+              <button type="button" class="success" onclick="bulkHomeworkCheck('complete', 'declared')" title="Öğrencinin 'yaptım' işaretlediği ve henüz kontrol edilmemiş herkes">⚡ "Yaptım" diyenleri Tam say</button>
+              <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('complete', 'rest')">Kalanların hepsi Tam</button>
+              <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('missing', 'rest')">Kalanların hepsi Yapmadı</button>
+            </div>
+            <div class="hw-student-list">
+              ${aud.length ? aud.map(s => {
+                const st = hwStatusRow(h, s.username);
+                const t = st?.teacher_status;
+                const u = escapeHtml(s.username);
+                return `<div class="hw-stu-row ${t ? "st-" + t : ""}">
+                  <div class="hw-stu-name"><strong>${escapeHtml(s.name)}</strong><small>${escapeHtml(s.branch)}${s.studentNo ? " • " + escapeHtml(s.studentNo) : ""}${st?.done ? " • ✅ yaptım dedi" : ""}${st?.parent_checked ? " • 👪 veli baktı" : ""}</small></div>
+                  <div class="hw-seg" role="group" aria-label="${escapeHtml(s.name)} kontrol">
+                    ${Object.entries(TSTAT).map(([k, v]) => `<button type="button" class="hw-seg-btn seg-${k} ${t === k ? "on" : ""}" onclick="setHomeworkCheck('${escapeHtml(h.id)}', ['${u}'], ${t === k ? "''" : `'${k}'`})" aria-pressed="${t === k}">${v.icon}<span> ${v.label}</span></button>`).join("")}
+                  </div>
+                  <input class="hw-note" data-hw-note="${u}" value="${escapeHtml(st?.teacher_note || "")}" placeholder="not" onchange="setHomeworkCheck('${escapeHtml(h.id)}', ['${u}'], null, this.value)" />
+                </div>`;
+              }).join("") : `<div style="color:var(--muted); padding:8px;">Bu filtrede öğrenci yok.</div>`}
+            </div>
+            <div class="row-actions" style="margin-top:8px;">
+              ${nextH ? `<button type="button" class="primary" onclick="state.hwCheckSel='${escapeHtml(nextH.id)}'; hwCheckFilter='all'; document.getElementById('hwCheckSel').value='${escapeHtml(nextH.id)}'; renderHomeworkCheck(); document.getElementById('hwCheckWrap').scrollIntoView({behavior:'smooth'});">Sonraki ödev ➜ ${escapeHtml(nextH.subject)} • ${escapeHtml(nextH.title)}</button>` : `<span class="pill pill-green">Kontrol sırası bitti 👏</span>`}
+              <small style="color:var(--muted); align-self:center;">Her dokunuş anında kaydedilir. Aynı düğmeye tekrar basmak işareti kaldırır. "Eksik/Yapmadı" veliye Telegram'dan bildirilir.</small>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function bulkHomeworkCheck(status, mode) {
+      const h = (state.bookHomeworks || []).find(x => x.id === (document.getElementById("hwCheckSel")?.value || state.hwCheckSel));
+      if (!h) return;
+      const cls = document.getElementById("hwCheckClass")?.value || "";
+      const aud = hwAudience(h).filter(s => !cls || s.branch === cls);
+      const users = mode === "declared"
+        ? aud.filter(s => hwDone(h, s.username) && !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username)
+        : aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username);
+      if (!users.length) return showNotice("Bu kurala uyan öğrenci kalmadı.");
+      if (mode === "rest" && !confirm(`Kontrol edilmemiş ${users.length} öğrencinin hepsi "${TSTAT[status].label}" olarak işaretlensin mi?`)) return;
+      setHomeworkCheck(h.id, users, status);
+    }
+
+    async function setHomeworkCheck(hid, usernames, status, note) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const now = new Date().toISOString();
+      state.homeworkStatus = state.homeworkStatus || [];
+      const rows = usernames.map(u => {
+        const st = state.homeworkStatus.find(x => x.homework_id === hid && x.student_username === u);
+        const newStatus = status === "" ? null : (status === null || status === undefined ? (st?.teacher_status || null) : status);
+        return {
+          homework_id: hid, student_username: u,
+          done: Boolean(st?.done), done_at: st?.done_at || now,
+          parent_checked: Boolean(st?.parent_checked), parent_checked_at: st?.parent_checked_at || null,
+          teacher_status: newStatus,
+          teacher_note: note !== undefined ? String(note).slice(0, 200) : (st?.teacher_note || ""),
+          checked_by: currentUser.name || currentUser.username, checked_at: now
+        };
+      });
+      if (usingCloudData()) {
+        if (navigator.onLine === false) return alert("İnternet yokken kontrol kaydedilemiyor.");
+        const { error } = await supaClient.from("homework_status").upsert(rows, { onConflict: "homework_id,student_username" });
+        if (error) return alert("Kaydedilemedi: " + error.message);
+      }
+      rows.forEach(r => {
+        const st = state.homeworkStatus.find(x => x.homework_id === r.homework_id && x.student_username === r.student_username);
+        if (st) Object.assign(st, { teacher_status: r.teacher_status, teacher_note: r.teacher_note, checked_by: r.checked_by, checked_at: r.checked_at });
+        else state.homeworkStatus.push(r);
+      });
+      saveState();
+      renderHomeworkCheck();
+      renderHwHeader();
+      if (status && rows.length > 1) showNotice(`${rows.length} öğrenci "${TSTAT[status].label}" olarak işaretlendi.`);
+    }
+
+    // ---------- 📋 ÖDEV VER (adım adım) ----------
+    function compatibleBooks() {
+      const cls = [...hwDraft.classes];
+      const trackOf = br => inferStudentTrack(state.students.find(s => s.branch === br) || { branch: br });
+      const tracks = new Set(cls.map(trackOf));
+      return myBooks().filter(b => {
+        if (b.student_username) return !cls.length || cls.includes(state.students.find(s => s.username === b.student_username)?.branch);
+        if (tracks.size > 1) return false;
+        if (tracks.size === 1 && !tracks.has(b.track)) return false;
+        if (b.branch && cls.length && cls.some(c => c !== b.branch)) return false;
+        return true;
+      });
+    }
+
+    function renderHomeworkForm() {
+      const wrap = document.getElementById("hwFormWrap");
+      if (!wrap) return;
+      const books = myBooks();
+      if (!books.length) {
+        wrap.innerHTML = emptyStateHtml("📗", "Önce kaynak kitap ekleyin", "Ödev vermek için derslerinize ait en az bir kitap gerekli.", `<button type="button" class="link-btn" onclick="switchHwSubTab('books')">📗 Kitap ekle</button>`);
+        return;
+      }
+      // Sınıflar: önce kendi şubelerim
+      const mine = myTeachBranches();
+      const allBranches = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean)))
+        .sort((a, b) => (mine.includes(b) - mine.includes(a)) || a.localeCompare(b, "tr"));
+      if (!hwDraft.classes.size && mine.length) mine.forEach(b => allBranches.includes(b) && hwDraft.classes.add(b));
+      const cBooks = compatibleBooks();
+      if (!cBooks.some(b => b.id === hwDraft.bookId)) { hwDraft.bookId = cBooks[0]?.id || ""; hwDraft.units = new Set(); }
+      const book = cBooks.find(b => b.id === hwDraft.bookId);
+      const hws = (state.bookHomeworks || []).filter(h => h.book_id === book?.id);
+      const units = bookUnits(book);
+      const keep = id => document.getElementById(id)?.value ?? "";
+      const vals = { from: keep("hwFrom"), to: keep("hwTo"), due: keep("hwDue") || todayStr(2), note: keep("hwNote"), kc: keep("hwKeyCount"), key: keep("hwKey") };
+      const studentsN = book?.student_username ? 1 : state.students.filter(s => hwDraft.classes.has(s.branch) && book && inferStudentTrack(s) === book.track).length;
+      const nUnits = Math.max(1, hwDraft.units.size);
+      const nHw = book?.student_username ? nUnits : nUnits * hwDraft.classes.size;
+      const quick = [["Yarın", 1], ["2 gün", 2], ["3 gün", 3], ["1 hafta", 7]];
+      const nextMon = (() => { const d = new Date(todayStr(0) + "T12:00:00"); const add = ((8 - d.getDay()) % 7) || 7; return todayStr(add); })();
+
+      wrap.innerHTML = `
+        <div class="hw-step"><div class="hw-step-n">1</div><div class="hw-step-body">
+          <div class="hw-step-t">Sınıf seç <small>${mine.length ? "(kendi şubeleriniz önde)" : ""}</small></div>
+          <div class="chip-row">${allBranches.map(br => `<button type="button" class="chip-btn ${hwDraft.classes.has(br) ? "hw-tab-on" : ""}" onclick="toggleHwClass('${escapeHtml(br)}')">${escapeHtml(br)} <small>${state.students.filter(s => s.branch === br).length}</small></button>`).join("")}</div>
+        </div></div>
+
+        <div class="hw-step"><div class="hw-step-n">2</div><div class="hw-step-body">
+          <div class="hw-step-t">Kitap seç</div>
+          ${cBooks.length ? `<div class="chip-row">${cBooks.map(b => `<button type="button" class="chip-btn ${b.id === hwDraft.bookId ? "hw-tab-on" : ""}" onclick="hwDraft.bookId='${escapeHtml(b.id)}'; hwDraft.units=new Set(); renderHomeworkForm();">${escapeHtml(b.subject)} • ${escapeHtml(b.title)}${b.branch || b.student_username ? ` <small>(${escapeHtml(audienceLabel(b))})</small>` : ""}</button>`).join("")}</div>`
+            : `<div style="color:var(--muted); font-size:0.86rem;">Seçili sınıflara uygun kitap yok. ${hwDraft.classes.size > 1 ? "LGS ve YKS sınıflarını aynı anda seçmeyin. " : ""}<button type="button" class="link-btn" onclick="switchHwSubTab('books')">Kitap ekle</button></div>`}
+        </div></div>
+
+        ${book ? `
+        <div class="hw-step"><div class="hw-step-n">3</div><div class="hw-step-body">
+          <div class="hw-step-t">Ünite / konu seç <small>(birden fazla seçebilirsiniz; ✓ daha önce verilen)</small></div>
+          <div class="chip-row">${units.map(u => { const n = hws.filter(x => x.unit === u.name).length; const on = hwDraft.units.has(u.name);
+            return `<button type="button" class="chip-btn ${on ? "hw-tab-on" : ""}" onclick="toggleHwUnit(this.dataset.u)" data-u="${escapeHtml(u.name)}">${escapeHtml(u.name)}${n ? ` <small style="color:var(--success);">✓${n}</small>` : ""}</button>`; }).join("") || `<span style="color:var(--muted); font-size:0.84rem;">Bu kitapta ünite yok.</span>`}</div>
+          <div style="display:flex; gap:6px; margin-top:6px; max-width:480px;"><input id="hwNewUnit" placeholder="Listede yok mu? Yeni ünite/konu" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomUnitToBook();}" /><button type="button" class="chip-btn" onclick="addCustomUnitToBook()">➕ Ekle</button></div>
+        </div></div>
+
+        <div class="hw-step"><div class="hw-step-n">4</div><div class="hw-step-body">
+          <div class="hw-step-t">Son gün &amp; ayrıntı</div>
+          <div class="chip-row">${quick.map(([l, d]) => `<button type="button" class="chip-btn ${vals.due === todayStr(d) ? "hw-tab-on" : ""}" onclick="document.getElementById('hwDue').value='${todayStr(d)}'; renderHomeworkForm();">${l}</button>`).join("")}<button type="button" class="chip-btn ${vals.due === nextMon ? "hw-tab-on" : ""}" onclick="document.getElementById('hwDue').value='${nextMon}'; renderHomeworkForm();">Pazartesi</button><input id="hwDue" type="date" value="${escapeHtml(vals.due)}" onchange="renderHomeworkForm()" style="max-width:170px;" /></div>
+          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items:end; margin-top:6px;">
+            <div><label for="hwFrom">${escapeHtml(book.unit_label)} başlangıç <small style="color:var(--muted);">(isteğe bağlı)</small></label><input id="hwFrom" type="number" min="1" inputmode="numeric" value="${escapeHtml(vals.from)}" /></div>
+            <div><label for="hwTo">Bitiş</label><input id="hwTo" type="number" min="1" inputmode="numeric" value="${escapeHtml(vals.to)}" /></div>
+            <div style="grid-column: span 2;"><label for="hwNote">Not <small style="color:var(--muted);">(isteğe bağlı)</small></label><input id="hwNote" maxlength="300" value="${escapeHtml(vals.note)}" placeholder="Örn: Yanlışları deftere çöz" /></div>
+          </div>
+          <details style="margin-top:6px;" ${vals.kc || vals.key ? "open" : ""}><summary style="cursor:pointer; font-size:0.84rem;">🔑 Cevap anahtarı (isteğe bağlı — öğrenci şıkları işaretler, otomatik puanlanır)</summary>
+            <div class="grid" style="grid-template-columns: 120px 1fr; align-items:end; margin-top:6px;">
+              <div><label for="hwKeyCount">Soru sayısı</label><input id="hwKeyCount" type="number" min="1" max="200" value="${escapeHtml(vals.kc)}" /></div>
+              <div><label for="hwKey">Anahtar</label><input id="hwKey" value="${escapeHtml(vals.key)}" placeholder="ABCDA BBCDA ..." style="font-family:ui-monospace, Menlo, monospace;" /></div>
+            </div>
+          </details>
+        </div></div>
+
+        <div class="hw-summary">
+          <div><strong>${nHw} ödev</strong> • ${book.student_username ? escapeHtml(audienceLabel(book)) : `${hwDraft.classes.size} sınıf, ${studentsN} öğrenci`} • ${escapeHtml(book.title)} • ${hwDraft.units.size ? escapeHtml([...hwDraft.units].join(", ")) : "ünite seçilmedi"} • son gün ${escapeHtml(vals.due ? formatTurkishLongDate(vals.due) : "—")}</div>
+          <button type="button" class="primary" onclick="createBookHomework()" ${(!book.student_username && !hwDraft.classes.size) ? "disabled" : ""}>📋 Ödevi Ver</button>
+        </div>` : ""}`;
+    }
+
+    function toggleHwClass(br) {
+      hwDraft.classes.has(br) ? hwDraft.classes.delete(br) : hwDraft.classes.add(br);
+      renderHomeworkForm();
+    }
+    function toggleHwUnit(u) {
+      hwDraft.units.has(u) ? hwDraft.units.delete(u) : hwDraft.units.add(u);
+      renderHomeworkForm();
+    }
+
+    async function addCustomUnitToBook() {
+      const b = (state.books || []).find(x => x.id === hwDraft.bookId);
+      const inp = document.getElementById("hwNewUnit");
+      const name = (inp?.value || "").trim().slice(0, 80);
+      if (!b || !name) return;
+      if (!canTeachSubject(b.subject)) return alert("Bu kitapta değişiklik yetkiniz yok.");
+      if (!bookUnits(b).some(u => u.name.toLocaleLowerCase("tr-TR") === name.toLocaleLowerCase("tr-TR"))) {
+        const units = [...bookUnits(b), { name }];
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("books").update({ units }).eq("id", b.id);
+          if (error) return alert(error.message);
+        }
+        b.units = units;
+        saveState();
+      }
+      hwDraft.units.add(name);
+      if (inp) inp.value = "";
+      renderHomeworkForm();
+    }
+
+    async function createBookHomework() {
+      const book = (state.books || []).find(b => b.id === hwDraft.bookId);
+      if (!book || !canTeachSubject(book.subject)) return alert("Bu kitaptan ödev verme yetkiniz yok.");
+      const units = [...hwDraft.units];
+      const classes = book.student_username ? [book.branch || ""] : [...hwDraft.classes];
+      const from = Math.round(Number(document.getElementById("hwFrom")?.value) || 0);
+      const to = Math.round(Number(document.getElementById("hwTo")?.value) || 0) || from;
+      if (!from && !units.length) return alert("En az bir ünite seçin ya da test/sayfa aralığı yazın.");
+      if (!book.student_username && !classes.length) return alert("En az bir sınıf seçin.");
+      if (from && to < from) return alert("Bitiş, başlangıçtan küçük olamaz.");
+      if (book.total_units && to > book.total_units) return alert(`Bu kitapta ${book.total_units} ${book.unit_label} var.`);
+      const range = from ? (from === to ? `${book.unit_label} ${from}` : `${book.unit_label} ${from}–${to}`) : "";
+      const unitList = units.length ? units : [""];
+      const due = document.getElementById("hwDue")?.value || null;
+      const note = (document.getElementById("hwNote")?.value || "").trim();
+      const keyCount = Math.round(Number(document.getElementById("hwKeyCount")?.value) || 0);
+      const key = cleanKey(document.getElementById("hwKey")?.value || "");
+      const total = unitList.length * classes.length;
+      if (total > 1 && !confirm(`${unitList.length} ünite × ${classes.length} sınıf = ${total} ödev oluşturulacak. Devam edilsin mi?`)) return;
+      try {
+        let assignmentId = null;
+        if (keyCount || key) {
+          if (key.length !== keyCount) return alert(`Cevap anahtarında ${key.length} cevap var, soru sayısı ${keyCount}.`);
+          if (book.track === "LGS" && /E/.test(key)) return alert("LGS testlerinde E şıkkı yok.");
+          const t0 = unitList[0] ? (range ? `${unitList[0]} • ${range}` : unitList[0]) : range;
+          const asg = { id: newUuid(), title: `${book.title} • ${t0}`, track: book.track, branch: classes.length === 1 ? classes[0] : "", subject: book.subject, topic: unitList[0] || "", question_count: keyCount, answer_key: key, due_date: due, active: true, created_by: currentUser.username || "" };
+          if (usingCloudData()) {
+            const { error } = await supaClient.from("assignments").insert(asg);
+            if (error) throw new Error(error.message);
+          }
+          state.assignments = [{ ...asg, created_at: new Date().toISOString() }, ...(state.assignments || [])];
+          assignmentId = asg.id;
+        }
+        const rows = [];
+        unitList.forEach(u => classes.forEach(cl => rows.push({
+          id: newUuid(), book_id: book.id, subject: book.subject, title: u ? (range ? `${u} • ${range}` : u) : range, unit: u, track: book.track,
+          branch: book.student_username ? (book.branch || "") : cl, student_username: book.student_username || "", due_date: due, note,
+          assignment_id: assignmentId, created_by: currentUser.username || ""
+        })));
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("book_homeworks").insert(rows);
+          if (error) throw new Error(error.message);
+        }
+        const now = new Date().toISOString();
+        state.bookHomeworks = [...rows.map(r => ({ ...r, created_at: now })), ...(state.bookHomeworks || [])];
+        saveState();
+        hwDraft.units = new Set();
+        ["hwFrom", "hwTo", "hwNote", "hwKeyCount", "hwKey"].forEach(i => { const el = document.getElementById(i); if (el) el.value = ""; });
+        renderHomeworkForm();
+        const students = rows.reduce((a, r) => a + hwAudience(r).length, 0);
+        showNotice(`✅ ${rows.length} ödev verildi → ${students} öğrenci. Telegram'a bağlı öğrencilere bildirim gitti.`);
+      } catch (err) {
+        alert("Ödev verilemedi: " + (err.message || ""));
+      }
+    }
+
     function renderStudentTopicWeakness(stu) {
       const box = document.getElementById("stuTopicWeaknessBox");
       if (!box) return;
@@ -4774,7 +4893,7 @@
     }
 
     async function updateExamDatesFromAdmin() {
-      if (!currentUser || currentUser.role !== "teacher") return;
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) return alert("Sınav tarihlerini yalnızca Süper Admin değiştirebilir.");
       const lgs = document.getElementById("cfgLgsExamDate")?.value || "";
       const yks = document.getElementById("cfgYksExamDate")?.value || "";
       const today = todayStr(0);
@@ -4873,7 +4992,7 @@
     }
 
     async function saveNextExams() {
-      if (!currentUser || currentUser.role !== "teacher") return;
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) return alert("Deneme sayaçlarını yalnızca Süper Admin değiştirebilir.");
       const read = tr => ({
         enabled: Boolean(document.getElementById(`ne${tr}On`)?.checked),
         name: (document.getElementById(`ne${tr}Name`)?.value || "").trim(),
@@ -8538,6 +8657,7 @@ notify pgrst, 'reload schema';`;
       document.getElementById("superAdminSettingsTab").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminBackupsPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("branchTeacherPanel")?.classList.toggle("hidden", !isSuperAdmin);
+      ["examDatesPanel", "studentAddPanel", "studentImportPanel", "studentListPanel"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !isSuperAdmin));
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("passwordRequestsPanel")?.classList.toggle("hidden", !(isSuperAdmin && authState.active));
       passwordRequests = [];

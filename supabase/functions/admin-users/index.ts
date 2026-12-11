@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       const role = body.role === "teacher" ? "teacher" : "student";
       const username = String(body.username ?? "").trim();
       if (!username) return json({ error: "Kullanıcı adı gerekli." }, 400);
-      if (role === "teacher" && !isSuper) return json({ error: "Öğretmen hesabını yalnızca Süper Admin açabilir." }, 403);
+      if (!isSuper) return json({ error: "Hesap açma ve öğrenci kaydı yalnızca Süper Admin tarafından yapılır." }, 403);
 
       const { data: existing } = await admin.from("profiles").select("*").eq("username", username).maybeSingle<Profile>();
       if (existing?.auth_id) return json({ error: `${username} için zaten bir hesap var. Gerekirse şifresini sıfırlayın.` }, 409);

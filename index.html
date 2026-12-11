@@ -1098,6 +1098,22 @@
     .ct-table td.ct-empty select { border-color:#f59e0b; background:rgba(245,158,11,.08); }
     .ct-sum { margin-top:12px; border-top:1px solid var(--border); padding-top:8px; font-size:0.84rem; }
     .ct-sum-row { padding:3px 0; }
+    .kvkk-text { font-size:0.84rem; line-height:1.5; }
+    .kvkk-text p { margin:0 0 8px; }
+    .kvkk-scroll { max-height:38vh; overflow:auto; border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface-2); margin-bottom:10px; }
+    .kvkk-check { display:flex; gap:8px; align-items:flex-start; margin:6px 0; font-weight:500; font-size:0.86rem; }
+    .kvkk-check input { width:auto; min-height:0; margin-top:3px; }
+    .help-block h4 { margin:8px 0 4px; }
+    .help-block ol { margin:0; padding-left:20px; font-size:0.86rem; line-height:1.5; }
+    .help-block li { margin-bottom:4px; }
+    .login-links { text-align:center; margin-top:14px; font-size:0.84rem; color:var(--muted); }
+    .ls-kpis { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+    .ls-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+    .ls-table th, .ls-table td { padding:5px 6px; border-bottom:1px solid var(--border); text-align:left; }
+    .ls-table th { font-size:0.74rem; color:var(--muted); text-transform:none; letter-spacing:0; }
+    .ls-ok { color:#16a34a; font-weight:800; } .ls-no { color:#dc2626; font-weight:800; }
+    .ss-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; margin-top:10px; }
+    .ss-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -1429,6 +1445,8 @@
         </div>
       </div>
 
+      <div class="login-links"><button type="button" class="text-link" onclick="openHelpGuide('all')">❓ Nasıl kullanılır?</button> • <button type="button" class="text-link" onclick="openKvkkText()">🔒 KVKK Aydınlatma Metni</button></div>
+
       <div id="passwordRequestForm" class="hidden">
         <h3 style="margin-bottom:4px;">🔑 Yeni Şifre Talebi</h3>
         <p class="login-hint">Talebiniz Süper Admin'e iletilir. Yeni şifreniz okulda size veya velinize verilir; e-posta gerekmez.</p>
@@ -1468,6 +1486,7 @@
             <div id="personalMilestonesStrip" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"></div>
           </div>
           <div class="row-actions" style="margin-top:0;">
+            <button type="button" onclick="openHelpGuide()">❓ Yardım</button>
             <button type="button" onclick="syncFromSupabase(true)" title="Buluttaki en güncel verileri getir">🔄 Verileri Yenile</button>
             <button type="button" onclick="logout()">🚪 Çıkış Yap</button>
           </div>
@@ -2450,6 +2469,16 @@
         <details id="branchTeacherPanel" class="panel hidden">
           <summary>👩‍🏫 Sınıf Ders Öğretmenleri <small>Her sınıfın her dersine ayrı öğretmen</small></summary>
           <div class="panel-body"><div id="branchTeacherBox"></div></div>
+        </details>
+
+        <details id="systemStatusPanel" class="panel hidden">
+          <summary>🩺 Sistem Durumu <small>Gece işleri • Telegram • fotoğraf temizliği</small></summary>
+          <div class="panel-body"><div id="systemStatusBox"></div></div>
+        </details>
+
+        <details id="linkStatusPanel" class="panel hidden">
+          <summary>📲 Telegram &amp; KVKK Durumu <small>Öğrenci ve veli bağlantıları, onaylar</small></summary>
+          <div class="panel-body"><div id="linkStatusBox"></div></div>
         </details>
 
         <details id="superAdminBackupsPanel" class="panel hidden">
@@ -4048,7 +4077,7 @@
         <div class="row-actions" style="margin-top:0;"><button type="button" class="primary" onclick="makeBackupNow()">💾 Şimdi yedek al</button></div>
         <div class="table-wrap"><table><thead><tr><th>Tarih</th><th>Tür</th><th>İçerik</th><th></th></tr></thead><tbody>
           ${backupsCache.map(b => `<tr><td>${escapeHtml(fmtDateTimeTr(b.created_at))}</td><td>${b.kind === "auto" ? "Otomatik" : "Elle"}</td><td style="font-size:0.78rem;">${escapeHtml(Object.entries(b.counts || {}).map(([k, v]) => `${k}: ${v}`).join(" • ") || "—")}</td>
-            <td><button type="button" class="chip-btn" onclick="downloadBackup(${b.id})">⬇️ JSON</button></td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted);">Henüz yedek yok.</td></tr>`}
+            <td style="white-space:nowrap;"><button type="button" class="chip-btn" onclick="downloadBackup(${b.id})">⬇️ JSON</button> <button type="button" class="chip-btn" onclick="runBackupRestoreTest(${b.id})" title="Canlı veriye dokunmadan geri yüklenebilirliği dener">🧪 Prova</button></td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--muted);">Henüz yedek yok.</td></tr>`}
         </tbody></table></div>
         ${backupsCache.length ? `
         <h4 style="margin:12px 0 6px;">Bir öğrencinin verisini geri yükle</h4>
@@ -5379,6 +5408,7 @@
       if (!stu) return;
       state.homeworkStatus = state.homeworkStatus || [];
       const st = state.homeworkStatus.find(x => x.homework_id === hid && x.student_username === stu.username);
+      if (!photoConsentOk(stu.username)) return maybeAskConsent(true);
       try {
         let path;
         if (usingCloudData() && useCloudPhotos()) {
@@ -5748,7 +5778,7 @@
                 ${h.note ? `<div style="font-size:0.82rem; margin-top:2px;">📝 ${escapeHtml(h.note)}</div>` : ""}
                 <div class="hw-stu-tools">
                   ${st?.photo_path ? `${hwPhotoThumb(st)} <button type="button" class="chip-btn" onclick="pickHwPhoto('${hid}')">📷 Değiştir</button> <button type="button" class="chip-btn" onclick="removeHwPhoto('${hid}')">Kaldır</button>`
-                    : `<button type="button" class="chip-btn hw-photo-btn" onclick="pickHwPhoto('${hid}')">📷 Fotoğrafını ekle</button>`}
+                    : (photoConsentOk(stu.username) ? `<button type="button" class="chip-btn hw-photo-btn" onclick="pickHwPhoto('${hid}')">📷 Fotoğrafını ekle</button>` : `<button type="button" class="chip-btn" onclick="maybeAskConsent(true)" title="Fotoğraf yüklemek için KVKK açık rızası gerekir">📷 Fotoğraf için izin ver</button>`)}
                   <details class="hw-score" ${hwScoreText(st) ? "" : ""}><summary>${hwScoreText(st) ? "📝 Sonucun: <b>" + hwScoreText(st) + "</b>" : "📝 Doğru/yanlış sayını yaz"}</summary>
                     <div class="hw-score-row">
                       <label>D <input id="hwC_${hid}" type="number" min="0" max="999" inputmode="numeric" value="${st?.correct_n ?? ""}" /></label>
@@ -5944,6 +5974,277 @@
       renderBranchTeacherAdmin();
       const t = state.teachers.find(x => x.username === username);
       showNotice(`${branch} • ${subject}: ${username ? (t?.name || username) : "atama kaldırıldı"}`);
+    }
+
+    // =========================================================
+    // KVKK • KULLANIM REHBERİ • TELEGRAM/KVKK DURUMU • SİSTEM DURUMU • YEDEK PROVASI
+    // =========================================================
+    const KVKK_VERSION = "2026-12";
+    const CRON_LABELS = {
+      "telegram-risk-kontrol": "Risk uyarıları (mentöre)",
+      "telegram-odev-takip": "Ödev hatırlatmaları ve kontrol özeti",
+      "telegram-ilk-hatirlatma": "Kayıt girmeyenlere ilk hatırlatma",
+      "telegram-ogretmen-ara-rapor": "Öğretmen ara raporu",
+      "telegram-aksam-bildirimi": "Akşam veli/öğrenci bildirimi",
+      "telegram-ogretmen-gun-sonu": "Öğretmen gün sonu raporu",
+      "haftalik-yedek": "Haftalık otomatik yedek",
+      "odev-sablonlari": "Tekrarlanan ödevleri oluşturma",
+      "odev-foto-temizligi": "60 günlük fotoğraf temizliği"
+    };
+
+    function kvkkTextHtml() {
+      return `
+        <p><b>Veri sorumlusu:</b> Yakup Gürpınar (LGS &amp; YKS Takip Sistemi). Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) 10. maddesi uyarınca sizi bilgilendirmek için hazırlanmıştır.</p>
+        <p><b>İşlenen veriler:</b> Öğrencinin adı soyadı, okul numarası, şubesi ve kademesi; günlük soru sayıları, deneme sonuçları, konu eksikleri ve yanlış soru kayıtları; kitap ödevlerinin durumu, doğru/yanlış sayıları ve öğrencinin yüklediği ödev fotoğrafları; öğretmen notları; veli ve öğrencinin Telegram'a bağlanması hâlinde Telegram sohbet kimliği.</p>
+        <p><b>Amaç:</b> Öğrencinin çalışmasını ve ödevlerini takip etmek, öğretmen–öğrenci–veli arasında bilgilendirme ve hatırlatma yapmak, rehberlik ve veli görüşmesi raporları hazırlamak.</p>
+        <p><b>Hukuki sebep:</b> Eğitim ve rehberlik hizmetinin yürütülmesi için veri sorumlusunun meşru menfaati (KVKK m. 5/2-f). Ödev fotoğrafları ve Telegram bildirimleri ise yalnızca <b>açık rızanız</b> ile işlenir (KVKK m. 5/1); rızanızı her zaman geri alabilirsiniz.</p>
+        <p><b>Aktarım:</b> Veriler, sistemin altyapısını sağlayan Supabase (veritabanı ve dosya depolama; sunucuları yurt dışında olabilir) ve bildirimler için Telegram üzerinden işlenir. Yurt dışına aktarım açık rızanıza dayanır. Veriler reklam ya da ticari amaçla üçüncü kişilerle paylaşılmaz.</p>
+        <p><b>Saklama süresi:</b> Ödev fotoğrafları ödevin son gününden <b>60 gün sonra otomatik silinir</b>. Diğer kayıtlar öğrencinin takip süresi boyunca ve sonrasında en fazla 1 yıl saklanır, ardından silinir.</p>
+        <p><b>Haklarınız (KVKK m. 11):</b> Verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme, itiraz etme ve zararın giderilmesini talep etme haklarınız vardır. Başvurularınızı öğretmeninize ya da veri sorumlusuna iletebilirsiniz.</p>
+        <p style="color:var(--muted); font-size:0.78rem;">Sürüm ${KVKK_VERSION}</p>`;
+    }
+
+    function openKvkkText() {
+      const ov = hwDialog("🔒 KVKK Aydınlatma Metni", `<div class="kvkk-text">${kvkkTextHtml()}</div>
+        ${currentUser && currentUser.role !== "teacher" ? `<div class="row-actions"><button type="button" class="chip-btn" onclick="closeHwDialog(); maybeAskConsent(true);">Onaylarımı güncelle</button></div>` : ""}`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+    }
+
+    function consentRow(username, role) {
+      return (state.consents || []).find(c => c.username === username && c.role === role && c.version === KVKK_VERSION) || null;
+    }
+    function photoConsentOk(username) {
+      return (state.consents || []).some(c => c.username === username && c.version === KVKK_VERSION && c.photo_ok);
+    }
+
+    async function loadConsents() {
+      if (!usingCloudData() || !currentUser) return;
+      try {
+        let q = supaClient.from("consents").select("*").eq("version", KVKK_VERSION).limit(5000);
+        if (currentUser.role !== "teacher") {
+          const stu = currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+          if (!stu) return;
+          q = q.eq("username", stu.username);
+        }
+        const { data, error } = await q;
+        if (!error) { state.consents = data || []; saveState(); }
+      } catch (err) { console.error("consents", err); }
+    }
+
+    function consentSubject() {
+      if (!currentUser || currentUser.role === "teacher") return null;
+      const stu = currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+      return stu ? { stu, role: currentUser.role === "parent" ? "parent" : "student" } : null;
+    }
+
+    function maybeAskConsent(force = false) {
+      const cs = consentSubject();
+      if (!cs) return;
+      const cur = consentRow(cs.stu.username, cs.role);
+      if (cur && !force) return;
+      const isParent = cs.role === "parent";
+      const ov = hwDialog("🔒 Kişisel verilerin korunması", `
+        <div style="font-size:0.86rem; margin-bottom:8px;">${isParent ? `Sayın veli, ${escapeHtml(cs.stu.name)} için` : "Sevgili öğrenci,"} sistemi kullanmaya devam etmeden önce lütfen aydınlatma metnini okuyun.</div>
+        <div class="kvkk-text kvkk-scroll">${kvkkTextHtml()}</div>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkRead" ${cur ? "checked" : ""} /> <span>Aydınlatma metnini okudum ve anladım. <b>(zorunlu)</b></span></label>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkPhoto" ${cur?.photo_ok ? "checked" : ""} /> <span>Ödev fotoğraflarının yüklenmesine ve öğretmen${isParent ? "" : "im"} ile velinin görmesine açık rıza veriyorum. <small>(isteğe bağlı — vermezseniz fotoğraf yüklenemez, ödev yine işaretlenebilir)</small></span></label>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkNotify" ${cur?.notify_ok ? "checked" : ""} /> <span>Telegram bildirimleri ve yurt dışında barındırılan altyapı (Supabase, Telegram) üzerinden verilerin işlenmesine açık rıza veriyorum. <small>(isteğe bağlı)</small></span></label>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveConsent()">Kaydet ve devam et</button>
+          ${cur ? `<button type="button" onclick="closeHwDialog()">Vazgeç</button>` : `<button type="button" onclick="closeHwDialog(); logout();">Çıkış yap</button>`}
+        </div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+      if (!cur) {
+        // İlk onay verilmeden kapatılamaz
+        ov.querySelector(".hw-dlg-head button")?.remove();
+        ov.replaceWith(ov.cloneNode(true));
+      }
+    }
+
+    async function saveConsent() {
+      const cs = consentSubject();
+      if (!cs) return;
+      if (!document.getElementById("kvkkRead")?.checked) return alert("Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.");
+      const row = {
+        username: cs.stu.username, role: cs.role, version: KVKK_VERSION,
+        photo_ok: Boolean(document.getElementById("kvkkPhoto")?.checked),
+        notify_ok: Boolean(document.getElementById("kvkkNotify")?.checked),
+        accepted_at: new Date().toISOString()
+      };
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("consents").upsert(row, { onConflict: "username,role,version" });
+        if (error) return alert("Onay kaydedilemedi: " + error.message);
+      }
+      state.consents = [...(state.consents || []).filter(c => !(c.username === row.username && c.role === row.role && c.version === row.version)), row];
+      saveState();
+      closeHwDialog();
+      if (currentUser.role === "student") renderStudentHomework();
+      showNotice("Teşekkürler, tercihiniz kaydedildi.");
+    }
+
+    // ---------- Kullanım rehberi ----------
+    const HELP_GUIDES = {
+      student: { title: "🎒 Öğrenci", items: [
+        ["Her akşam kaydını gir", "Giriş sekmesinde o gün çözdüğün soru sayılarını ders ders yaz ve kaydet. Öğretmenin anında görür."],
+        ["Ödevlerin", "Ödev sekmesinde kitap ödevlerin ders ders listelenir. Bitirince sayfanın fotoğrafını ekle (📷) ya da kutucuğu işaretle; istersen doğru/yanlış sayını yaz."],
+        ["Telafi ödevi", "Öğretmen eksik ya da yapılmamış ödev için sana özel \"Telafi\" ödevi verebilir; aynı yerden yaparsın."],
+        ["Takıldığın yer", "Takıldığın soruyu \"Takıldım\" kutusuyla öğretmenine iletebilirsin."],
+        ["Telegram", "Panelindeki \"Telegram'a Bağlan\" düğmesine bas, açılan Telegram'da Başlat'a dokun. Ödev ve kayıt hatırlatmaları gelir."]
+      ]},
+      parent: { title: "👪 Veli", items: [
+        ["Giriş", "Veli sekmesinden çocuğunuzun öğrenci numarası ve şifresiyle girersiniz."],
+        ["Ödev kontrolü", "Kitap ödevleri bölümünde çocuğunuzun eklediği fotoğrafı açıp \"Fotoğrafı gördüm, onaylıyorum\" düğmesine basın. Fotoğraf yoksa defterine bakıp \"Veli olarak kontrol ettim\"i kullanın. Öğretmen onayınızı görür."],
+        ["Hatırlatmalar", "Teslimden 2 gün önce ve bir önceki akşam 20:30'da Telegram'dan hatırlatma gelir."],
+        ["Telegram'a bağlanma", "1) Panelde \"Telegram'a Bağlan\" düğmesine basın. 2) Açılan Telegram'da \"Başlat\"a dokunun. 3) \"Bağlandınız\" mesajını görünce işlem tamamdır. Telegram yüklü değilse önce uygulamayı kurun."],
+        ["Karne ve rapor", "Ödev karnesinde ders ders ödev yapma oranını görürsünüz."]
+      ]},
+      teacher: { title: "🧑‍🏫 Öğretmen", items: [
+        ["Sınıflarınız", "Hangi sınıfta hangi derse girdiğinizi Süper Admin belirler (Sınıf Ders Öğretmenleri). Yalnızca atandığınız sınıfta ödev verip kontrol edebilirsiniz."],
+        ["Ödev ver", "Ödev Planı › Ödev Ver: sınıf → kitap → ünite → son gün. 🎯 sınıfın zayıf konularını, takvim şeridi o günkü ödev yükünü gösterir. \"Her hafta tekrarla\" ile şablon kurabilirsiniz."],
+        ["Kontrol et", "Kontrol Et › Sınıf listesi: hücreye dokundukça ? → ✔ → ½ → ✘. ⚡ \"yaptım\" diyenleri tam sayar. 📷 öğrencinin fotoğrafını açar. Telefonda Ödev ödev görünümünde satırı sağa/sola kaydırabilirsiniz."],
+        ["Telafi ve notlar", "Eksik/Yapmadı olanlara 🔁 ile telafi ödevi verin; hazır notlarla hızlı not düşün."],
+        ["Takip", "Takip sekmesinde üst üste ödev yapmayanlar ve şube karşılaştırması bulunur. Sınıf listesini Excel'e aktarabilir ya da yazdırabilirsiniz."],
+        ["Telegram & KVKK durumu", "Kullanıcı & Ayarlar sekmesindeki tablo, öğrencilerinizin ve velilerinin Telegram'a bağlanıp bağlanmadığını ve KVKK onayını gösterir; eksiklere hatırlatma metni kopyalayabilirsiniz."]
+      ]}
+    };
+
+    function openHelpGuide(which) {
+      const role = which || (currentUser?.role === "teacher" ? "teacher" : (currentUser?.role || "all"));
+      const keys = role === "all" ? ["student", "parent", "teacher"] : [role];
+      const ov = hwDialog("❓ Nasıl kullanılır?", `
+        ${role === "all" ? "" : `<div class="chip-row" style="margin-bottom:8px;">${["student", "parent", "teacher"].map(k => `<button type="button" class="chip-btn ${k === role ? "hw-tab-on" : ""}" onclick="openHelpGuide('${k}')">${HELP_GUIDES[k].title}</button>`).join("")}</div>`}
+        ${keys.map(k => `<div class="help-block"><h4>${HELP_GUIDES[k].title}</h4><ol>${HELP_GUIDES[k].items.map(([t, d]) => `<li><b>${escapeHtml(t)}:</b> ${escapeHtml(d)}</li>`).join("")}</ol></div>`).join("")}
+        <div class="row-actions"><button type="button" class="chip-btn" onclick="openKvkkText()">🔒 KVKK Aydınlatma Metni</button></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+    }
+
+    // ---------- Telegram & KVKK durumu (öğretmen) ----------
+    function linkScopeStudents() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return state.students.slice();
+      const mine = new Set(myTeachBranches());
+      return state.students.filter(s => mine.has(s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+
+    function renderLinkStatusPanel() {
+      const box = document.getElementById("linkStatusBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      const links = (typeof tgState !== "undefined" && tgState.links) || [];
+      const has = (u, r) => links.some(l => l.username === u && l.role === r && l.active !== false);
+      const onlyMissing = Boolean(state.linkOnlyMissing);
+      const br = state.linkBranch || "";
+      let studs = linkScopeStudents().sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      const branches = Array.from(new Set(studs.map(s => s.branch).filter(Boolean)));
+      if (br) studs = studs.filter(s => s.branch === br);
+      const rows = studs.map(s => ({ s, st: has(s.username, "student"), pt: has(s.username, "parent"), sk: consentRow(s.username, "student"), pk: consentRow(s.username, "parent") }));
+      const miss = r => !r.st || !r.pt || !r.sk || !r.pk;
+      const shown = onlyMissing ? rows.filter(miss) : rows;
+      const cnt = k => rows.filter(r => r[k]).length;
+      const ok = v => v ? `<span class="ls-ok">✔</span>` : `<span class="ls-no">✘</span>`;
+      const kv = c => c ? `<span class="ls-ok" title="${escapeHtml(fmtDateTimeTr(c.accepted_at))}">✔</span>${c.photo_ok ? " 📷" : ""}` : `<span class="ls-no">✘</span>`;
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Hatırlatmaların ulaşması için öğrencinin ve velinin Telegram'a bağlı olması gerekir. 📷: ödev fotoğrafı için açık rıza verildi.${usingCloudData() ? "" : " (Yerel modda Telegram bağlantısı görünmez.)"}</small>
+        <div class="ls-kpis">
+          <span class="pill ${cnt("st") === rows.length ? "pill-green" : "pill-amber"}">Öğrenci Telegram ${cnt("st")}/${rows.length}</span>
+          <span class="pill ${cnt("pt") === rows.length ? "pill-green" : "pill-amber"}">Veli Telegram ${cnt("pt")}/${rows.length}</span>
+          <span class="pill ${cnt("sk") === rows.length ? "pill-green" : "pill-amber"}">Öğrenci KVKK ${cnt("sk")}/${rows.length}</span>
+          <span class="pill ${cnt("pk") === rows.length ? "pill-green" : "pill-amber"}">Veli KVKK ${cnt("pk")}/${rows.length}</span>
+        </div>
+        <div class="row-actions" style="margin-top:6px;">
+          ${branches.length > 1 ? `<select style="max-width:160px;" onchange="state.linkBranch=this.value; renderLinkStatusPanel();"><option value="">Tüm sınıflar</option>${branches.map(b => `<option ${b === br ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>` : ""}
+          <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;"><input type="checkbox" style="width:auto; min-height:0;" ${onlyMissing ? "checked" : ""} onchange="state.linkOnlyMissing=this.checked; renderLinkStatusPanel();" /> Yalnızca eksikler</label>
+          <button type="button" class="chip-btn" onclick="copyLinkReminder()">📋 Eksiklere hatırlatma metnini kopyala</button>
+        </div>
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>Öğrenci</th><th>Şube</th><th>Öğrenci Telegram</th><th>Veli Telegram</th><th>Öğrenci KVKK</th><th>Veli KVKK</th></tr></thead>
+          <tbody>${shown.map(r => `<tr><td><b>${escapeHtml(r.s.name)}</b> <small style="color:var(--muted);">${escapeHtml(r.s.studentNo || "")}</small></td><td>${escapeHtml(r.s.branch || "")}</td><td>${ok(r.st)}</td><td>${ok(r.pt)}</td><td>${kv(r.sk)}</td><td>${kv(r.pk)}</td></tr>`).join("") || `<tr><td colspan="6" style="color:var(--muted);">${onlyMissing ? "Eksik yok 👏" : "Öğrenci yok."}</td></tr>`}</tbody>
+        </table></div>`;
+    }
+
+    async function copyLinkReminder() {
+      const links = (typeof tgState !== "undefined" && tgState.links) || [];
+      const has = (u, r) => links.some(l => l.username === u && l.role === r && l.active !== false);
+      const studs = linkScopeStudents().filter(s => !state.linkBranch || s.branch === state.linkBranch);
+      const missParent = studs.filter(s => !has(s.username, "parent") || !consentRow(s.username, "parent"));
+      if (!missParent.length) return showNotice("Tüm veliler bağlı ve onaylı 👏");
+      const text = `Sayın veliler,\n\nÖğrencimizin ödev ve çalışma takibi için LGS & YKS Takip Sistemi'ne veli girişi yaparak (öğrenci numarası ve şifresiyle) KVKK onayını vermenizi ve "Telegram'a Bağlan" düğmesiyle bildirimleri açmanızı rica ederim. Böylece ödev hatırlatmaları ve öğretmen kontrolleri size anında ulaşır.\n\nAdres: ${location.origin + location.pathname}\n\nHenüz tamamlamayan öğrencilerimiz: ${missParent.map(s => s.name).join(", ")}\n\nTeşekkürler.`;
+      try { await navigator.clipboard.writeText(text); showNotice(`📋 ${missParent.length} öğrenci için hatırlatma metni kopyalandı; WhatsApp grubuna yapıştırabilirsiniz.`); }
+      catch (_) { hwDialog("📋 Hatırlatma metni", `<textarea style="width:100%; min-height:220px;">${escapeHtml(text)}</textarea>`); }
+    }
+
+    // ---------- Sistem durumu (Süper Admin) ----------
+    function cronToTr(expr) {
+      const m = String(expr || "").match(/^(\d+)\s+(\d+)\s+\*\s+\*\s+(\*|\d)$/);
+      if (!m) return expr || "";
+      const h = (Number(m[2]) + 3) % 24;
+      const day = m[3] === "*" ? "her gün" : ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"][(Number(m[3]) + (Number(m[2]) + 3 >= 24 ? 1 : 0)) % 7];
+      return `${day} ${String(h).padStart(2, "0")}:${String(m[1]).padStart(2, "0")}`;
+    }
+
+    async function renderSystemStatus() {
+      const box = document.getElementById("systemStatusBox");
+      if (!box || !currentUser?.superAdmin) return;
+      if (!usingCloudData()) { box.innerHTML = `<div class="info-box" style="margin:0;">Sistem durumu güvenli girişte (Supabase) görünür.</div>`; return; }
+      box.innerHTML = `<div style="color:var(--muted);">Durum okunuyor…</div>`;
+      const { data, error } = await supaClient.rpc("admin_system_status");
+      if (error) { box.innerHTML = `<div class="alert-box">Durum okunamadı: ${escapeHtml(error.message)}</div>`; return; }
+      const d = data || {};
+      const jobs = d.jobs || [];
+      const bad = jobs.filter(j => j.status === "failed" || j.fails_7d > 0).length;
+      const stale = j => j.last_start && (Date.now() - new Date(j.last_start).getTime()) > (String(j.schedule).match(/\*\s+\*\s+\d$/) ? 8 : 1.5) * 864e5;
+      box.innerHTML = `
+        <div class="ls-kpis">
+          <span class="pill ${bad ? "pill-red" : "pill-green"}">${bad ? `${bad} işte hata var` : "Gece işleri sorunsuz ✔"}</span>
+          <span class="pill ${d.bot_token_set ? "pill-green" : "pill-red"}">Telegram bot anahtarı: ${d.bot_token_set ? "kayıtlı ✔" : "YOK ✘"}</span>
+          <span class="pill ${d.http_errors_24h ? "pill-amber" : "pill-green"}">Son 24 saat gönderim: ${d.http_24h ?? "?"} • hata: ${d.http_errors_24h ?? "?"}</span>
+          <span class="pill ${d.last_backup && (Date.now() - new Date(d.last_backup).getTime()) < 8 * 864e5 ? "pill-green" : "pill-amber"}">Son yedek: ${d.last_backup ? escapeHtml(fmtDateTimeTr(d.last_backup)) : "yok"}</span>
+        </div>
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>İş</th><th>Zaman (TSİ)</th><th>Son çalışma</th><th>Durum</th><th>7 gün hata</th></tr></thead>
+          <tbody>${jobs.map(j => `<tr><td><b>${escapeHtml(CRON_LABELS[j.job] || j.job)}</b><br><small style="color:var(--muted);">${escapeHtml(j.job)}</small></td><td>${escapeHtml(cronToTr(j.schedule))}</td>
+            <td>${j.last_start ? escapeHtml(fmtDateTimeTr(j.last_start)) : "<span style='color:var(--muted);'>henüz çalışmadı</span>"}${stale(j) ? ` <span class="pill pill-amber">gecikmiş</span>` : ""}</td>
+            <td>${!j.active ? `<span class="pill">Kapalı</span>` : (j.status === "succeeded" ? `<span class="ls-ok">✔ başarılı</span>` : (j.status === "failed" ? `<span class="ls-no" title="${escapeHtml(j.message || "")}">✘ hata</span>` : `<span style="color:var(--muted);">${escapeHtml(j.status || "—")}</span>`))}</td>
+            <td>${j.fails_7d ? `<span class="ls-no">${j.fails_7d}</span>` : "0"}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ss-grid">
+          <div class="ss-card">
+            <b>🧹 Ödev fotoğrafları</b>
+            <div style="font-size:0.84rem; margin:4px 0;">Şu an ${d.photos ?? 0} fotoğraf kayıtlı. Son günü 60 günden eski ödevlerin fotoğrafları her gece 03:20'de otomatik silinir.</div>
+            <button type="button" class="chip-btn" onclick="runPhotoCleanupNow()">🧹 Şimdi temizle</button>
+          </div>
+          <div class="ss-card">
+            <b>🔑 Telegram bot anahtarını yenileme</b>
+            <ol style="font-size:0.82rem; margin:4px 0 0; padding-left:18px;">
+              <li>Telegram'da <b>@BotFather</b> ile sohbeti açın, <code>/revoke</code> yazın ve botunuzu seçin.</li>
+              <li>BotFather yeni anahtarı verir; eski anahtar o anda geçersiz olur.</li>
+              <li>Supabase panelinde <b>Vault</b> (Integrations › Vault) bölümünde <code>telegram_bot_token</code> kaydını yeni anahtarla güncelleyin.</li>
+              <li>Bu sayfayı yenileyin: "bot anahtarı kayıtlı ✔" görünmeli. Gerekirse Telegram ayarlarından webhook'u yeniden kurun.</li>
+            </ol>
+            <small style="color:var(--muted);">Anahtarı kimseyle (sohbet, e-posta) paylaşmayın; sistem anahtarı hiçbir zaman ekranda göstermez.</small>
+          </div>
+        </div>
+        <div class="row-actions"><button type="button" class="chip-btn" onclick="renderSystemStatus()">🔄 Yenile</button></div>`;
+    }
+
+    async function runPhotoCleanupNow() {
+      if (!currentUser?.superAdmin || !usingCloudData()) return;
+      if (!confirm("Son günü 60 günden eski ödevlerin fotoğrafları şimdi silinsin mi? (Bu işlem her gece zaten otomatik yapılır.)")) return;
+      const { data, error } = await supaClient.functions.invoke("photo-cleanup", { body: {} });
+      if (error || data?.ok === false) return alert("Temizlik yapılamadı: " + (error?.message || data?.error || ""));
+      showNotice(`🧹 ${data?.removed_files ?? 0} fotoğraf silindi (sınır: ${data?.cutoff}).`);
+      renderSystemStatus();
+    }
+
+    // ---------- Yedek geri yükleme provası ----------
+    async function runBackupRestoreTest(id) {
+      if (!currentUser?.superAdmin || !usingCloudData()) return;
+      showNotice("🧪 Prova yapılıyor…");
+      const { data, error } = await supaClient.rpc("backup_restore_test", { p_id: id });
+      if (error) return alert("Prova yapılamadı: " + error.message);
+      const d = data || {};
+      const ov = hwDialog("🧪 Geri yükleme provası", `
+        <div class="pill ${d.ok ? "pill-green" : "pill-red"}" style="margin-bottom:8px;">${d.ok ? "✔ Yedek bugünkü sisteme sorunsuz geri yüklenebilir" : "✘ Sorun bulundu"}</div>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:6px;">Yedek: ${escapeHtml(fmtDateTimeTr(d.created_at))}. Canlı verilere dokunulmadı; yedekteki her tablo bugünkü yapıya okunarak denendi.${d.message ? " " + escapeHtml(d.message) : ""}</div>
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>Tablo</th><th>Yedekte</th><th>Şu an</th><th>Sonuç</th></tr></thead>
+          <tbody>${(d.tables || []).map(t => `<tr><td>${escapeHtml(t.table)}</td><td>${t.backup ?? "—"}</td><td>${t.live ?? "—"}</td><td>${t.ok ? `<span class="ls-ok">✔</span>` : `<span class="ls-no" title="${escapeHtml(t.error || "")}">✘ ${escapeHtml(String(t.error || "").slice(0, 60))}</span>`}</td></tr>`).join("")}</tbody></table></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "620px";
     }
 
     function renderStudentTopicWeakness(stu) {
@@ -9832,6 +10133,8 @@ notify pgrst, 'reload schema';`;
       document.getElementById("superAdminSettingsTab").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminBackupsPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("branchTeacherPanel")?.classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("systemStatusPanel")?.classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("linkStatusPanel")?.classList.toggle("hidden", !isTeacher);
       ["examDatesPanel", "studentAddPanel", "studentImportPanel", "studentListPanel"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !isSuperAdmin));
       document.getElementById("srReportBtn")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
@@ -9884,6 +10187,10 @@ notify pgrst, 'reload schema';`;
       else renderDashboard();
       tgState.pendingLink = {};
       await loadTelegramState();
+      await loadConsents();
+      if (isTeacher) renderLinkStatusPanel();
+      if (isSuperAdmin) renderSystemStatus();
+      if (!isTeacher) setTimeout(() => maybeAskConsent(), 300);
       if (isSuperAdmin && authState.active) {
         await loadPasswordRequests();
         const n = passwordRequests.filter(r => r.status === "pending").length;

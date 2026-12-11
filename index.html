@@ -1106,6 +1106,7 @@
     .help-block h4 { margin:8px 0 4px; }
     .help-block ol { margin:0; padding-left:20px; font-size:0.86rem; line-height:1.5; }
     .help-block li { margin-bottom:4px; }
+    .login-remember { text-align:center; font-size:0.78rem; color:var(--muted); margin-top:12px; line-height:1.45; }
     .login-links { text-align:center; margin-top:14px; font-size:0.84rem; color:var(--muted); }
     .ls-kpis { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
     .ls-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
@@ -1445,6 +1446,7 @@
         </div>
       </div>
 
+      <div class="login-remember">🔐 Çıkış yapana kadar bu cihazda oturumunuz açık kalır; uygulamayı her açtığınızda doğrudan panele girersiniz. Ortak kullanılan cihazlarda işiniz bitince <b>Çıkış Yap</b>'a basın.</div>
       <div class="login-links"><button type="button" class="text-link" onclick="openHelpGuide('all')">❓ Nasıl kullanılır?</button> • <button type="button" class="text-link" onclick="openKvkkText()">🔒 KVKK Aydınlatma Metni</button></div>
 
       <div id="passwordRequestForm" class="hidden">
@@ -7423,7 +7425,7 @@
       const url = (state.supabase?.url || DEFAULT_SUPABASE_URL).trim();
       const key = (state.supabase?.anonKey || DEFAULT_SUPABASE_KEY).trim();
       if (url && key && window.supabase?.createClient) {
-        supaClient = window.supabase.createClient(url, key);
+        supaClient = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
         updateDbBadge(true, "Supabase: Bağlı (Canlı)");
         setupRealtimeSubscription();
         return true;
@@ -7607,48 +7609,96 @@
       try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch (_) { return false; }
     }
 
+    const REMEMBER_KEY = "lgs_yks_last_login_v1";
+    function readRememberedLogin() {
+      try { const v = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null"); return v && v.username ? v : null; } catch (_) { return null; }
+    }
+    function rememberLogin() {
+      if (!currentUser) return;
+      const linked = currentUser.role === "parent" ? state.students.find(s => s.id === currentUser.linkedStudentId) : null;
+      const rec = { role: currentUser.role, username: linked ? linked.username : currentUser.username, mode: authState.active ? "cloud" : "local", at: Date.now() };
+      if (!rec.username) return;
+      try { localStorage.setItem(REMEMBER_KEY, JSON.stringify(rec)); } catch (_) { /* depolama kapalı olabilir */ }
+      if (rec.mode === "cloud") { state.lastSecureLogin = { role: rec.role, username: rec.username }; saveState(); }
+    }
+    function forgetLogin() {
+      try { localStorage.removeItem(REMEMBER_KEY); } catch (_) { /* yoksay */ }
+      state.lastSecureLogin = null;
+      saveState();
+    }
+
+    /** Hatırlanan kullanıcıdan oturum nesnesini kurar (öğretmen / öğrenci / veli). */
+    function userFromRemembered(last) {
+      if (last.role === "teacher") {
+        const tch = state.teachers.find(t => t.username === last.username);
+        return tch ? { role: "teacher", ...tch } : null;
+      }
+      const stu = state.students.find(s => s.username === last.username);
+      if (!stu) return null;
+      if (last.role === "parent") {
+        return {
+          role: "parent", linkedStudentId: stu.id, linkedStudentNo: stu.studentNo,
+          name: `${stu.name} Velisi`, branch: stu.branch,
+          track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu)
+        };
+      }
+      state.activeStudentTab = state.activeStudentTab || "stu_entry";
+      return { role: "student", ...stu, track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu) };
+    }
+
     async function resumeSecureSession() {
-      const last = state.lastSecureLogin;
-      if (!supaClient?.auth || !last || !last.username || currentUser) return false;
+      if (currentUser) return false;
+      const last = readRememberedLogin() || (state.lastSecureLogin ? { ...state.lastSecureLogin, mode: "cloud" } : null);
+      if (!last || !last.username) return false;
+
+      // Yerel (bulutsuz) mod: yalnızca bu cihazdaki kayıtla devam et
+      if (last.mode === "local" || !supaClient?.auth) {
+        const u = userFromRemembered(last);
+        if (!u) { forgetLogin(); return false; }
+        currentUser = u;
+        await afterLogin(true);
+        showNotice("Tekrar hoş geldiniz! Oturumunuz hatırlandı.");
+        return true;
+      }
+
+      // Bulut: Supabase oturumu cihazda saklanır ve süresi dolunca kendiliğinden yenilenir
       let session = null;
-      try { ({ data: { session } } = await supaClient.auth.getSession()); } catch (_) { /* çevrimdışı olabilir */ }
-      if (!session && !(navigator.onLine === false && hasStoredSupabaseSession())) {
-        state.lastSecureLogin = null;
-        saveState();
+      try { ({ data: { session } } = await supaClient.auth.getSession()); } catch (_) { /* ağ sorunu olabilir */ }
+      if (!session && hasStoredSupabaseSession() && navigator.onLine !== false) {
+        try { const r = await supaClient.auth.refreshSession(); session = r?.data?.session || null; } catch (_) { /* ağ sorunu */ }
+      }
+      if (!session && !hasStoredSupabaseSession()) {
+        // Oturum gerçekten sona ermiş (ör. şifre değişti ya da başka yerden çıkış yapıldı)
+        forgetLogin();
         return false;
       }
+      const offlineLike = !session; // jeton duruyor ama şu an doğrulanamadı → son eşitlenen verilerle aç
       authState.active = true;
       authState.available = true;
       authState.checked = true;
-      if (navigator.onLine !== false) {
+      if (!offlineLike && navigator.onLine !== false) {
         try { await syncFromSupabase(false); } catch (err) { console.error(err); }
       }
       if (currentUser) return true;
-      if (last.role === "teacher") {
-        const tch = state.teachers.find(t => t.username === last.username);
-        if (!tch) return false;
-        currentUser = { role: "teacher", ...tch };
-      } else {
-        const stu = state.students.find(s => s.username === last.username);
-        if (!stu) return false;
-        if (last.role === "parent") {
-          currentUser = {
-            role: "parent", linkedStudentId: stu.id, linkedStudentNo: stu.studentNo,
-            name: `${stu.name} Velisi`, branch: stu.branch,
-            track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu)
-          };
-        } else {
-          state.activeStudentTab = state.activeStudentTab || "stu_entry";
-          currentUser = { role: "student", ...stu, track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu) };
-        }
-      }
+      const u = userFromRemembered(last);
+      if (!u) return false;
+      currentUser = u;
       await afterLogin(true);
       renderNetStatus();
-      showNotice(navigator.onLine === false
-        ? "Çevrimdışı açıldı: son eşitlenen veriler gösteriliyor."
+      showNotice(offlineLike || navigator.onLine === false
+        ? "Bağlantı yok: son eşitlenen veriler gösteriliyor. İnternet gelince kendiliğinden güncellenir."
         : "Tekrar hoş geldiniz! Oturumunuz hatırlandı.");
       return true;
     }
+
+    // Uygulama arka plandan dönünce oturumu tazele (telefon / tablet)
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible" || !currentUser || !authState.active || !supaClient?.auth) return;
+      try {
+        const { data } = await supaClient.auth.getSession();
+        if (data?.session?.access_token) supaClient.realtime?.setAuth?.(data.session.access_token);
+      } catch (_) { /* yoksay */ }
+    });
 
     // =========================================================
     // TELEFONA KURULUM (PWA)
@@ -9020,7 +9070,7 @@ notify pgrst, 'reload schema';`;
     function logout() {
       if (loadOutbox().length && !confirm("Bu cihazda henüz buluta gönderilmemiş kayıtlar var. Çıkış yaparsanız bu kayıtlar kaybolur. Yine de çıkılsın mı?")) return;
       saveOutbox([]);
-      state.lastSecureLogin = null;
+      forgetLogin();
       endSecureSession();
       pauseFocusCountdown();
       hideChartTooltip();
@@ -10088,11 +10138,7 @@ notify pgrst, 'reload schema';`;
     }
 
     async function afterLogin(alreadySynced = false) {
-      if (authState.active && currentUser) {
-        const linked = currentUser.role === "parent" ? state.students.find(s => s.id === currentUser.linkedStudentId) : null;
-        state.lastSecureLogin = { role: currentUser.role, username: linked ? linked.username : currentUser.username };
-        saveState();
-      }
+      rememberLogin();
       renderNetStatus();
       if (authState.active && supaClient) setupRealtimeSubscription();
       document.getElementById("loginSection").classList.add("hidden");
@@ -13318,6 +13364,7 @@ notify pgrst, 'reload schema';`;
     });
 
     initSupabaseClient();
+    try { navigator.storage?.persist?.(); } catch (_) { /* desteklenmiyor */ }
     registerServiceWorker();
     renderInstallHint();
     renderNetStatus();

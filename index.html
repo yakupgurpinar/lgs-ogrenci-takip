@@ -1089,6 +1089,15 @@
     @media (max-width: 640px) { .hw-note-wrap { grid-column: 1 / -1; } .hw-load-days { grid-template-columns:repeat(10, 52px); } .hw-rc-table { font-size:0.74rem; } }
     @media print { body.printing-report .hw-print-table tr { break-inside:avoid; } }
     .hw-queue > * { flex-shrink:0; }
+    .ct-table { border-collapse:separate; border-spacing:0; font-size:0.82rem; min-width:100%; }
+    .ct-table th, .ct-table td { padding:4px 6px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
+    .ct-table thead th { font-size:0.74rem; color:var(--muted); text-transform:none; letter-spacing:0; background:var(--surface-2); }
+    .ct-table tbody th { text-transform:none; letter-spacing:0; }
+    .ct-table tbody th small { color:var(--muted); font-weight:400; display:block; text-transform:none; }
+    .ct-table select { min-width:130px; min-height:32px; padding:3px 6px; font-size:0.8rem; }
+    .ct-table td.ct-empty select { border-color:#f59e0b; background:rgba(245,158,11,.08); }
+    .ct-sum { margin-top:12px; border-top:1px solid var(--border); padding-top:8px; font-size:0.84rem; }
+    .ct-sum-row { padding:3px 0; }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -2439,7 +2448,7 @@
         </details>
 
         <details id="branchTeacherPanel" class="panel hidden">
-          <summary>👩‍🏫 Branş Öğretmenleri <small>Öğretmenlere ders ve şube atama</small></summary>
+          <summary>👩‍🏫 Sınıf Ders Öğretmenleri <small>Her sınıfın her dersine ayrı öğretmen</small></summary>
           <div class="panel-body"><div id="branchTeacherBox"></div></div>
         </details>
 
@@ -4106,16 +4115,6 @@
     function teacherRec(username) {
       return state.teachers.find(t => t.username === username) || null;
     }
-    function mySubjectsList() {
-      if (!currentUser || currentUser.role !== "teacher") return [];
-      const t = teacherRec(currentUser.username) || currentUser;
-      if (t.superAdmin || currentUser.superAdmin) return ALL_SUBJECTS;
-      return Array.isArray(t.subjects) ? t.subjects : [];
-    }
-    function myTeachBranches() {
-      const t = teacherRec(currentUser?.username) || currentUser || {};
-      return Array.isArray(t.teachBranches) ? t.teachBranches : [];
-    }
     function canTeachSubject(subject) { return mySubjectsList().includes(subject); }
 
     function inAudience(stu, x) {
@@ -4166,43 +4165,7 @@
 
 
     // ---------- Süper Admin: branş öğretmeni ataması ----------
-    function renderBranchTeacherAdmin() {
-      const box = document.getElementById("branchTeacherBox");
-      if (!box || !currentUser?.superAdmin) return;
-      const branches = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort();
-      const teachers = state.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
-      box.innerHTML = `
-        <small style="color:var(--muted); display:block; margin-bottom:8px;">Her öğretmene verdiği dersleri ve girdiği şubeleri işaretleyin. Branş öğretmeni yalnızca kendi dersinde kitap ve ödev verebilir; kendi dersindeki öğrencilerin netlerini ve konu eksiklerini görür. Mentörlük (rehber öğretmenlik) ayrıca öğrenci kaydından belirlenir.</small>
-        ${teachers.map(t => {
-          const subs = Array.isArray(t.subjects) ? t.subjects : [];
-          const brs = Array.isArray(t.teachBranches) ? t.teachBranches : [];
-          const uid = escapeHtml(t.username);
-          return `<div class="asg-card">
-            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><strong>${escapeHtml(t.name)}</strong> <small style="color:var(--muted);">${t.superAdmin ? "Süper Admin • tüm derslerde yetkili" : escapeHtml(t.username)}</small></div>
-            <div style="font-size:0.8rem; margin-top:6px;"><b>Dersler:</b></div>
-            <div style="display:flex; flex-wrap:wrap; gap:4px 12px; font-size:0.82rem;">${ALL_SUBJECTS.map(s => `<label style="display:flex; gap:4px; align-items:center; margin:0; font-weight:500;"><input type="checkbox" data-bt-sub="${uid}" value="${escapeHtml(s)}" ${subs.includes(s) ? "checked" : ""} /> ${escapeHtml(s)}</label>`).join("")}</div>
-            <div style="font-size:0.8rem; margin-top:6px;"><b>Şubeler:</b></div>
-            <div style="display:flex; flex-wrap:wrap; gap:4px 12px; font-size:0.82rem;">${branches.map(b => `<label style="display:flex; gap:4px; align-items:center; margin:0; font-weight:500;"><input type="checkbox" data-bt-br="${uid}" value="${escapeHtml(b)}" ${brs.includes(b) ? "checked" : ""} /> ${escapeHtml(b)}</label>`).join("") || `<span style="color:var(--muted);">Şube yok</span>`}</div>
-            <div class="row-actions" style="margin-top:6px;"><button type="button" class="success" onclick="saveBranchTeacher('${uid}')">Kaydet</button></div>
-          </div>`;
-        }).join("")}`;
-    }
 
-    async function saveBranchTeacher(username) {
-      if (!currentUser?.superAdmin) return;
-      const t = teacherRec(username);
-      if (!t) return;
-      const subjects = [...document.querySelectorAll(`input[data-bt-sub="${CSS.escape(username)}"]:checked`)].map(i => i.value);
-      const teachBranches = [...document.querySelectorAll(`input[data-bt-br="${CSS.escape(username)}"]:checked`)].map(i => i.value);
-      if (usingCloudData()) {
-        const { error } = await supaClient.from("profiles").update({ subjects, teach_branches: teachBranches }).eq("username", username);
-        if (error) return alert("Kaydedilemedi: " + error.message);
-      }
-      t.subjects = subjects;
-      t.teachBranches = teachBranches;
-      saveState();
-      showNotice(`${t.name}: ${subjects.length ? subjects.join(", ") : "ders yok"}${teachBranches.length ? " • " + teachBranches.join(", ") : ""}`);
-    }
 
     // ---------- Öğretmen: Ödev Planı sekmesi ----------
     const TSTAT = {
@@ -4383,7 +4346,7 @@
         .sort((a, b) => String(a.branch).localeCompare(String(b.branch)) || String(a.name).localeCompare(String(b.name), "tr"));
       if (!studs.length) { box.innerHTML = `<div style="color:var(--muted);">Şubelerinizde öğrenci yok.</div>`; return; }
       box.innerHTML = subs.map(sub => {
-        const rows = studs.filter(s => getDailySubjectsForTrack(inferStudentTrack(s)).includes(sub)).map(s => {
+        const rows = studs.filter(s => getDailySubjectsForTrack(inferStudentTrack(s)).includes(sub) && canTeachIn(sub, s.branch)).map(s => {
           const ex = studentExamsSorted(s).find(e => e.subjects && e.subjects[sub] && typeof e.subjects[sub].net === "number");
           const weak = computeTopicWeakness(s).find(w => w.subject === sub);
           const hws = (state.bookHomeworks || []).filter(h => h.subject === sub && inAudience(s, h));
@@ -4469,7 +4432,7 @@
         const dueToday = list.filter(h => h.due_date === today).length;
         let waitingStudents = 0, lateUnchecked = 0;
         list.filter(h => h.due_date && h.due_date <= today).forEach(h => {
-          const n = hwAudience(h).filter(s => !hwStatusRow(h, s.username)?.teacher_status).length;
+          const n = hwAudience(h).filter(s => hwCanCheckStudent(h, s) && !hwStatusRow(h, s.username)?.teacher_status).length;
           waitingStudents += n;
           if (n && h.due_date < today) lateUnchecked++;
         });
@@ -4492,12 +4455,12 @@
     function checkableHomeworks() {
       const subs = mySubjectsList();
       const mentees = new Set(state.students.filter(s => (s.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase()).map(s => s.username));
-      return (state.bookHomeworks || []).filter(h => currentUser.superAdmin || subs.includes(h.subject) || hwAudience(h).some(s => mentees.has(s.username)))
+      return (state.bookHomeworks || []).filter(h => currentUser.superAdmin || teachesHwAny(h) || hwAudience(h).some(s => mentees.has(s.username)))
         .sort((a, b) => String(b.due_date || "").localeCompare(String(a.due_date || "")) || String(a.subject).localeCompare(String(b.subject)));
     }
 
     function hwCheckCounts(h) {
-      const aud = hwAudience(h);
+      const aud = hwAudience(h).filter(s => hwCanCheckStudent(h, s));
       const c = { total: aud.length, complete: 0, partial: 0, missing: 0, none: 0, declared: 0 };
       aud.forEach(s => {
         const st = hwStatusRow(h, s.username);
@@ -4526,8 +4489,8 @@
       const h = all.find(x => x.id === sel) || groups[0]?.[1][0] || all[0];
       state.hwCheckSel = h.id;
       const cls = document.getElementById("hwCheckClass")?.value || "";
-      const branches = Array.from(new Set(hwAudience(h).map(s => s.branch))).sort();
-      let aud = hwAudience(h).filter(s => !cls || s.branch === cls)
+      const branches = Array.from(new Set(hwAudience(h).filter(s => hwCanCheckStudent(h, s)).map(s => s.branch))).sort();
+      let aud = hwAudience(h).filter(s => (!cls || s.branch === cls) && hwCanCheckStudent(h, s))
         .sort((a, b) => String(a.branch).localeCompare(String(b.branch)) || String(a.name).localeCompare(String(b.name), "tr"));
       if (hwCheckFilter === "unchecked") aud = aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status);
       if (hwCheckFilter === "declared") aud = aud.filter(s => hwStatusRow(h, s.username)?.done);
@@ -4567,7 +4530,7 @@
               <button type="button" class="success" onclick="bulkHomeworkCheck('complete', 'declared')" title="Öğrencinin 'yaptım' işaretlediği ve henüz kontrol edilmemiş herkes">⚡ "Yaptım" diyenleri Tam say</button>
               <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('complete', 'rest')">Kalanların hepsi Tam</button>
               <button type="button" class="chip-btn" onclick="bulkHomeworkCheck('missing', 'rest')">Kalanların hepsi Yapmadı</button>
-              ${canTeachSubject(h.subject) && (c.partial + c.missing) ? `<button type="button" class="chip-btn" onclick="giveMakeupHomework('${escapeHtml(h.id)}', document.getElementById('hwCheckClass')?.value || '')">🔁 Eksik/Yapmadı olanlara telafi (${c.partial + c.missing})</button>` : ""}
+              ${teachesHwAny(h) && (c.partial + c.missing) ? `<button type="button" class="chip-btn" onclick="giveMakeupHomework('${escapeHtml(h.id)}', document.getElementById('hwCheckClass')?.value || '')">🔁 Eksik/Yapmadı olanlara telafi (${c.partial + c.missing})</button>` : ""}
             </div>
             <div class="hw-student-list">
               ${aud.length ? aud.map(s => {
@@ -4612,7 +4575,7 @@
 
     function renderClassCheckGrid(box) {
       const all = checkableHomeworks();
-      const classes = Array.from(new Set(all.flatMap(h => hwAudience(h).map(s => s.branch)).filter(Boolean)))
+      const classes = Array.from(new Set(all.flatMap(h => hwAudience(h).filter(s => hwCanCheckStudent(h, s)).map(s => s.branch)).filter(Boolean)))
         .sort((a, b) => (myTeachBranches().includes(b) - myTeachBranches().includes(a)) || a.localeCompare(b, "tr"));
       if (!classes.length) { box.innerHTML = hwModeSwitchHtml() + emptyStateHtml("🏫", "Kontrol edilecek ödev yok", "Ödev verdiğinizde sınıf listesi burada açılır."); return; }
       const cls = classes.includes(state.hwGridClass) ? state.hwGridClass : classes[0];
@@ -4621,7 +4584,7 @@
       const subj = subjects.includes(state.hwGridSubject) ? state.hwGridSubject : "";
       const range = state.hwGridRange || "recent";
       const today = todayStr(0);
-      let cols = all.filter(h => hwAudience(h).some(s => s.branch === cls) && (!subj || h.subject === subj));
+      let cols = all.filter(h => hwAudience(h).some(s => s.branch === cls && hwCanCheckStudent(h, s)) && (!subj || h.subject === subj));
       if (range === "recent") cols = cols.filter(h => !h.due_date || (h.due_date >= todayStr(-14) && h.due_date <= todayStr(7)));
       if (range === "pending") cols = cols.filter(h => hwAudience(h).some(s => s.branch === cls && !hwStatusRow(h, s.username)?.teacher_status) && (!h.due_date || h.due_date <= today));
       cols = cols.sort((a, b) => String(a.due_date || "9").localeCompare(String(b.due_date || "9")) || String(a.subject).localeCompare(String(b.subject))).slice(-20);
@@ -4629,7 +4592,7 @@
       hwGridLast = { cls, subj, cols, students };
 
       const cell = (h, s) => {
-        if (!inAudience(s, h)) return `<td class="g-na">—</td>`;
+        if (!inAudience(s, h) || !hwCanCheckStudent(h, s)) return `<td class="g-na">—</td>`;
         const st = hwStatusRow(h, s.username);
         const k = st?.teacher_status || "none";
         const look = GRID_LOOK[k];
@@ -4637,7 +4600,7 @@
         return `<td><button type="button" class="g-cell ${look.cls}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" onclick="cycleGridCell('${escapeHtml(h.id)}','${escapeHtml(s.username)}')">${look.icon}${st?.done ? `<i class="g-dot" title="öğrenci: yaptım"></i>` : ""}${st?.parent_checked ? `<i class="g-dot g-dot-p" title="veli kontrol etti"></i>` : ""}</button>${st?.photo_path ? `<button type="button" class="g-photo" title="Ödev fotoğrafını aç" data-p="${escapeHtml(st.photo_path)}" onclick="openHwPhoto(this.dataset.p)">📷</button>` : ""}</td>`;
       };
       const colStats = h => {
-        const aud = hwAudience(h).filter(s => s.branch === cls);
+        const aud = hwAudience(h).filter(s => s.branch === cls && hwCanCheckStudent(h, s));
         const c = { complete: 0, partial: 0, missing: 0, none: 0 };
         aud.forEach(s => c[hwStatusRow(h, s.username)?.teacher_status || "none"]++);
         return c;
@@ -4666,14 +4629,14 @@
                   <button type="button" title="'Yaptım' diyenleri Tamamladı yap" onclick="gridColumnBulk('${escapeHtml(h.id)}','declared')">⚡</button>
                   <button type="button" title="Kontrol edilmeyenlerin hepsi Tamamladı" onclick="gridColumnBulk('${escapeHtml(h.id)}','complete')">✔</button>
                   <button type="button" title="Kontrol edilmeyenlerin hepsi Yapmadı" onclick="gridColumnBulk('${escapeHtml(h.id)}','missing')">✘</button>
-                  ${canTeachSubject(h.subject) && (c.partial + c.missing) ? `<button type="button" title="Eksik/Yapmadı olanlara telafi ödevi" onclick="giveMakeupHomework('${escapeHtml(h.id)}', state.hwGridClass)">🔁</button>` : ""}
+                  ${teachesHwAny(h) && (c.partial + c.missing) ? `<button type="button" title="Eksik/Yapmadı olanlara telafi ödevi" onclick="giveMakeupHomework('${escapeHtml(h.id)}', state.hwGridClass)">🔁</button>` : ""}
                   <button type="button" title="Bu ödevi tek tek aç" onclick="state.hwCheckSel='${escapeHtml(h.id)}'; hwCheckMode='single'; renderHomeworkCheck();">↗</button>
                 </div>
               </th>`; }).join("")}<th>Özet</th></tr>
           </thead>
           <tbody>
             ${students.map(s => {
-              const mine = cols.filter(h => inAudience(s, h));
+              const mine = cols.filter(h => inAudience(s, h) && hwCanCheckStudent(h, s));
               const k = { complete: 0, partial: 0, missing: 0, none: 0 };
               mine.forEach(h => k[hwStatusRow(h, s.username)?.teacher_status || "none"]++);
               return `<tr><th class="g-sticky g-name"><strong>${escapeHtml(s.name)}</strong><small>${escapeHtml(s.studentNo || "")}</small>
@@ -4696,7 +4659,7 @@
     function gridColumnBulk(hid, mode) {
       const h = (state.bookHomeworks || []).find(x => x.id === hid);
       if (!h) return;
-      const aud = hwAudience(h).filter(s => s.branch === state.hwGridClass);
+      const aud = hwAudience(h).filter(s => s.branch === state.hwGridClass && hwCanCheckStudent(h, s));
       const users = (mode === "declared"
         ? aud.filter(s => hwDone(h, s.username) && !hwStatusRow(h, s.username)?.teacher_status)
         : aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status)).map(s => s.username);
@@ -4711,7 +4674,7 @@
       const subj = state.hwGridSubject || "";
       const stu = state.students.find(s => s.username === username);
       if (!stu) return;
-      const hws = checkableHomeworks().filter(h => inAudience(stu, h) && hwAudience(h).some(s => s.branch === cls) && (!subj || h.subject === subj)
+      const hws = checkableHomeworks().filter(h => inAudience(stu, h) && hwCanCheckStudent(h, stu) && hwAudience(h).some(s => s.branch === cls) && (!subj || h.subject === subj)
         && !hwStatusRow(h, username)?.teacher_status && (!h.due_date || h.due_date <= todayStr(0)));
       if (!hws.length) return showNotice(`${stu.name}: kontrol bekleyen (son günü gelmiş) ödev yok.`);
       if (!confirm(`${stu.name}: son günü gelmiş ${hws.length} ödevin hepsi "${GRID_LOOK[status].label}" olarak işaretlensin mi?`)) return;
@@ -4722,7 +4685,7 @@
       const h = (state.bookHomeworks || []).find(x => x.id === (document.getElementById("hwCheckSel")?.value || state.hwCheckSel));
       if (!h) return;
       const cls = document.getElementById("hwCheckClass")?.value || "";
-      const aud = hwAudience(h).filter(s => !cls || s.branch === cls);
+      const aud = hwAudience(h).filter(s => (!cls || s.branch === cls) && hwCanCheckStudent(h, s));
       const users = mode === "declared"
         ? aud.filter(s => hwDone(h, s.username) && !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username)
         : aud.filter(s => !hwStatusRow(h, s.username)?.teacher_status).map(s => s.username);
@@ -4769,11 +4732,11 @@
       const trackOf = br => inferStudentTrack(state.students.find(s => s.branch === br) || { branch: br });
       const tracks = new Set(cls.map(trackOf));
       return myBooks().filter(b => {
-        if (b.student_username) return !cls.length || cls.includes(state.students.find(s => s.username === b.student_username)?.branch);
+        if (b.student_username) { const sb = state.students.find(s => s.username === b.student_username)?.branch; return (!cls.length || cls.includes(sb)) && canTeachIn(b.subject, sb); }
         if (tracks.size > 1) return false;
         if (tracks.size === 1 && !tracks.has(b.track)) return false;
         if (b.branch && cls.length && cls.some(c => c !== b.branch)) return false;
-        return true;
+        return cls.every(c => canTeachIn(b.subject, c));
       });
     }
 
@@ -4787,7 +4750,7 @@
       }
       // Sınıflar: önce kendi şubelerim
       const mine = myTeachBranches();
-      const allBranches = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean)))
+      const allBranches = Array.from(new Set(state.students.map(s => s.branch).filter(b => b && (currentUser.superAdmin || mine.includes(b)))))
         .sort((a, b) => (mine.includes(b) - mine.includes(a)) || a.localeCompare(b, "tr"));
       if (!hwDraft.classes.size && mine.length) mine.forEach(b => allBranches.includes(b) && hwDraft.classes.add(b));
       const cBooks = compatibleBooks();
@@ -4888,6 +4851,8 @@
       const to = Math.round(Number(document.getElementById("hwTo")?.value) || 0) || from;
       if (!from && !units.length) return alert("En az bir ünite seçin ya da test/sayfa aralığı yazın.");
       if (!book.student_username && !classes.length) return alert("En az bir sınıf seçin.");
+      const notMine = book.student_username ? [] : classes.filter(c => !canTeachIn(book.subject, c));
+      if (notMine.length) return alert(`${book.subject} dersine ${notMine.join(", ")} sınıfında atanmadınız. Atamayı Süper Admin yapar.`);
       if (from && to < from) return alert("Bitiş, başlangıçtan küçük olamaz.");
       if (book.total_units && to > book.total_units) return alert(`Bu kitapta ${book.total_units} ${book.unit_label} var.`);
       const range = from ? (from === to ? `${book.unit_label} ${from}` : `${book.unit_label} ${from}–${to}`) : "";
@@ -5128,16 +5093,18 @@
       if (!usingCloudData()) return;
       try {
         const isT = currentUser?.role === "teacher";
-        const [b, h, s, t] = await Promise.all([
+        const [b, h, s, t, ct] = await Promise.all([
           supaClient.from("books").select("*").order("created_at", { ascending: false }).limit(500),
           supaClient.from("book_homeworks").select("*").order("created_at", { ascending: false }).limit(1500),
           supaClient.from("homework_status").select("*").limit(20000),
-          isT ? supaClient.from("hw_templates").select("*").order("created_at", { ascending: false }).limit(500) : Promise.resolve({ data: null, error: null })
+          isT ? supaClient.from("hw_templates").select("*").order("created_at", { ascending: false }).limit(500) : Promise.resolve({ data: null, error: null }),
+          supaClient.from("class_teachers").select("*").limit(3000)
         ]);
         if (!b.error) state.books = b.data || [];
         if (!h.error) state.bookHomeworks = h.data || [];
         if (!s.error) state.homeworkStatus = s.data || [];
         if (isT && !t.error && t.data) state.hwTemplates = t.data;
+        if (!ct.error && ct.data) { state.classTeachers = ct.data; syncLocalTeacherSummary(); if (currentUser?.superAdmin) renderBranchTeacherAdmin(); }
         saveState();
       } catch (err) { console.error("homework", err); }
     }
@@ -5171,6 +5138,8 @@
       if (book.student_username) return alert("Kişiye özel kitaplar için şablon kullanılamaz.");
       const classes = [...hwDraft.classes];
       if (!classes.length) return alert("En az bir sınıf seçin.");
+      const notMine = classes.filter(c => !canTeachIn(book.subject, c));
+      if (notMine.length) return alert(`${book.subject} dersine ${notMine.join(", ")} sınıfında atanmadınız.`);
       const units = [...hwDraft.units];
       const range = hwRangeFromInputs(book);
       if (!units.length && !range) return alert("En az bir ünite seçin ya da test/sayfa aralığı yazın.");
@@ -5246,7 +5215,7 @@
       if (!h || !canTeachSubject(h.subject)) return;
       hwCopySel = new Set();
       const brs = Array.from(new Set(state.students.filter(s => inferStudentTrack(s) === h.track).map(s => s.branch).filter(Boolean)))
-        .filter(b => b !== h.branch).sort((a, b) => (myTeachBranches().includes(b) - myTeachBranches().includes(a)) || a.localeCompare(b, "tr"));
+        .filter(b => b !== h.branch && canTeachIn(h.subject, b)).sort((a, b) => (myTeachBranches().includes(b) - myTeachBranches().includes(a)) || a.localeCompare(b, "tr"));
       hwDialog(`📄 Ödevi kopyala`, `
         <div style="font-size:0.88rem; margin-bottom:8px;"><b>${escapeHtml(h.subject)}</b> • ${escapeHtml(bookOf(h)?.title || "")} • ${escapeHtml(h.title)} <small style="color:var(--muted);">(${escapeHtml(audienceLabel(h))})</small></div>
         <div class="hw-step-t">Hangi şubelere?</div>
@@ -5343,7 +5312,7 @@
       const h = (state.bookHomeworks || []).find(x => x.id === hid);
       if (!h) return;
       if (!canTeachSubject(h.subject)) return alert("Telafi ödevini yalnızca dersin öğretmeni verebilir.");
-      const studs = hwAudience(h).filter(s => (!onlyClass || s.branch === onlyClass) && ["partial", "missing"].includes(hwStatusRow(h, s.username)?.teacher_status));
+      const studs = hwAudience(h).filter(s => (!onlyClass || s.branch === onlyClass) && canTeachIn(h.subject, s.branch) && ["partial", "missing"].includes(hwStatusRow(h, s.username)?.teacher_status));
       if (!studs.length) return showNotice("Telafi verilecek (Eksik / Yapmadı işaretli) öğrenci yok.");
       const ans = prompt(`${studs.length} öğrenciye "${h.title}" için kişiye özel telafi ödevi verilecek:\n${studs.map(s => "• " + s.name).join("\n")}\n\nKaç gün süre verilsin?`, "2");
       if (ans === null) return;
@@ -5696,8 +5665,8 @@
       const mentees = new Set(state.students.filter(s => (s.mentorUsername || "").toLowerCase() === String(currentUser.username || "").toLowerCase()).map(s => s.username));
       const today = todayStr(0);
       const list = (state.bookHomeworks || []).filter(h => scope === "mine"
-          ? subs.includes(h.subject)
-          : (currentUser.superAdmin || hwAudience(h).some(s => mentees.has(s.username)) || subs.includes(h.subject)))
+          ? teachesHwAny(h)
+          : (currentUser.superAdmin || hwAudience(h).some(s => mentees.has(s.username)) || teachesHwAny(h)))
         .sort((a, b) => String(b.due_date || "").localeCompare(String(a.due_date || "")))
         .slice(0, 60);
       box.innerHTML = `
@@ -5724,7 +5693,7 @@
             </div>
             ${h.note ? `<div style="font-size:0.82rem; margin-top:2px;">📝 ${escapeHtml(h.note)}</div>` : ""}
             ${missing.length ? `<div style="font-size:0.8rem; margin-top:4px; color:${late ? "var(--danger)" : "var(--muted)"};">${late ? "Geciken" : "Henüz yapmayan"}: ${missing.map(s => escapeHtml(s.name)).join(", ")}</div>` : ""}
-            ${canTeachSubject(h.subject) ? `<div class="row-actions" style="margin-top:6px;">
+            ${teachesHwAny(h) ? `<div class="row-actions" style="margin-top:6px;">
               ${!h.student_username ? `<button type="button" class="chip-btn" onclick="openHwCopy('${escapeHtml(h.id)}')">📄 Başka şubeye kopyala</button>` : ""}
               <button type="button" class="chip-btn" onclick="giveMakeupHomework('${escapeHtml(h.id)}')">🔁 Telafi ver</button>
               <button type="button" class="chip-btn" onclick="deleteBookHomework('${escapeHtml(h.id)}')">Sil</button></div>` : ""}
@@ -5853,6 +5822,128 @@
         ${lateAll ? `<div style="font-size:0.8rem; margin-top:6px;">Geciken: ${Object.entries(bySub).filter(([, o]) => o.late.length).map(([k, o]) => `<b>${escapeHtml(k)}</b> – ${escapeHtml(o.late.join(", "))}`).join(" • ")}</div>` : ""}
         <div style="margin-top:8px;">${hwReportCardHtml(stu)}</div>
       </div>`;
+    }
+
+    // =========================================================
+    // SINIF BAZINDA DERS ÖĞRETMENİ (şube × ders → öğretmen)
+    // =========================================================
+    function lowerU(x) { return String(x || "").toLocaleLowerCase("tr-TR"); }
+
+    function classTeacherRows() {
+      if (!Array.isArray(state.classTeachers)) {
+        // Yerel/demo ya da ilk yükleme: öğretmen kayıtlarındaki ders × şube bilgisinden türet
+        const rows = [];
+        (state.teachers || []).forEach(t => (t.teachBranches || []).forEach(b => (t.subjects || []).forEach(s => {
+          if (!rows.some(r => r.branch === b && r.subject === s)) rows.push({ branch: b, subject: s, teacher_username: t.username });
+        })));
+        state.classTeachers = rows;
+      }
+      return state.classTeachers;
+    }
+    function teacherOf(branch, subject) {
+      return (classTeacherRows().find(r => r.branch === branch && r.subject === subject) || {}).teacher_username || "";
+    }
+    function myClassPairs() {
+      const u = lowerU(currentUser?.username);
+      return classTeacherRows().filter(r => lowerU(r.teacher_username) === u);
+    }
+    function mySubjectsList() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return ALL_SUBJECTS;
+      return Array.from(new Set(myClassPairs().map(r => r.subject)));
+    }
+    function myTeachBranches() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      return Array.from(new Set(myClassPairs().map(r => r.branch))).sort((a, b) => a.localeCompare(b, "tr"));
+    }
+    function canTeachIn(subject, branch) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      if (currentUser.superAdmin) return true;
+      return myClassPairs().some(r => r.subject === subject && r.branch === branch);
+    }
+    function teachesHw(h) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      if (currentUser.superAdmin) return true;
+      if (h.student_username) return canTeachIn(h.subject, state.students.find(s => s.username === h.student_username)?.branch);
+      if (h.branch) return canTeachIn(h.subject, h.branch);
+      return false;
+    }
+    function teachesHwAny(h) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      return Boolean(currentUser.superAdmin || teachesHw(h) || hwAudience(h).some(s => canTeachIn(h.subject, s.branch)));
+    }
+    function hwCanCheckStudent(h, s) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      return Boolean(currentUser.superAdmin || canTeachIn(h.subject, s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+
+    function syncLocalTeacherSummary() {
+      (state.teachers || []).forEach(t => {
+        const mine = classTeacherRows().filter(r => lowerU(r.teacher_username) === lowerU(t.username));
+        t.subjects = Array.from(new Set(mine.map(r => r.subject)));
+        t.teachBranches = Array.from(new Set(mine.map(r => r.branch)));
+      });
+    }
+
+    function allClassBranches() {
+      return Array.from(new Set([...(state.branches || []), ...state.students.map(s => s.branch)].filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+    }
+    function branchTrack(br) {
+      const s = state.students.find(x => x.branch === br);
+      return s ? inferStudentTrack(s) : inferStudentTrack({ branch: br });
+    }
+
+    // ---------- Süper Admin: sınıf × ders öğretmen tablosu ----------
+    function renderBranchTeacherAdmin() {
+      const box = document.getElementById("branchTeacherBox");
+      if (!box || !currentUser?.superAdmin) return;
+      const track = state.ctTrack === "YKS" ? "YKS" : "LGS";
+      const brs = allClassBranches().filter(b => branchTrack(b) === track);
+      const subs = track === "YKS" ? YKS_SUBJECTS : LGS_SUBJECTS;
+      const teachers = state.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+      const empty = brs.reduce((a, b) => a + subs.filter(s => !teacherOf(b, s)).length, 0);
+      const tName = u => (state.teachers.find(t => lowerU(t.username) === lowerU(u)) || {}).name || u;
+      const summary = teachers.map(t => {
+        const mine = classTeacherRows().filter(r => lowerU(r.teacher_username) === lowerU(t.username));
+        if (!mine.length) return `<div class="ct-sum-row"><b>${escapeHtml(t.name)}</b> <span style="color:var(--muted);">— atama yok</span></div>`;
+        const bySub = {};
+        mine.forEach(r => (bySub[r.subject] = bySub[r.subject] || []).push(r.branch));
+        return `<div class="ct-sum-row"><b>${escapeHtml(t.name)}</b> — ${Object.entries(bySub).map(([s, b]) => `${escapeHtml(s)} <small>(${escapeHtml(b.sort((x, y) => x.localeCompare(y, "tr", { numeric: true })).join(", "))})</small>`).join(" • ")}</div>`;
+      }).join("");
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Her sınıfın her dersine ayrı öğretmen seçin. Öğretmen yalnızca atandığı sınıfta o dersin kitabını kullanıp ödev verebilir, kontrol edebilir ve o sınıfın netlerini görür. Bir ders bütün kademelere tek öğretmene bağlanmaz. Mentörlük ayrıca öğrenci kaydından belirlenir.</small>
+        <div class="chip-row" style="margin-bottom:8px;">
+          ${["LGS", "YKS"].map(t => `<button type="button" class="chip-btn ${t === track ? "hw-tab-on" : ""}" onclick="state.ctTrack='${t}'; renderBranchTeacherAdmin();">${t} sınıfları <small>${allClassBranches().filter(b => branchTrack(b) === t).length}</small></button>`).join("")}
+          ${empty ? `<span class="pill pill-amber" style="align-self:center;">${empty} boş atama</span>` : (brs.length ? `<span class="pill pill-green" style="align-self:center;">Tüm dersler atanmış ✔</span>` : "")}
+        </div>
+        ${brs.length ? `<div class="g-wrap"><table class="ct-table">
+          <thead><tr><th class="g-sticky">Sınıf</th>${subs.map(s => `<th>${escapeHtml(s)}</th>`).join("")}</tr></thead>
+          <tbody>${brs.map(b => `<tr><th class="g-sticky">${escapeHtml(b)} <small>${state.students.filter(s => s.branch === b).length} öğr.</small></th>${subs.map(s => { const cur = teacherOf(b, s);
+            return `<td class="${cur ? "" : "ct-empty"}"><select aria-label="${escapeHtml(b + " " + s)} öğretmeni" data-b="${escapeHtml(b)}" data-s="${escapeHtml(s)}" onchange="setClassTeacher(this.dataset.b, this.dataset.s, this.value)">
+              <option value="">—</option>${teachers.map(t => `<option value="${escapeHtml(t.username)}" ${lowerU(t.username) === lowerU(cur) ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}
+              ${cur && !teachers.some(t => lowerU(t.username) === lowerU(cur)) ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(tName(cur))}</option>` : ""}
+            </select></td>`; }).join("")}</tr>`).join("")}</tbody>
+        </table></div>` : `<div style="color:var(--muted);">${track} sınıfı yok.</div>`}
+        <div class="ct-sum"><div class="hw-step-t" style="margin-bottom:4px;">Öğretmenlere göre özet</div>${summary}</div>`;
+    }
+
+    async function setClassTeacher(branch, subject, username) {
+      if (!currentUser?.superAdmin) return;
+      if (usingCloudData()) {
+        const q = username
+          ? supaClient.from("class_teachers").upsert({ branch, subject, teacher_username: username }, { onConflict: "branch,subject" })
+          : supaClient.from("class_teachers").delete().eq("branch", branch).eq("subject", subject);
+        const { error } = await q;
+        if (error) { alert("Kaydedilemedi: " + error.message); return renderBranchTeacherAdmin(); }
+      }
+      const rows = classTeacherRows().filter(r => !(r.branch === branch && r.subject === subject));
+      if (username) rows.push({ branch, subject, teacher_username: username });
+      state.classTeachers = rows;
+      syncLocalTeacherSummary();
+      saveState();
+      renderBranchTeacherAdmin();
+      const t = state.teachers.find(x => x.username === username);
+      showNotice(`${branch} • ${subject}: ${username ? (t?.name || username) : "atama kaldırıldı"}`);
     }
 
     function renderStudentTopicWeakness(stu) {

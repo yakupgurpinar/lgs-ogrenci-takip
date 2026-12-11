@@ -292,6 +292,21 @@
     .login-tabs .tab-btn.active { background: var(--card); color: var(--primary); box-shadow: var(--shadow-sm); }
     .login-tabs .tab-btn.active:hover { background: var(--card); }
     .login-hint { font-size: 0.8rem; color: var(--muted); margin: 0 0 12px; }
+    #loginSection .login-tabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; padding:0; background:transparent; border-radius:0; margin-bottom:18px; }
+    #loginSection .role-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:86px; padding:12px 6px; border:1.5px solid var(--border); border-radius:14px; background:var(--card); color:var(--text); box-shadow:none; transition:border-color .15s, background .15s, transform .15s, box-shadow .15s; }
+    #loginSection .role-tab:hover { border-color:var(--role, var(--primary)); transform:translateY(-1px); background:var(--card); }
+    #loginSection .role-ico { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; font-size:1.35rem; background:var(--surface-2); transition:background .15s; }
+    #loginSection .role-name { font-size:0.9rem; font-weight:700; }
+    #loginSection .role-stu { --role:#2563eb; --role-soft:rgba(37,99,235,.10); }
+    #loginSection .role-par { --role:#059669; --role-soft:rgba(5,150,105,.10); }
+    #loginSection .role-tch { --role:#7c3aed; --role-soft:rgba(124,58,237,.10); }
+    #loginSection .role-tab.active { border-color:var(--role); background:var(--role-soft); color:var(--role); box-shadow:0 6px 18px -8px var(--role); }
+    #loginSection .role-tab.active .role-ico { background:var(--role); }
+    #loginSection .role-tab.active:hover { background:var(--role-soft); }
+    #parentLoginForm button.primary { background:#059669; border-color:#059669; }
+    #teacherLoginForm button.primary { background:#7c3aed; border-color:#7c3aed; }
+    @media (max-width:640px) { #loginSection .login-tabs { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; } #loginSection .role-tab { min-height:76px; padding:10px 4px; } #loginSection .role-ico { width:36px; height:36px; font-size:1.15rem; } #loginSection .role-name { font-size:0.82rem; } }
+
 
     /* =========================================================
        6) FORM ELEMANLARI & BUTONLAR
@@ -1275,9 +1290,9 @@
       <div id="installHint" class="info-box hidden install-only-browser" style="margin:0 auto 14px; max-width:560px;"></div>
 
       <div class="tabs login-tabs" role="tablist">
-        <button type="button" class="tab-btn active" onclick="switchLoginTab('student')">🎒 Öğrenci</button>
-        <button type="button" class="tab-btn" onclick="switchLoginTab('parent')">👨‍👩‍👧 Veli</button>
-        <button type="button" class="tab-btn" onclick="switchLoginTab('teacher')">🧑‍🏫 Öğretmen / Admin</button>
+        <button type="button" class="tab-btn role-tab role-stu active" role="tab" aria-selected="true" onclick="switchLoginTab('student')"><span class="role-ico">🎒</span><span class="role-name">Öğrenci</span></button>
+        <button type="button" class="tab-btn role-tab role-par" role="tab" aria-selected="false" onclick="switchLoginTab('parent')"><span class="role-ico">👨‍👩‍👧</span><span class="role-name">Veli</span></button>
+        <button type="button" class="tab-btn role-tab role-tch" role="tab" aria-selected="false" onclick="switchLoginTab('teacher')"><span class="role-ico">🧑‍🏫</span><span class="role-name">Öğretmen</span></button>
       </div>
 
       <div id="studentLoginForm">
@@ -1313,7 +1328,7 @@
       </div>
 
       <div id="teacherLoginForm" class="hidden">
-        <p class="login-hint">Mentör öğretmen ve Süper Admin hesapları için.</p>
+        <p class="login-hint">Öğretmenler ve yöneticiler (admin) kullanıcı adı ve şifreleriyle buradan giriş yapar.</p>
         <div style="margin-bottom:10px;">
           <label for="tchUsername">Kullanıcı Adı</label>
           <input id="tchUsername" autocomplete="username" placeholder="Kullanıcı adı" onkeydown="if(event.key==='Enter') loginTeacher()" />
@@ -1323,7 +1338,7 @@
           <input id="tchPassword" type="password" autocomplete="current-password" placeholder="Şifre" onkeydown="if(event.key==='Enter') loginTeacher()" />
         </div>
         <div class="row-actions">
-          <button type="button" class="primary" style="width:100%;" onclick="loginTeacher()">Giriş Yap</button>
+          <button type="button" class="primary" style="width:100%;" onclick="loginTeacher()">Öğretmen Girişi Yap</button>
         </div>
       </div>
 
@@ -7806,6 +7821,7 @@ notify pgrst, 'reload schema';`;
       btns[0].classList.toggle("active", mode === "student");
       btns[1].classList.toggle("active", mode === "parent");
       btns[2].classList.toggle("active", mode === "teacher");
+      btns.forEach(b => b.setAttribute("aria-selected", b.classList.contains("active") ? "true" : "false"));
       document.getElementById("studentLoginForm").classList.toggle("hidden", mode !== "student");
       document.getElementById("parentLoginForm").classList.toggle("hidden", mode !== "parent");
       document.getElementById("teacherLoginForm").classList.toggle("hidden", mode !== "teacher");
@@ -10002,17 +10018,37 @@ notify pgrst, 'reload schema';`;
       showNotice(`${stu.name} silindi.`);
     }
 
+    async function setTeacherAdmin(username, makeAdmin) {
+      if (!currentUser?.superAdmin) return showNotice("Bu işlemi yalnızca Süper Admin yapabilir.");
+      if (username === currentUser.username) return showNotice("Kendi yetkinizi buradan değiştiremezsiniz.");
+      const t = state.teachers.find(x => x.username === username);
+      if (!t) return;
+      const msg = makeAdmin
+        ? `${t.name} Süper Admin yapılsın mı?\n\nSınav tarihleri, öğrenci ekleme/güncelleme, hesap açma, raporlar ve tüm ödev alanlarında sizinle aynı yetkiye sahip olur. Değişiklik bir sonraki girişinde geçerli olur.`
+        : `${t.name} kullanıcısının Süper Admin yetkisi kaldırılsın mı? Normal öğretmen olarak devam eder.`;
+      if (!confirm(msg)) return;
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("profiles").update({ is_super_admin: makeAdmin }).eq("username", username).eq("role", "teacher");
+        if (error) return alert("Yetki değiştirilemedi: " + error.message);
+      }
+      t.superAdmin = makeAdmin;
+      saveState();
+      renderSuperAdminLists();
+      if (typeof renderBranchTeacherAdmin === "function") renderBranchTeacherAdmin();
+      showNotice(makeAdmin ? `${t.name} artık Süper Admin.` : `${t.name} artık normal öğretmen.`);
+    }
+
     function renderSuperAdminLists() {
       const tList = document.getElementById("superAdminTeacherList");
       if (tList) {
         tList.innerHTML = `
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Ad Soyad</th><th>Kullanıcı Adı</th><th>Yetki</th><th>Atanan Öğrenci</th></tr></thead>
+              <thead><tr><th>Ad Soyad</th><th>Kullanıcı Adı</th><th>Yetki</th><th>Atanan Öğrenci</th><th>Admin Yetkisi</th></tr></thead>
               <tbody>
                 ${state.teachers.map(t => {
                   const cnt = state.students.filter(s => s.mentorUsername === t.username).length;
-                  return `<tr><td><strong>${escapeHtml(t.name)}</strong></td><td>${escapeHtml(t.username)}</td><td>${t.superAdmin ? '<span class="pill pill-blue">Süper Admin</span>' : '<span class="pill pill-green">Öğretmen</span>'}</td><td>${cnt}</td></tr>`;
+                  return `<tr><td><strong>${escapeHtml(t.name)}</strong></td><td>${escapeHtml(t.username)}</td><td>${t.superAdmin ? '<span class="pill pill-blue">Süper Admin</span>' : '<span class="pill pill-green">Öğretmen</span>'}</td><td>${cnt}</td><td>${t.username === currentUser?.username ? '<small style="color:var(--muted);">Siz</small>' : (t.superAdmin ? `<button type="button" class="link-btn" style="color:var(--danger);" onclick="setTeacherAdmin('${escapeHtml(t.username)}', false)">Adminliği kaldır</button>` : `<button type="button" class="link-btn" onclick="setTeacherAdmin('${escapeHtml(t.username)}', true)">⭐ Admin yap</button>`)}</td></tr>`;
                 }).join("")}
               </tbody>
             </table>

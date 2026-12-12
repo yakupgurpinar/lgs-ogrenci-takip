@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ykp's Takip — yeni adrese yönlendiriliyor</title>
+  <meta name="robots" content="noindex" />
+  <link rel="canonical" href="https://yakupgurpinar.github.io/ykp-takip/" />
+  <script>
+    (function () {
+      var hedef = "https://yakupgurpinar.github.io/ykp-takip/";
+      var yol = location.pathname.replace(/^\/lgs-ogrenci-takip\/?/, "");
+      if (/^(index\.html)?$/.test(yol)) yol = "";
+      try { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (r) { r.forEach(function (x) { x.unregister(); }); }); } catch (e) {}
+      location.replace(hedef + yol + location.search + location.hash);
+    })();
+  </script>
+  <style>body{font-family:system-ui,sans-serif;background:#0f1b38;color:#e0f2fe;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{color:#67e8f9}</style>
+</head>
+<body>
+  <div>
+    <h1>Ykp's Takip taşındı</h1>
+    <p>Yeni adres: <a href="https://yakupgurpinar.github.io/ykp-takip/">yakupgurpinar.github.io/ykp-takip</a></p>
+    <p>Telefona eklediğiniz uygulamayı silip yeni adresten tekrar ekleyebilirsiniz.</p>
+  </div>
+</body>
+</html>

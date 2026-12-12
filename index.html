@@ -1120,6 +1120,25 @@
     .bulk-bar.on { border-style:solid; border-color:var(--primary); background:rgba(37,99,235,.06); }
     .bulk-bar select, .bulk-bar input { max-width:200px; min-height:34px; padding:4px 8px; font-size:0.82rem; }
     tr.row-sel td { background:rgba(37,99,235,.07); }
+    .an-grid { display:grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr); gap:12px; }
+    @media (max-width: 860px) { .an-grid { grid-template-columns: 1fr; } }
+    .an-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .an-row { display:grid; grid-template-columns: 110px 1fr 90px; gap:8px; align-items:center; font-size:0.84rem; margin:5px 0; }
+    .an-val { text-align:right; font-weight:700; } .an-val small { color:var(--muted); font-weight:500; }
+    .an-tip { margin-top:8px; font-size:0.82rem; background:var(--surface-2); border-radius:8px; padding:6px 8px; }
+    .sim { border:1px solid var(--border); border-radius:14px; padding:12px; background:linear-gradient(180deg, rgba(37,99,235,.05), transparent); }
+    .sim-head small { color:var(--muted); font-weight:500; }
+    .sim-score { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:6px 0 8px; font-size:0.82rem; color:var(--muted); }
+    .sim-big { font-size:2rem; font-weight:900; color:var(--primary); }
+    .sim-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+    .sim-in { display:flex; flex-direction:column; gap:3px; margin:0; font-size:0.8rem; font-weight:700; }
+    .sim-in small { color:var(--muted); font-weight:500; }
+    .sim-in input { min-height:34px; padding:4px 8px; }
+    .sim-target { display:flex; gap:8px; align-items:end; flex-wrap:wrap; margin-top:8px; }
+    .sim-target label { display:flex; flex-direction:column; gap:3px; margin:0; font-size:0.8rem; font-weight:700; }
+    .sim-target input { max-width:140px; min-height:34px; }
+    .sim-plan { margin-top:8px; padding:8px 10px; border-radius:10px; font-size:0.86rem; }
+    .sim-plan.ok { background:rgba(22,163,74,.08); } .sim-plan.bad { background:rgba(220,38,38,.08); }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -1304,6 +1323,7 @@
       <div id="detailMistakePhotosBox" class="info-box hidden" style="margin-top:10px; margin-bottom:0;"></div>
       <div id="detailReflectionBox" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
       <div id="detailHomeworkBox"></div>
+      <div id="detailScoreSim" style="margin-top:10px;"></div>
       <details class="panel" style="margin-top:10px;" open>
         <summary>🗓️ Haftalık Çalışma Planı</summary>
         <div class="panel-body"><div id="detailWeeklyPlanBox"></div></div>
@@ -1914,6 +1934,7 @@
               </div>
             </div>
             <div id="stuTargetGapSummary" class="info-box" style="margin-top:10px; margin-bottom:0;"></div>
+            <div id="stuScoreSim" style="margin-top:10px;"></div>
           </div>
 
           <div class="mentor-card">
@@ -2182,10 +2203,16 @@
         <details class="panel">
           <summary>📥 Excel (.xlsx) ile Toplu Deneme Yükleme &amp; Şablon İndirme</summary>
           <div class="panel-body">
-            <small class="muted" style="display:block; margin-bottom:8px;">Önce şablonu indirip doldurun, ardından dosyayı seçin. Yalnızca mentörü olduğunuz öğrencilerin satırları aktarılır.</small>
-            <div class="row-actions" style="margin-top:0;">
-              <button type="button" onclick="downloadSampleExcelTemplate()">LGS Örnek Excel Şablonu (.xlsx)</button>
-              <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="max-width:300px; margin-top:0;" onchange="importExamsFromExcel(event)" />
+            <small class="muted" style="display:block; margin-bottom:8px;">1) Deneme türünü ve sınıfı seçip öğrenci listesi hazır şablonu indirin ya da yayınevinin sonuç listesini (Excel/CSV) doğrudan kullanın. 2) Dosyayı seçin; aktarmadan önce önizleme gösterilir. Sütunlar "Türkçe D / Türkçe Y", "Mat Doğru / Mat Yanlış" gibi farklı biçimlerde olabilir; öğrenci numarası ya da ad soyad ile eşleştirilir. Yalnızca mentörü olduğunuz öğrencilerin satırları aktarılır.</small>
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items:end;">
+              <div><label for="examTplKind">Deneme türü</label><select id="examTplKind"><option value="LGS">LGS (8. sınıf)</option><option value="ORTA">Ortaokul (5–7)</option><option value="TYT">TYT (Lise / YKS)</option><option value="AYT-SAY">AYT Sayısal</option><option value="AYT-EA">AYT Eşit Ağırlık</option><option value="AYT-SOZ">AYT Sözel</option></select></div>
+              <div><label for="examTplBranch">Sınıf</label><select id="examTplBranch" onfocus="this.innerHTML = '<option value=&quot;&quot;>Tüm sınıflar</option>' + Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).map(b => '<option>' + escapeHtml(b) + '</option>').join('')"><option value="">Tüm sınıflar</option></select></div>
+              <div><button type="button" onclick="downloadExamTemplate()">⬇️ Şablonu indir</button></div>
+            </div>
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items:end; margin-top:8px;">
+              <div><label for="examImportName">Deneme adı <small style="color:var(--muted);">(dosyada yoksa)</small></label><input id="examImportName" placeholder="Örn: Özdebir LGS-3" /></div>
+              <div><label for="examImportDate">Tarih <small style="color:var(--muted);">(dosyada yoksa)</small></label><input id="examImportDate" type="date" /></div>
+              <div><label for="excelFileInput">Dosya</label><input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="importExamsFromExcel(event)" /></div>
             </div>
           </div>
         </details>
@@ -2193,6 +2220,10 @@
 
       <!-- ===== ÖĞRETMEN › RAPOR & TELEGRAM ===== -->
       <div id="teacherReportsWrapper" class="hidden">
+        <details class="card" id="classAnalysisPanel" ontoggle="if (this.open) renderClassAnalysis()">
+          <summary style="cursor:pointer; font-weight:800; color:var(--primary);">🔬 Sınıf Konu &amp; Ders Analizi <small style="font-weight:500; color:var(--muted);">Deneme ders başarısı ve ortak konu eksikleri; tek tıkla ödev</small></summary>
+          <div id="classAnalysisBox" style="margin-top:10px;"></div>
+        </details>
         <div id="teacherExportCenterCard" class="card export-center-card">
           <div class="section-head">
             <div>
@@ -6703,6 +6734,332 @@
       }
     }
 
+    // =========================================================
+    // AŞAMA 2: TOPLU DENEME AKTARIMI • SINIF ANALİZİ • PUAN SİMÜLATÖRÜ
+    // =========================================================
+
+    // ---------- (4) Deneme sonuçlarını Excel/CSV'den toplu alma ----------
+    const EXAM_SUBJECT_ALIASES = {
+      "Türkçe": ["türkçe", "turkce", "tr"], "Matematik": ["matematik", "mat"], "Fen Bilimleri": ["fen bilimleri", "fen"],
+      "İnkılap Tarihi": ["inkılap tarihi", "inkılap", "inkilap", "ink", "tc inkılap", "t c inkılap"], "Din Kültürü": ["din kültürü", "din kulturu", "din"],
+      "İngilizce": ["ingilizce", "ing", "yabancı dil", "yabanci dil"], "Sosyal Bilgiler": ["sosyal bilgiler", "sosyal", "sos"],
+      "TYT Türkçe": ["tyt türkçe", "türkçe", "turkce"], "TYT Sosyal": ["tyt sosyal", "sosyal bilimler", "sosyal"], "TYT Matematik": ["tyt matematik", "temel matematik", "matematik", "mat"],
+      "TYT Fen": ["tyt fen", "fen bilimleri", "fen"], "AYT Matematik": ["ayt matematik", "matematik", "mat"], "AYT Fizik": ["ayt fizik", "fizik"],
+      "AYT Kimya": ["ayt kimya", "kimya"], "AYT Biyoloji": ["ayt biyoloji", "biyoloji"], "AYT Edebiyat-Sosyal": ["ayt edebiyat sosyal", "edebiyat sosyal", "edebiyat", "türk dili ve edebiyatı"]
+    };
+    const EXAM_TEMPLATE_KINDS = {
+      LGS: { label: "LGS (8. sınıf)", track: "LGS", type: "LGS", field: "LGS" },
+      ORTA: { label: "Ortaokul (5–7) deneme", track: "ORTA", type: "LGS", field: "LGS" },
+      TYT: { label: "TYT (Lise / YKS)", track: "YKS", type: "TYT", field: "SAY" },
+      "AYT-SAY": { label: "AYT Sayısal", track: "YKS", type: "AYT", field: "SAY" },
+      "AYT-EA": { label: "AYT Eşit Ağırlık", track: "YKS", type: "AYT", field: "EA" },
+      "AYT-SOZ": { label: "AYT Sözel", track: "YKS", type: "AYT", field: "SOZ" }
+    };
+    let examImportPending = null;
+
+    function normHdr(h) {
+      return String(h || "").toLocaleLowerCase("tr-TR").replace(/[_\-\.\/\(\)]+/g, " ").replace(/\s+/g, " ").trim();
+    }
+    function examColumnMap(headers, key) {
+      // Ders için olası D / Y sütunlarını (önce tam, sonra "başlıyor" eşleşmesi) sırayla döndürür
+      const aliases = (EXAM_SUBJECT_ALIASES[key] || [key.toLocaleLowerCase("tr-TR")]).map(normHdr);
+      const out = { D: [], Y: [] };
+      const parsed = headers.map(h => { const m = normHdr(h).match(/^(.*?)\s*(d|doğru|dogru|y|yanlış|yanlis)$/); return m ? { h, name: m[1].trim(), kind: /^(d|doğru|dogru)$/.test(m[2]) ? "D" : "Y" } : null; }).filter(Boolean);
+      parsed.forEach(p => { if (p.name && aliases.includes(p.name)) out[p.kind].push(p.h); });
+      parsed.forEach(p => { if (p.name && !out[p.kind].includes(p.h) && aliases.some(a => a.length >= 3 && p.name.startsWith(a))) out[p.kind].push(p.h); });
+      return out;
+    }
+    function firstFilled(r, cols) { for (const c of cols) if (r[c] !== undefined && String(r[c]).trim() !== "") return r[c]; return ""; }
+
+    function downloadExamTemplate() {
+      if (!window.XLSX) return alert("Excel kütüphanesi yüklenemedi; internet bağlantınızı kontrol edin.");
+      const kindKey = document.getElementById("examTplKind")?.value || "LGS";
+      const k = EXAM_TEMPLATE_KINDS[kindKey];
+      const br = document.getElementById("examTplBranch")?.value || "";
+      const subs = getExamSubjectsForConfig(k.track === "YKS" && kindKey === "TYT" ? "YKS" : k.track, k.type, k.field);
+      const head = ["Öğrenci No", "Ad Soyad", "Şube", "Deneme Adı", "Tarih", "Oturum", ...subs.flatMap(s => [`${s.key} D`, `${s.key} Y`])];
+      const studs = state.students.filter(s => (!br || s.branch === br) && canTeacherEditStudent(s))
+        .filter(s => kindKey === "TYT" ? isYksFam(inferStudentTrack(s)) : (k.track === "YKS" ? inferStudentTrack(s) === "YKS" : inferStudentTrack(s) === k.track))
+        .sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      const rows = [head, ...studs.map(s => [s.studentNo || "", s.name, s.branch || "", "", todayStr(0), k.type, ...subs.flatMap(() => ["", ""])])];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = head.map((h, i) => ({ wch: i === 1 ? 24 : Math.max(8, String(h).length + 2) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Deneme");
+      XLSX.writeFile(wb, `Deneme_Sablonu_${kindKey}${br ? "_" + br : ""}.xlsx`);
+    }
+
+    function importExamsFromExcel(event) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!window.XLSX) { event.target.value = ""; return alert("Excel kütüphanesi yüklenemedi; internet bağlantınızı kontrol edin."); }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+          if (!rows.length) return alert("Dosyada satır bulunamadı.");
+          prepareExamImport(rows);
+        } catch (err) {
+          console.error(err);
+          alert("Dosya okunamadı. Excel (.xlsx) ya da CSV olduğundan emin olun.");
+        }
+        event.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function prepareExamImport(rows) {
+      const headers = Array.from(new Set(rows.flatMap(r => Object.keys(r || {}))));
+      const defName = (document.getElementById("examImportName")?.value || "").trim();
+      const defDate = document.getElementById("examImportDate")?.value || todayStr(0);
+      const pick = (r, names) => { for (const n of names) { const h = headers.find(x => normHdr(x) === normHdr(n)); if (h && String(r[h]).trim() !== "") return r[h]; } return ""; };
+      const items = rows.map((r, idx) => {
+        const no = String(pick(r, ["Öğrenci No", "No", "Numara", "Okul No", "Öğrenci Numarası"])).trim();
+        const nm = String(pick(r, ["Ad Soyad", "Adı Soyadı", "Öğrenci", "Öğrenci Adı", "Ad"])).trim();
+        if (!no && !nm) return null;
+        const stu = state.students.find(s => no && String(s.studentNo).trim() === no) || state.students.find(s => nm && trLow(s.name) === trLow(nm));
+        const base = { idx, no, nm, stu };
+        if (!stu) return { ...base, status: "nomatch" };
+        if (!canTeacherEditStudent(stu)) return { ...base, status: "noauth" };
+        const track = inferStudentTrack(stu);
+        const ses = String(pick(r, ["Oturum", "Tür", "Sınav Türü"]) || "").toLocaleUpperCase("tr-TR");
+        const examType = isYksFam(track) ? (ses.includes("AYT") ? "AYT" : "TYT") : "LGS";
+        const fieldType = track === "YKS" ? inferStudentFieldType(stu) : "LGS";
+        const subDefs = getExamSubjectsForConfig(track, examType, fieldType);
+        const subjectMap = {};
+        const warn = [];
+        let found = 0;
+        subDefs.forEach(s => {
+          const cm = examColumnMap(headers, s.key);
+          const dv = firstFilled(r, cm.D), yv = firstFilled(r, cm.Y);
+          if (dv !== "" || yv !== "") found++;
+          let c = Math.max(0, parseInt(dv, 10) || 0);
+          let w = Math.max(0, parseInt(yv, 10) || 0);
+          if (c > s.max) { warn.push(`${s.key}: doğru ${c} > ${s.max}`); c = s.max; }
+          if (c + w > s.max) { warn.push(`${s.key}: D+Y ${c + w} > ${s.max}`); w = s.max - c; }
+          subjectMap[s.key] = { correct: c, wrong: w };
+        });
+        if (!found) return { ...base, status: "nocols" };
+        let date = pick(r, ["Tarih", "Sınav Tarihi"]);
+        if (typeof date === "number") { const d = XLSX.SSF?.parse_date_code?.(date); date = d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : defDate; }
+        date = String(date || defDate).slice(0, 10);
+        if (/^\d{2}[.\/]\d{2}[.\/]\d{4}$/.test(date)) date = `${date.slice(6, 10)}-${date.slice(3, 5)}-${date.slice(0, 2)}`;
+        const name = String(pick(r, ["Deneme Adı", "Deneme", "Sınav Adı", "Sınav"]) || defName || "İçe Aktarılan Deneme").trim();
+        const puanRaw = pick(r, ["Puan", "LGS Puanı", "TYT Puanı"]);
+        const payload = buildExamPayload(stu, name, date, subjectMap, puanRaw !== "" && !Number.isNaN(Number(puanRaw)) ? Number(puanRaw) : null,
+          String(pick(r, ["Hata Etiketi"]) || "Genel Değerlendirme"), String(pick(r, ["Konu Notu", "Not"]) || ""), examType, fieldType);
+        return { ...base, status: "ok", payload, warn };
+      }).filter(Boolean);
+      examImportPending = items;
+      const ok = items.filter(i => i.status === "ok");
+      const lab = { nomatch: "Öğrenci bulunamadı", noauth: "Yetkiniz yok (mentör değilsiniz)", nocols: "Ders sütunu bulunamadı" };
+      const ov = hwDialog("📥 Deneme aktarımı — önizleme", `
+        <div class="ls-kpis"><span class="pill pill-green">Aktarılacak: ${ok.length}</span>${items.length - ok.length ? `<span class="pill pill-amber">Atlanacak: ${items.length - ok.length}</span>` : ""}${ok.some(i => i.warn.length) ? `<span class="pill pill-amber">Uyarılı: ${ok.filter(i => i.warn.length).length}</span>` : ""}</div>
+        <small style="color:var(--muted); display:block; margin-bottom:6px;">Netler kademeye göre hesaplandı (LGS/Ortaokul: 3 yanlış 1 doğruyu, TYT/AYT: 4 yanlış 1 doğruyu götürür). Aynı öğrenci + deneme adı + tarih zaten varsa güncellenir.</small>
+        <div class="table-wrap" style="max-height:52vh; overflow:auto;"><table class="ls-table"><thead><tr><th>Öğrenci</th><th>Deneme</th><th>Tür</th><th>Toplam net</th><th>Ders netleri</th><th>Durum</th></tr></thead><tbody>
+          ${items.map(i => i.status === "ok"
+            ? `<tr><td><b>${escapeHtml(i.stu.name)}</b> <small>${escapeHtml(i.stu.branch || "")}</small></td><td>${escapeHtml(i.payload.name)}<br><small>${escapeHtml(i.payload.date)}</small></td><td>${escapeHtml(i.payload.examType)}</td><td><b>${i.payload.net.toFixed(2)}</b></td>
+                <td style="font-size:0.74rem;">${Object.entries(i.payload.subjects).map(([k, v]) => `${escapeHtml(k.replace(/^(TYT|AYT) /, ""))} ${Number(v.net).toFixed(1)}`).join(" • ")}</td>
+                <td>${i.warn.length ? `<span class="ls-no" title="${escapeHtml(i.warn.join("; "))}">⚠️ düzeltildi</span>` : `<span class="ls-ok">✔</span>`}</td></tr>`
+            : `<tr style="opacity:.6;"><td>${escapeHtml(i.nm || i.no)}</td><td colspan="4"></td><td><span class="ls-no">${lab[i.status]}</span></td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="row-actions"><button type="button" class="primary" onclick="commitExamImport()" ${ok.length ? "" : "disabled"}>✅ ${ok.length} denemeyi aktar</button><button type="button" onclick="closeHwDialog()">Vazgeç</button></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "980px";
+    }
+
+    async function commitExamImport() {
+      const ok = (examImportPending || []).filter(i => i.status === "ok");
+      if (!ok.length) return;
+      const touched = [];
+      ok.forEach((i, n) => {
+        const exObj = { id: "ex_xl_" + Date.now() + "_" + n, ...i.payload };
+        const dupIdx = state.exams.findIndex(x => x.username === exObj.username && x.name === exObj.name && x.date === exObj.date && (x.examType || "LGS") === exObj.examType);
+        if (dupIdx >= 0) { exObj.id = state.exams[dupIdx].id; state.exams[dupIdx] = exObj; } else state.exams.push(exObj);
+        touched.push(exObj);
+      });
+      saveState();
+      closeHwDialog();
+      showNotice(`📥 ${touched.length} deneme aktarılıyor…`);
+      for (const ex of touched) await upsertExamToCloud(ex);
+      examImportPending = null;
+      renderDashboard();
+      showNotice(`✅ ${touched.length} deneme kaydı aktarıldı.`);
+    }
+
+    // ---------- (5) Sınıf geneli konu & ders analizi ----------
+    function analysisBranches() {
+      const brs = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean)));
+      if (currentUser?.superAdmin) return brs.sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      const mine = new Set(myTeachBranches());
+      state.students.filter(s => lowerU(s.mentorUsername) === lowerU(currentUser?.username)).forEach(s => mine.add(s.branch));
+      return brs.filter(b => mine.has(b)).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+    }
+
+    function renderClassAnalysis() {
+      const box = document.getElementById("classAnalysisBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      const brs = analysisBranches();
+      if (!brs.length) { box.innerHTML = `<div style="color:var(--muted);">Analiz için sınıfınız yok.</div>`; return; }
+      const cls = brs.includes(state.anBranch) ? state.anBranch : brs[0];
+      const studs = state.students.filter(s => s.branch === cls);
+      const track = studs[0] ? inferStudentTrack(studs[0]) : "LGS";
+      // Deneme: her öğrencinin son 3 denemesinin ders ortalaması (en yaygın tür)
+      const exams = studs.flatMap(s => studentExamsSorted(s).slice(0, 3).map(e => ({ s, e })));
+      const typeCount = {};
+      exams.forEach(({ e }) => { typeCount[e.examType || "LGS"] = (typeCount[e.examType || "LGS"] || 0) + 1; });
+      const type = Object.entries(typeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || (isYksFam(track) ? "TYT" : "LGS");
+      const subDefs = getExamSubjectsForConfig(track, type, "SAY");
+      const subStats = subDefs.map(sd => {
+        const vals = exams.filter(({ e }) => (e.examType || "LGS") === type && e.subjects?.[sd.key]).map(({ e }) => Number(e.subjects[sd.key].net) || 0);
+        const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+        return { key: sd.key, max: sd.max, avg, pct: avg === null ? null : Math.round(avg / sd.max * 100), n: vals.length };
+      }).sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
+      // Konu eksikleri (yanlış defteri)
+      const agg = {};
+      studs.forEach(s => (computeTopicWeakness(s) || []).forEach(w => {
+        const k = w.subject + "||" + w.topic;
+        const o = (agg[k] = agg[k] || { subject: w.subject, topic: w.topic, students: new Set(), wrong: 0, reasons: {} });
+        o.students.add(s.name); o.wrong += Number(w.wrong) || 0; o.reasons[w.mainReason] = (o.reasons[w.mainReason] || 0) + 1;
+      }));
+      const subjF = state.anSubject || "";
+      const topics = Object.values(agg).filter(t => !subjF || t.subject === subjF)
+        .sort((a, b) => b.students.size - a.students.size || b.wrong - a.wrong).slice(0, 15);
+      const subjList = Array.from(new Set(Object.values(agg).map(t => t.subject))).sort((a, b) => a.localeCompare(b, "tr"));
+      const color = p => p === null ? "#cbd5e1" : (p >= 70 ? "#16a34a" : (p >= 45 ? "#f59e0b" : "#dc2626"));
+      box.innerHTML = `
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items:end; margin-bottom:8px;">
+          <div><label for="anBranch">Sınıf</label><select id="anBranch" onchange="state.anBranch=this.value; renderClassAnalysis();">${brs.map(b => `<option ${b === cls ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
+          <div><label for="anSubject">Konu analizinde ders</label><select id="anSubject" onchange="state.anSubject=this.value; renderClassAnalysis();"><option value="">Tüm dersler</option>${subjList.map(x => `<option ${x === subjF ? "selected" : ""}>${escapeHtml(x)}</option>`).join("")}</select></div>
+        </div>
+        <div class="an-grid">
+          <div class="an-card">
+            <div class="hw-step-t">📊 Deneme ders başarısı <small>(${escapeHtml(cls)} • ${escapeHtml(type)} • öğrenci başına son 3 deneme)</small></div>
+            ${subStats.some(x => x.avg !== null) ? subStats.map(x => `<div class="an-row"><span class="an-lab">${escapeHtml(x.key.replace(/^(TYT|AYT) /, ""))}</span><div class="hw-rc-bar"><span style="width:${x.pct ?? 0}%; background:${color(x.pct)};"></span></div><span class="an-val">${x.avg === null ? "—" : `${x.avg.toFixed(1)}/${x.max} <small>%${x.pct}</small>`}</span></div>`).join("")
+              : `<div style="color:var(--muted); font-size:0.86rem;">Bu sınıfta deneme kaydı yok.</div>`}
+            ${subStats[0]?.avg !== null && subStats[0] ? `<div class="an-tip">💡 Sınıfın en zayıf dersi: <b>${escapeHtml(subStats[0].key.replace(/^(TYT|AYT) /, ""))}</b> (%${subStats[0].pct}). Tekrar planında önceliklendirin.</div>` : ""}
+          </div>
+          <div class="an-card">
+            <div class="hw-step-t">🎯 Ortak konu eksikleri <small>(yanlış defterinden, ${studs.length} öğrenci)</small></div>
+            ${topics.length ? `<table class="ls-table"><thead><tr><th>Konu</th><th>Öğrenci</th><th>Yanlış</th><th>En sık neden</th><th></th></tr></thead><tbody>
+              ${topics.map(t => { const reason = Object.entries(t.reasons).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+                return `<tr><td><b>${escapeHtml(t.topic)}</b><br><small style="color:var(--muted);">${escapeHtml(t.subject)}</small></td><td title="${escapeHtml([...t.students].join(", "))}">${t.students.size}/${studs.length}</td><td>${t.wrong}</td><td style="font-size:0.78rem;">${escapeHtml(reason)}</td>
+                  <td>${canTeachIn(t.subject, cls) ? `<button type="button" class="chip-btn" data-s="${escapeHtml(t.subject)}" data-t="${escapeHtml(t.topic)}" onclick="assignTopicToClass('${escapeHtml(cls)}', this.dataset.s, this.dataset.t)">📋 Ödev ver</button>` : ""}</td></tr>`; }).join("")}
+            </tbody></table>` : `<div style="color:var(--muted); font-size:0.86rem;">Öğrenciler yanlış defterine konu ekledikçe burada sınıfın ortak eksikleri listelenir.</div>`}
+          </div>
+        </div>`;
+    }
+
+    function assignTopicToClass(cls, subject, topic) {
+      const book = myBooks().find(b => b.subject === subject && !b.student_username && (!b.branch || b.branch === cls) && b.track === inferStudentTrack(state.students.find(s => s.branch === cls) || { branch: cls }));
+      switchSectionTab("homework");
+      switchHwSubTab(book ? "give" : "books");
+      if (!book) return showNotice(`${subject} için önce bir kaynak kitap ekleyin; sonra bu konudan ödev verebilirsiniz.`);
+      hwDraft.classes = new Set([cls]);
+      hwDraft.bookId = book.id;
+      hwDraft.units = new Set();
+      renderHomeworkForm();
+      pickWeakTopic(topic);
+      document.getElementById("hwFormWrap")?.scrollIntoView({ behavior: "smooth" });
+      showNotice(`📋 ${cls} • ${subject} • "${topic}" seçildi. Son günü belirleyip ödevi verin.`);
+    }
+
+    // ---------- (1) Puan / hedef simülatörü ----------
+    const SIM_COEF = {
+      LGS: { "Türkçe": 4, "Matematik": 4, "Fen Bilimleri": 4, "İnkılap Tarihi": 1, "Din Kültürü": 1, "İngilizce": 1 },
+      ORTA: { "Türkçe": 4, "Matematik": 4, "Fen Bilimleri": 4, "Sosyal Bilgiler": 1, "Din Kültürü": 1, "İngilizce": 1 },
+      TYT: { "TYT Türkçe": 3.3, "TYT Sosyal": 3.4, "TYT Matematik": 3.3, "TYT Fen": 3.4 }
+    };
+    function simKind(stu) {
+      const t = inferStudentTrack(stu);
+      return t === "ORTA" ? "ORTA" : (isYksFam(t) ? "TYT" : "LGS");
+    }
+    function simDefs(stu) {
+      const k = simKind(stu), t = inferStudentTrack(stu);
+      return getExamSubjectsForConfig(t, k === "TYT" ? "TYT" : "LGS", "SAY").map(s => ({ ...s, coef: SIM_COEF[k][s.key] || 1 }));
+    }
+    function simScore(kind, defs, nets) {
+      if (kind === "TYT") return Math.min(500, 100 + defs.reduce((a, d) => a + d.coef * (Number(nets[d.key]) || 0), 0));
+      const maxW = defs.reduce((a, d) => a + d.coef * d.max, 0) || 1;
+      const w = defs.reduce((a, d) => a + d.coef * (Number(nets[d.key]) || 0), 0);
+      return Math.min(500, 100 + w / maxW * 400);
+    }
+    function simBaseNets(stu, defs) {
+      const kind = simKind(stu);
+      const ex = studentExamsSorted(stu).filter(e => (e.examType || "LGS") === (kind === "TYT" ? "TYT" : "LGS")).slice(0, 3);
+      const out = {};
+      defs.forEach(d => { const v = ex.map(e => Number(e.subjects?.[d.key]?.net)).filter(x => !Number.isNaN(x)); out[d.key] = v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 4) / 4 : 0; });
+      return { nets: out, n: ex.length };
+    }
+    const simState = {};
+
+    function renderScoreSimulator(stu, boxId) {
+      const box = document.getElementById(boxId);
+      if (!box || !stu) return;
+      const defs = simDefs(stu), kind = simKind(stu);
+      const st = simState[boxId] && simState[boxId].u === stu.username ? simState[boxId] : (simState[boxId] = { u: stu.username, ...simBaseNets(stu, defs), target: Number(stu.targetScore) || 0 });
+      const score = simScore(kind, defs, st.nets);
+      const base = simBaseNets(stu, defs);
+      const baseScore = simScore(kind, defs, base.nets);
+      // Hedef için en verimli dağıtım (katsayı yüksek + boşluk büyük olan derse önce)
+      let plan = [], reach = null;
+      if (st.target > 0) {
+        const nets = { ...st.nets };
+        const order = defs.slice().sort((a, b) => b.coef - a.coef || (b.max - (nets[b.key] || 0)) - (a.max - (nets[a.key] || 0)));
+        let guard = 0;
+        while (simScore(kind, defs, nets) < st.target && guard++ < 2000) {
+          const d = order.find(x => (nets[x.key] || 0) + 0.25 <= x.max);
+          if (!d) break;
+          nets[d.key] = (nets[d.key] || 0) + 0.25;
+        }
+        reach = simScore(kind, defs, nets) >= st.target;
+        plan = defs.map(d => ({ key: d.key, plus: Math.round(((nets[d.key] || 0) - (st.nets[d.key] || 0)) * 4) / 4 })).filter(p => p.plus > 0);
+      }
+      const id = boxId;
+      box.innerHTML = `<div class="sim">
+        <div class="sim-head"><b>🎯 Puan & hedef simülatörü</b> <small>${kind === "TYT" ? "TYT ham puanı" : (kind === "ORTA" ? "deneme puanı" : "LGS puanı")} — yaklaşık tahmin</small></div>
+        <div class="sim-score"><span class="sim-big">${score.toFixed(1)}</span><span>${base.n ? `son ${base.n} deneme ortalamasına göre: <b>${baseScore.toFixed(1)}</b>` : "henüz deneme yok; netleri deneyerek görebilirsiniz"}</span></div>
+        <div class="sim-grid">${defs.map(d => `<label class="sim-in"><span>${escapeHtml(d.key.replace(/^TYT /, ""))} <small>×${d.coef} • en çok ${d.max}</small></span>
+          <input type="number" min="0" max="${d.max}" step="0.25" value="${st.nets[d.key] ?? 0}" data-k="${escapeHtml(d.key)}" oninput="simSet('${id}', this.dataset.k, this.value)" /></label>`).join("")}</div>
+        <div class="sim-target">
+          <label>Hedef puan <input type="number" min="100" max="500" step="1" value="${st.target || ""}" placeholder="örn. ${kind === "TYT" ? "380" : "450"}" onchange="simTarget('${id}', this.value)" /></label>
+          <button type="button" class="chip-btn" onclick="simReset('${id}')">↺ Ortalamaya dön</button>
+        </div>
+        ${st.target > 0 ? `<div class="sim-plan ${reach ? "ok" : "bad"}">${reach
+          ? (plan.length ? `Hedefe ulaşmak için yaklaşık <b>+${plan.reduce((a, p) => a + p.plus, 0).toFixed(2)} net</b> gerekiyor. En verimli dağıtım: ${plan.map(p => `<b>${escapeHtml(p.key.replace(/^TYT /, ""))} +${p.plus}</b>`).join(" • ")}` : `🎉 Bu netlerle hedefe ulaşılıyor.`)
+          : `Bu hedef, tüm derslerde tam net ile bile tahmini puanın üzerinde.`}
+          ${currentUser?.role === "student" && reach ? `<div style="margin-top:6px;"><button type="button" class="success" onclick="simSaveTarget('${id}')">🎯 Bunu hedefim yap (${(defs.reduce((a, d) => a + (st.nets[d.key] || 0), 0) + plan.reduce((a, p) => a + p.plus, 0)).toFixed(1)} net)</button></div>` : ""}
+        </div>` : ""}
+        <small style="color:var(--muted); display:block; margin-top:6px;">Tahmin, katsayılı netlerle yapılan yaklaşık bir hesaptır; resmî puan, sınavın ortalamasına ve standart sapmasına göre her yıl değişir. Hedef okulun taban puanını güncel tercih kılavuzundan kontrol edin.</small>
+      </div>`;
+      box.dataset.stu = stu.username;
+    }
+    function simStu(id) { const u = document.getElementById(id)?.dataset.stu; return state.students.find(s => s.username === u); }
+    function simSet(id, k, v) {
+      const st = simState[id]; if (!st) return;
+      st.nets[k] = Math.max(0, Number(v) || 0);
+      clearTimeout(st.t); st.t = setTimeout(() => { const a = document.activeElement?.dataset?.k; renderScoreSimulator(simStu(id), id); if (a) { const inp = document.querySelector(`#${id} input[data-k="${CSS.escape(a)}"]`); inp?.focus(); } }, 350);
+    }
+    function simTarget(id, v) { const st = simState[id]; if (!st) return; st.target = Math.max(0, Math.min(500, Number(v) || 0)); renderScoreSimulator(simStu(id), id); }
+    function simReset(id) { const stu = simStu(id); delete simState[id]; renderScoreSimulator(stu, id); }
+    function simSaveTarget(id) {
+      const stu = simStu(id), st = simState[id];
+      if (!stu || !st || currentUser?.role !== "student") return;
+      const defs = simDefs(stu), kind = simKind(stu);
+      const nets = { ...st.nets };
+      const order = defs.slice().sort((a, b) => b.coef - a.coef);
+      let guard = 0;
+      while (simScore(kind, defs, nets) < st.target && guard++ < 2000) { const d = order.find(x => (nets[x.key] || 0) + 0.25 <= x.max); if (!d) break; nets[d.key] += 0.25; }
+      const total = Math.round(defs.reduce((a, d) => a + (nets[d.key] || 0), 0) * 2) / 2;
+      const netInp = document.getElementById("stuTargetNetInput"), labInp = document.getElementById("stuTargetGoalLabel");
+      if (netInp) netInp.value = total;
+      if (labInp && !labInp.value.trim()) labInp.value = `${st.target} puan hedefi`;
+      stu.targetScore = st.target;
+      saveStudentSelfGrowth();
+    }
+
     function renderStudentTopicWeakness(stu) {
       const box = document.getElementById("stuTopicWeaknessBox");
       if (!box) return;
@@ -10952,6 +11309,7 @@ notify pgrst, 'reload schema';`;
         refreshMistakeTopicDatalist();
       }
       renderStudentMistakeReviewsTable(freshStu);
+      renderScoreSimulator(freshStu, "stuScoreSim");
     }
 
     function saveStudentSelfGrowth() {
@@ -12164,87 +12522,6 @@ notify pgrst, 'reload schema';`;
       XLSX.writeFile(wb, "lgs_deneme_sablonu.xlsx");
     }
 
-    function importExamsFromExcel(event) {
-      if (!currentUser || currentUser.role !== "teacher") return;
-      const file = event.target.files?.[0];
-      if (!file || !window.XLSX) return;
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: "array" });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(ws, { defval: 0 });
-          if (!rows.length) return alert("Excel dosyasında satır bulunamadı.");
-
-          let importedCount = 0;
-          let skippedUnauthorized = 0;
-          const touchedExams = [];
-
-          for (const r of rows) {
-            const stuNo = String(r["Öğrenci No"] ?? r["No"] ?? "").trim();
-            const stuName = String(r["Ad Soyad"] ?? r["Öğrenci"] ?? "").trim();
-            const stu = state.students.find(s =>
-              (stuNo && String(s.studentNo) === stuNo) ||
-              (stuName && s.name.toLowerCase() === stuName.toLowerCase())
-            );
-            if (!stu) continue;
-            if (!canTeacherEditStudent(stu)) {
-              skippedUnauthorized++;
-              continue;
-            }
-
-            const track = inferStudentTrack(stu);
-            const examType = isYksFam(track)
-              ? (String(r["Oturum"] || r["Tür"] || "TYT").toUpperCase().includes("AYT") ? "AYT" : "TYT")
-              : "LGS";
-            const fieldType = track === "YKS" ? inferStudentFieldType(stu) : "LGS";
-            const subDefs = getExamSubjectsForConfig(track, examType, fieldType);
-
-            const examName = String(r["Deneme Adı"] || r["Deneme"] || "İçe Aktarılan Deneme").trim();
-            const examDate = String(r["Tarih"] || todayStr(0)).slice(0, 10);
-            const errorTag = String(r["Hata Etiketi"] || "Genel Değerlendirme").trim();
-            const topicNote = String(r["Konu Notu"] || "").trim();
-
-            const subjectMap = {};
-            subDefs.forEach(s => {
-              const c = Math.max(0, Math.min(s.max, parseInt(r[`${s.key} D`] ?? r[`${s.key}_D`] ?? 0, 10) || 0));
-              const w = Math.max(0, Math.min(s.max - c, parseInt(r[`${s.key} Y`] ?? r[`${s.key}_Y`] ?? 0, 10) || 0));
-              subjectMap[s.key] = { correct: c, wrong: w };
-            });
-
-            const explicitPuan = r["Puan"] !== undefined && r["Puan"] !== "" && !Number.isNaN(Number(r["Puan"]))
-              ? Number(r["Puan"])
-              : null;
-
-            const payload = buildExamPayload(stu, examName, examDate, subjectMap, explicitPuan, errorTag, topicNote, examType, fieldType);
-            const exObj = { id: "ex_xl_" + Date.now() + "_" + importedCount, ...payload };
-
-            const dupIdx = state.exams.findIndex(x => x.username === exObj.username && x.name === exObj.name && x.date === exObj.date && (x.examType || "LGS") === exObj.examType);
-            if (dupIdx >= 0) {
-              exObj.id = state.exams[dupIdx].id;
-              state.exams[dupIdx] = exObj;
-            } else {
-              state.exams.push(exObj);
-            }
-            touchedExams.push(exObj);
-            importedCount++;
-          }
-
-          saveState();
-          for (const item of touchedExams) {
-            await upsertExamToCloud(item);
-          }
-          renderDashboard();
-          showNotice(`${importedCount} deneme kaydı aktarıldı${skippedUnauthorized ? ` (${skippedUnauthorized} kayıt mentör yetkisi nedeniyle atlandı)` : ""}.`);
-        } catch (err) {
-          console.error(err);
-          alert("Excel dosyası okunurken hata oluştu.");
-        }
-        event.target.value = "";
-      };
-      reader.readAsArrayBuffer(file);
-    }
 
     function exportExamReportExcel() {
       if (!window.XLSX) return alert("Excel dışa aktarma kütüphanesi yüklenemedi.");
@@ -12306,6 +12583,7 @@ notify pgrst, 'reload schema';`;
       const reflBox = document.getElementById("detailReflectionBox");
       const hwBox = document.getElementById("detailHomeworkBox");
       if (hwBox) hwBox.innerHTML = homeworkSummaryHtml(stu);
+      renderScoreSimulator(stu, "detailScoreSim");
       if (reflBox) reflBox.innerHTML = `<strong>🧠 Deneme Sonrası Öz-Analiz</strong><div style="margin-top:6px;">${reflectionInsightHtml(stu, true)}</div>`;
       wpWeekOffset.det = 0;
       renderWeeklyPlan(stu, "detailWeeklyPlanBox", "det", true);

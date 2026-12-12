@@ -5,12 +5,13 @@
 // yalnızca giriş yapmış ÖĞRETMEN / SÜPER ADMİN isteklerini kabul eder.
 //
 // İşlemler (body.action):
-//   create_user        → yeni öğrenci (her öğretmen) veya öğretmen (yalnızca Süper Admin) hesabı
+//   create_user        → yeni öğrenci veya öğretmen hesabı (yalnızca Süper Admin)
 //   reset_password     → öğrenci şifresi (mentör veya Süper Admin) / öğretmen şifresi (Süper Admin)
 //   delete_user        → hesabı ve öğrencinin tüm kayıtlarını siler (yalnızca Süper Admin)
 //   provision_missing  → hesabı olmayan tüm profillere hesap açar (yalnızca Süper Admin)
 //
 // Şifreler hiçbir yerde saklanmaz; yalnızca yanıt olarak bir kez döner.
+// Kademeler: ORTA (5–7), LGS (8), LISE (9–11), YKS (12 / mezun); grade = sınıf düzeyi (13 = mezun)
 // =====================================================================
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
@@ -55,6 +56,7 @@ type Profile = {
   field_type?: string | null;
   mentor_username?: string | null;
   is_super_admin?: boolean | null;
+  grade?: number | null;
   auth_id?: string | null;
   login_email?: string | null;
 };
@@ -137,8 +139,9 @@ Deno.serve(async (req) => {
           full_name: String(body.full_name ?? username),
           student_no: String(body.student_no ?? ""),
           branch: String(body.branch ?? ""),
-          track: body.track === "YKS" ? "YKS" : "LGS",
-          field_type: String(body.field_type ?? (body.track === "YKS" ? "SAY" : "LGS")),
+          track: ["ORTA", "LGS", "LISE", "YKS"].includes(String(body.track)) ? String(body.track) : "LGS",
+          field_type: body.track === "YKS" ? (["SAY", "EA", "SOZ"].includes(String(body.field_type)) ? String(body.field_type) : "SAY") : "LGS",
+          grade: Number.isInteger(Number(body.grade)) && Number(body.grade) >= 5 && Number(body.grade) <= 13 ? Number(body.grade) : null,
           mentor_username: String(body.mentor_username ?? me.username),
           is_super_admin: false,
         };

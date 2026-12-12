@@ -1,0 +1,3023 @@
+    // =========================================================
+    // SINIF BAZINDA DERS ÖĞRETMENİ (şube × ders → öğretmen)
+    // =========================================================
+    function lowerU(x) { return String(x || "").toLocaleLowerCase("tr-TR"); }
+
+    function classTeacherRows() {
+      if (!Array.isArray(state.classTeachers)) {
+        // Yerel/demo ya da ilk yükleme: öğretmen kayıtlarındaki ders × şube bilgisinden türet
+        const rows = [];
+        (state.teachers || []).forEach(t => (t.teachBranches || []).forEach(b => (t.subjects || []).forEach(s => {
+          if (!rows.some(r => r.branch === b && r.subject === s)) rows.push({ branch: b, subject: s, teacher_username: t.username });
+        })));
+        state.classTeachers = rows;
+      }
+      return state.classTeachers;
+    }
+    function teacherOf(branch, subject) {
+      return (classTeacherRows().find(r => r.branch === branch && r.subject === subject) || {}).teacher_username || "";
+    }
+    function myClassPairs() {
+      const u = lowerU(currentUser?.username);
+      return classTeacherRows().filter(r => lowerU(r.teacher_username) === u);
+    }
+    function mySubjectsList() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return ALL_SUBJECTS;
+      return Array.from(new Set(myClassPairs().map(r => r.subject)));
+    }
+    function myTeachBranches() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      return Array.from(new Set(myClassPairs().map(r => r.branch))).sort((a, b) => a.localeCompare(b, "tr"));
+    }
+    function canTeachIn(subject, branch) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      if (currentUser.superAdmin) return true;
+      return myClassPairs().some(r => r.subject === subject && r.branch === branch);
+    }
+    function teachesHw(h) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      if (currentUser.superAdmin) return true;
+      if (h.student_username) return canTeachIn(h.subject, state.students.find(s => s.username === h.student_username)?.branch);
+      if (h.branch) return canTeachIn(h.subject, h.branch);
+      return false;
+    }
+    function teachesHwAny(h) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      return Boolean(currentUser.superAdmin || teachesHw(h) || hwAudience(h).some(s => canTeachIn(h.subject, s.branch)));
+    }
+    function hwCanCheckStudent(h, s) {
+      if (!currentUser || currentUser.role !== "teacher") return false;
+      return Boolean(currentUser.superAdmin || canTeachIn(h.subject, s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+
+    function syncLocalTeacherSummary() {
+      (state.teachers || []).forEach(t => {
+        const mine = classTeacherRows().filter(r => lowerU(r.teacher_username) === lowerU(t.username));
+        t.subjects = Array.from(new Set(mine.map(r => r.subject)));
+        t.teachBranches = Array.from(new Set(mine.map(r => r.branch)));
+      });
+    }
+
+    function allClassBranches() {
+      return Array.from(new Set([...(state.branches || []), ...state.students.map(s => s.branch)].filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+    }
+    function branchTrack(br) {
+      const s = state.students.find(x => x.branch === br);
+      return s ? inferStudentTrack(s) : inferStudentTrack({ branch: br });
+    }
+
+    // ---------- Süper Admin: sınıf × ders öğretmen tablosu ----------
+    function renderBranchTeacherAdmin() {
+      const box = document.getElementById("branchTeacherBox");
+      if (!box || !currentUser?.superAdmin) return;
+      const track = TRACKS.includes(state.ctTrack) ? state.ctTrack : "LGS";
+      const brs = allClassBranches().filter(b => branchTrack(b) === track);
+      const subs = getDailySubjectsForTrack(track);
+      const teachers = state.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+      const empty = brs.reduce((a, b) => a + subs.filter(s => !teacherOf(b, s)).length, 0);
+      const tName = u => (state.teachers.find(t => lowerU(t.username) === lowerU(u)) || {}).name || u;
+      const summary = teachers.map(t => {
+        const mine = classTeacherRows().filter(r => lowerU(r.teacher_username) === lowerU(t.username));
+        if (!mine.length) return `<div class="ct-sum-row"><b>${escapeHtml(t.name)}</b> <span style="color:var(--muted);">— atama yok</span></div>`;
+        const bySub = {};
+        mine.forEach(r => (bySub[r.subject] = bySub[r.subject] || []).push(r.branch));
+        return `<div class="ct-sum-row"><b>${escapeHtml(t.name)}</b> — ${Object.entries(bySub).map(([s, b]) => `${escapeHtml(s)} <small>(${escapeHtml(b.sort((x, y) => x.localeCompare(y, "tr", { numeric: true })).join(", "))})</small>`).join(" • ")}</div>`;
+      }).join("");
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Her sınıfın her dersine ayrı öğretmen seçin. Öğretmen yalnızca atandığı sınıfta o dersin kitabını kullanıp ödev verebilir, kontrol edebilir ve o sınıfın netlerini görür. Bir ders bütün kademelere tek öğretmene bağlanmaz. Mentörlük ayrıca öğrenci kaydından belirlenir.</small>
+        <div class="chip-row" style="margin-bottom:8px;">
+          ${TRACKS.map(t => `<button type="button" class="chip-btn ${t === track ? "hw-tab-on" : ""}" onclick="state.ctTrack='${t}'; renderBranchTeacherAdmin();">${trackShort(t)} sınıfları <small>${allClassBranches().filter(b => branchTrack(b) === t).length}</small></button>`).join("")}
+          ${empty ? `<span class="pill pill-amber" style="align-self:center;">${empty} boş atama</span>` : (brs.length ? `<span class="pill pill-green" style="align-self:center;">Tüm dersler atanmış ✔</span>` : "")}
+        </div>
+        ${brs.length ? `<div class="g-wrap"><table class="ct-table">
+          <thead><tr><th class="g-sticky">Sınıf</th>${subs.map(s => `<th>${escapeHtml(s)}</th>`).join("")}</tr></thead>
+          <tbody>${brs.map(b => `<tr><th class="g-sticky">${escapeHtml(b)} <small>${state.students.filter(s => s.branch === b).length} öğr.</small></th>${subs.map(s => { const cur = teacherOf(b, s);
+            return `<td class="${cur ? "" : "ct-empty"}"><select aria-label="${escapeHtml(b + " " + s)} öğretmeni" data-b="${escapeHtml(b)}" data-s="${escapeHtml(s)}" onchange="setClassTeacher(this.dataset.b, this.dataset.s, this.value)">
+              <option value="">—</option>${teachers.map(t => `<option value="${escapeHtml(t.username)}" ${lowerU(t.username) === lowerU(cur) ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}
+              ${cur && !teachers.some(t => lowerU(t.username) === lowerU(cur)) ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(tName(cur))}</option>` : ""}
+            </select></td>`; }).join("")}</tr>`).join("")}</tbody>
+        </table></div>` : `<div style="color:var(--muted);">${track} sınıfı yok.</div>`}
+        <div class="ct-sum"><div class="hw-step-t" style="margin-bottom:4px;">Öğretmenlere göre özet</div>${summary}</div>`;
+    }
+
+    async function setClassTeacher(branch, subject, username) {
+      if (!currentUser?.superAdmin) return;
+      if (usingCloudData()) {
+        const q = username
+          ? supaClient.from("class_teachers").upsert({ branch, subject, teacher_username: username }, { onConflict: "branch,subject" })
+          : supaClient.from("class_teachers").delete().eq("branch", branch).eq("subject", subject);
+        const { error } = await q;
+        if (error) { alert("Kaydedilemedi: " + error.message); return renderBranchTeacherAdmin(); }
+      }
+      const rows = classTeacherRows().filter(r => !(r.branch === branch && r.subject === subject));
+      if (username) rows.push({ branch, subject, teacher_username: username });
+      state.classTeachers = rows;
+      syncLocalTeacherSummary();
+      saveState();
+      renderBranchTeacherAdmin();
+      const t = state.teachers.find(x => x.username === username);
+      showNotice(`${branch} • ${subject}: ${username ? (t?.name || username) : "atama kaldırıldı"}`);
+    }
+
+    // =========================================================
+    // KVKK • KULLANIM REHBERİ • TELEGRAM/KVKK DURUMU • SİSTEM DURUMU • YEDEK PROVASI
+    // =========================================================
+    const KVKK_VERSION = "2026-12";
+    const CRON_LABELS = {
+      "telegram-risk-kontrol": "Risk uyarıları (mentöre)",
+      "telegram-odev-takip": "Ödev hatırlatmaları ve kontrol özeti",
+      "telegram-ilk-hatirlatma": "Kayıt girmeyenlere ilk hatırlatma",
+      "telegram-ogretmen-ara-rapor": "Öğretmen ara raporu",
+      "telegram-aksam-bildirimi": "Akşam veli/öğrenci bildirimi",
+      "telegram-ogretmen-gun-sonu": "Öğretmen gün sonu raporu",
+      "haftalik-yedek": "Haftalık otomatik yedek",
+      "odev-sablonlari": "Tekrarlanan ödevleri oluşturma",
+      "odev-foto-temizligi": "60 günlük fotoğraf temizliği"
+    };
+
+    function kvkkTextHtml() {
+      return `
+        <p><b>Veri sorumlusu:</b> Yakup Gürpınar (LGS &amp; YKS Takip Sistemi). Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) 10. maddesi uyarınca sizi bilgilendirmek için hazırlanmıştır.</p>
+        <p><b>İşlenen veriler:</b> Öğrencinin adı soyadı, okul numarası, şubesi ve kademesi; günlük soru sayıları, deneme sonuçları, konu eksikleri ve yanlış soru kayıtları; kitap ödevlerinin durumu, doğru/yanlış sayıları ve öğrencinin yüklediği ödev fotoğrafları; öğretmen notları; veli ve öğrencinin Telegram'a bağlanması hâlinde Telegram sohbet kimliği.</p>
+        <p><b>Amaç:</b> Öğrencinin çalışmasını ve ödevlerini takip etmek, öğretmen–öğrenci–veli arasında bilgilendirme ve hatırlatma yapmak, rehberlik ve veli görüşmesi raporları hazırlamak.</p>
+        <p><b>Hukuki sebep:</b> Eğitim ve rehberlik hizmetinin yürütülmesi için veri sorumlusunun meşru menfaati (KVKK m. 5/2-f). Ödev fotoğrafları ve Telegram bildirimleri ise yalnızca <b>açık rızanız</b> ile işlenir (KVKK m. 5/1); rızanızı her zaman geri alabilirsiniz.</p>
+        <p><b>Aktarım:</b> Veriler, sistemin altyapısını sağlayan Supabase (veritabanı ve dosya depolama; sunucuları yurt dışında olabilir) ve bildirimler için Telegram üzerinden işlenir. Yurt dışına aktarım açık rızanıza dayanır. Veriler reklam ya da ticari amaçla üçüncü kişilerle paylaşılmaz.</p>
+        <p><b>Saklama süresi:</b> Ödev fotoğrafları ödevin son gününden <b>60 gün sonra otomatik silinir</b>. Diğer kayıtlar öğrencinin takip süresi boyunca ve sonrasında en fazla 1 yıl saklanır, ardından silinir.</p>
+        <p><b>Haklarınız (KVKK m. 11):</b> Verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme, itiraz etme ve zararın giderilmesini talep etme haklarınız vardır. Başvurularınızı öğretmeninize ya da veri sorumlusuna iletebilirsiniz.</p>
+        <p style="color:var(--muted); font-size:0.78rem;">Sürüm ${KVKK_VERSION}</p>`;
+    }
+
+    function openKvkkText() {
+      const ov = hwDialog("🔒 KVKK Aydınlatma Metni", `<div class="kvkk-text">${kvkkTextHtml()}</div>
+        ${currentUser && currentUser.role !== "teacher" ? `<div class="row-actions"><button type="button" class="chip-btn" onclick="closeHwDialog(); maybeAskConsent(true);">Onaylarımı güncelle</button></div>` : ""}`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+    }
+
+    function consentRow(username, role) {
+      return (state.consents || []).find(c => c.username === username && c.role === role && c.version === KVKK_VERSION) || null;
+    }
+    function photoConsentOk(username) {
+      return (state.consents || []).some(c => c.username === username && c.version === KVKK_VERSION && c.photo_ok);
+    }
+
+    async function loadConsents() {
+      if (!usingCloudData() || !currentUser) return;
+      try {
+        let q = supaClient.from("consents").select("*").eq("version", KVKK_VERSION).limit(5000);
+        if (currentUser.role !== "teacher") {
+          const stu = currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+          if (!stu) return;
+          q = q.eq("username", stu.username);
+        }
+        const { data, error } = await q;
+        if (!error) { state.consents = data || []; saveState(); }
+      } catch (err) { console.error("consents", err); }
+    }
+
+    function consentSubject() {
+      if (!currentUser || currentUser.role === "teacher") return null;
+      const stu = currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+      return stu ? { stu, role: currentUser.role === "parent" ? "parent" : "student" } : null;
+    }
+
+    function maybeAskConsent(force = false) {
+      const cs = consentSubject();
+      if (!cs) return;
+      const cur = consentRow(cs.stu.username, cs.role);
+      if (cur && !force) return;
+      const isParent = cs.role === "parent";
+      const ov = hwDialog("🔒 Kişisel verilerin korunması", `
+        <div style="font-size:0.86rem; margin-bottom:8px;">${isParent ? `Sayın veli, ${escapeHtml(cs.stu.name)} için` : "Sevgili öğrenci,"} sistemi kullanmaya devam etmeden önce lütfen aydınlatma metnini okuyun.</div>
+        <div class="kvkk-text kvkk-scroll">${kvkkTextHtml()}</div>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkRead" ${cur ? "checked" : ""} /> <span>Aydınlatma metnini okudum ve anladım. <b>(zorunlu)</b></span></label>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkPhoto" ${cur?.photo_ok ? "checked" : ""} /> <span>Ödev fotoğraflarının yüklenmesine ve öğretmen${isParent ? "" : "im"} ile velinin görmesine açık rıza veriyorum. <small>(isteğe bağlı — vermezseniz fotoğraf yüklenemez, ödev yine işaretlenebilir)</small></span></label>
+        <label class="kvkk-check"><input type="checkbox" id="kvkkNotify" ${cur?.notify_ok ? "checked" : ""} /> <span>Telegram bildirimleri ve yurt dışında barındırılan altyapı (Supabase, Telegram) üzerinden verilerin işlenmesine açık rıza veriyorum. <small>(isteğe bağlı)</small></span></label>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveConsent()">Kaydet ve devam et</button>
+          ${cur ? `<button type="button" onclick="closeHwDialog()">Vazgeç</button>` : `<button type="button" onclick="closeHwDialog(); logout();">Çıkış yap</button>`}
+        </div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+      if (!cur) {
+        // İlk onay verilmeden kapatılamaz
+        ov.querySelector(".hw-dlg-head button")?.remove();
+        ov.replaceWith(ov.cloneNode(true));
+      }
+    }
+
+    async function saveConsent() {
+      const cs = consentSubject();
+      if (!cs) return;
+      if (!document.getElementById("kvkkRead")?.checked) return alert("Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.");
+      const row = {
+        username: cs.stu.username, role: cs.role, version: KVKK_VERSION,
+        photo_ok: Boolean(document.getElementById("kvkkPhoto")?.checked),
+        notify_ok: Boolean(document.getElementById("kvkkNotify")?.checked),
+        accepted_at: new Date().toISOString()
+      };
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("consents").upsert(row, { onConflict: "username,role,version" });
+        if (error) return alert("Onay kaydedilemedi: " + error.message);
+      }
+      state.consents = [...(state.consents || []).filter(c => !(c.username === row.username && c.role === row.role && c.version === row.version)), row];
+      saveState();
+      closeHwDialog();
+      if (currentUser.role === "student") renderStudentHomework();
+      showNotice("Teşekkürler, tercihiniz kaydedildi.");
+    }
+
+    // ---------- Kullanım rehberi ----------
+    const HELP_GUIDES = {
+      student: { title: "🎒 Öğrenci", items: [
+        ["Her akşam kaydını gir", "Giriş sekmesinde o gün çözdüğün soru sayılarını ders ders yaz ve kaydet. Öğretmenin anında görür."],
+        ["Ödevlerin", "Ödev sekmesinde kitap ödevlerin ders ders listelenir. Bitirince sayfanın fotoğrafını ekle (📷) ya da kutucuğu işaretle; istersen doğru/yanlış sayını yaz."],
+        ["Telafi ödevi", "Öğretmen eksik ya da yapılmamış ödev için sana özel \"Telafi\" ödevi verebilir; aynı yerden yaparsın."],
+        ["Takıldığın yer", "Takıldığın soruyu \"Takıldım\" kutusuyla öğretmenine iletebilirsin."],
+        ["Telegram", "Panelindeki \"Telegram'a Bağlan\" düğmesine bas, açılan Telegram'da Başlat'a dokun. Ödev ve kayıt hatırlatmaları gelir."]
+      ]},
+      parent: { title: "👪 Veli", items: [
+        ["Giriş", "Veli sekmesinden çocuğunuzun öğrenci numarası ve şifresiyle girersiniz."],
+        ["Ödev kontrolü", "Kitap ödevleri bölümünde çocuğunuzun eklediği fotoğrafı açıp \"Fotoğrafı gördüm, onaylıyorum\" düğmesine basın. Fotoğraf yoksa defterine bakıp \"Veli olarak kontrol ettim\"i kullanın. Öğretmen onayınızı görür."],
+        ["Hatırlatmalar", "Teslimden 2 gün önce ve bir önceki akşam 20:30'da Telegram'dan hatırlatma gelir."],
+        ["Telegram'a bağlanma", "1) Panelde \"Telegram'a Bağlan\" düğmesine basın. 2) Açılan Telegram'da \"Başlat\"a dokunun. 3) \"Bağlandınız\" mesajını görünce işlem tamamdır. Telegram yüklü değilse önce uygulamayı kurun."],
+        ["Karne ve rapor", "Ödev karnesinde ders ders ödev yapma oranını görürsünüz."]
+      ]},
+      teacher: { title: "🧑‍🏫 Öğretmen", items: [
+        ["Sınıflarınız", "Hangi sınıfta hangi derse girdiğinizi Süper Admin belirler (Sınıf Ders Öğretmenleri). Yalnızca atandığınız sınıfta ödev verip kontrol edebilirsiniz."],
+        ["Ödev ver", "Ödev Planı › Ödev Ver: sınıf → kitap → ünite → son gün. 🎯 sınıfın zayıf konularını, takvim şeridi o günkü ödev yükünü gösterir. \"Her hafta tekrarla\" ile şablon kurabilirsiniz."],
+        ["Kontrol et", "Kontrol Et › Sınıf listesi: hücreye dokundukça ? → ✔ → ½ → ✘. ⚡ \"yaptım\" diyenleri tam sayar. 📷 öğrencinin fotoğrafını açar. Telefonda Ödev ödev görünümünde satırı sağa/sola kaydırabilirsiniz."],
+        ["Telafi ve notlar", "Eksik/Yapmadı olanlara 🔁 ile telafi ödevi verin; hazır notlarla hızlı not düşün."],
+        ["Takip", "Takip sekmesinde üst üste ödev yapmayanlar ve şube karşılaştırması bulunur. Sınıf listesini Excel'e aktarabilir ya da yazdırabilirsiniz."],
+        ["Telegram & KVKK durumu", "Kullanıcı & Ayarlar sekmesindeki tablo, öğrencilerinizin ve velilerinin Telegram'a bağlanıp bağlanmadığını ve KVKK onayını gösterir; eksiklere hatırlatma metni kopyalayabilirsiniz."]
+      ]}
+    };
+
+    function openHelpGuide(which) {
+      const role = which || (currentUser?.role === "teacher" ? "teacher" : (currentUser?.role || "all"));
+      const keys = role === "all" ? ["student", "parent", "teacher"] : [role];
+      const ov = hwDialog("❓ Nasıl kullanılır?", `
+        ${role === "all" ? "" : `<div class="chip-row" style="margin-bottom:8px;">${["student", "parent", "teacher"].map(k => `<button type="button" class="chip-btn ${k === role ? "hw-tab-on" : ""}" onclick="openHelpGuide('${k}')">${HELP_GUIDES[k].title}</button>`).join("")}</div>`}
+        ${keys.map(k => `<div class="help-block"><h4>${HELP_GUIDES[k].title}</h4><ol>${HELP_GUIDES[k].items.map(([t, d]) => `<li><b>${escapeHtml(t)}:</b> ${escapeHtml(d)}</li>`).join("")}</ol></div>`).join("")}
+        <div class="row-actions"><button type="button" class="chip-btn" onclick="openKvkkText()">🔒 KVKK Aydınlatma Metni</button></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "680px";
+    }
+
+    // ---------- Telegram & KVKK durumu (öğretmen) ----------
+    function linkScopeStudents() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return state.students.slice();
+      const mine = new Set(myTeachBranches());
+      return state.students.filter(s => mine.has(s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+
+    function renderLinkStatusPanel() {
+      const box = document.getElementById("linkStatusBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      const links = (typeof tgState !== "undefined" && tgState.links) || [];
+      const has = (u, r) => links.some(l => l.username === u && l.role === r && l.active !== false);
+      const onlyMissing = Boolean(state.linkOnlyMissing);
+      const br = state.linkBranch || "";
+      let studs = linkScopeStudents().sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      const branches = Array.from(new Set(studs.map(s => s.branch).filter(Boolean)));
+      if (br) studs = studs.filter(s => s.branch === br);
+      const rows = studs.map(s => ({ s, st: has(s.username, "student"), pt: has(s.username, "parent"), sk: consentRow(s.username, "student"), pk: consentRow(s.username, "parent") }));
+      const miss = r => !r.st || !r.pt || !r.sk || !r.pk;
+      const shown = onlyMissing ? rows.filter(miss) : rows;
+      const cnt = k => rows.filter(r => r[k]).length;
+      const ok = v => v ? `<span class="ls-ok">✔</span>` : `<span class="ls-no">✘</span>`;
+      const kv = c => c ? `<span class="ls-ok" title="${escapeHtml(fmtDateTimeTr(c.accepted_at))}">✔</span>${c.photo_ok ? " 📷" : ""}` : `<span class="ls-no">✘</span>`;
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Hatırlatmaların ulaşması için öğrencinin ve velinin Telegram'a bağlı olması gerekir. 📷: ödev fotoğrafı için açık rıza verildi.${usingCloudData() ? "" : " (Yerel modda Telegram bağlantısı görünmez.)"}</small>
+        <div class="ls-kpis">
+          <span class="pill ${cnt("st") === rows.length ? "pill-green" : "pill-amber"}">Öğrenci bildirim ${cnt("st")}/${rows.length}</span>
+          <span class="pill ${cnt("pt") === rows.length ? "pill-green" : "pill-amber"}">Veli bildirim ${cnt("pt")}/${rows.length}</span>
+          <span class="pill ${cnt("sk") === rows.length ? "pill-green" : "pill-amber"}">Öğrenci KVKK ${cnt("sk")}/${rows.length}</span>
+          <span class="pill ${cnt("pk") === rows.length ? "pill-green" : "pill-amber"}">Veli KVKK ${cnt("pk")}/${rows.length}</span>
+        </div>
+        <div class="row-actions" style="margin-top:6px;">
+          ${branches.length > 1 ? `<select style="max-width:160px;" onchange="state.linkBranch=this.value; renderLinkStatusPanel();"><option value="">Tüm sınıflar</option>${branches.map(b => `<option ${b === br ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>` : ""}
+          <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;"><input type="checkbox" style="width:auto; min-height:0;" ${onlyMissing ? "checked" : ""} onchange="state.linkOnlyMissing=this.checked; renderLinkStatusPanel();" /> Yalnızca eksikler</label>
+          <button type="button" class="chip-btn" onclick="copyLinkReminder()">📋 Eksiklere hatırlatma metnini kopyala</button>
+        </div>
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>Öğrenci</th><th>Şube</th><th>Öğrenci bildirim<br/><small>Telegram / 📱</small></th><th>Veli bildirim<br/><small>Telegram / 📱</small></th><th>Öğrenci KVKK</th><th>Veli KVKK</th></tr></thead>
+          <tbody>${shown.map(r => `<tr><td><b>${escapeHtml(r.s.name)}</b> <small style="color:var(--muted);">${escapeHtml(r.s.studentNo || "")}</small></td><td>${escapeHtml(r.s.branch || "")}</td><td>${ok(r.st)}</td><td>${ok(r.pt)}</td><td>${kv(r.sk)}</td><td>${kv(r.pk)}</td></tr>`).join("") || `<tr><td colspan="6" style="color:var(--muted);">${onlyMissing ? "Eksik yok 👏" : "Öğrenci yok."}</td></tr>`}</tbody>
+        </table></div>`;
+    }
+
+    async function copyLinkReminder() {
+      const links = (typeof tgState !== "undefined" && tgState.links) || [];
+      const has = (u, r) => links.some(l => l.username === u && l.role === r && l.active !== false);
+      const studs = linkScopeStudents().filter(s => !state.linkBranch || s.branch === state.linkBranch);
+      const missParent = studs.filter(s => !has(s.username, "parent") || !consentRow(s.username, "parent"));
+      if (!missParent.length) return showNotice("Tüm veliler bağlı ve onaylı 👏");
+      const text = `Sayın veliler,\n\nÖğrencimizin ödev ve çalışma takibi için LGS & YKS Takip Sistemi'ne veli girişi yaparak (öğrenci numarası ve şifresiyle) KVKK onayını vermenizi ve "Telegram'a Bağlan" düğmesiyle bildirimleri açmanızı rica ederim. Böylece ödev hatırlatmaları ve öğretmen kontrolleri size anında ulaşır.\n\nAdres: ${location.origin + location.pathname}\n\nHenüz tamamlamayan öğrencilerimiz: ${missParent.map(s => s.name).join(", ")}\n\nTeşekkürler.`;
+      try { await navigator.clipboard.writeText(text); showNotice(`📋 ${missParent.length} öğrenci için hatırlatma metni kopyalandı; WhatsApp grubuna yapıştırabilirsiniz.`); }
+      catch (_) { hwDialog("📋 Hatırlatma metni", `<textarea style="width:100%; min-height:220px;">${escapeHtml(text)}</textarea>`); }
+    }
+
+    // ---------- Sistem durumu (Süper Admin) ----------
+    function cronToTr(expr) {
+      const m = String(expr || "").match(/^(\d+)\s+(\d+)\s+\*\s+\*\s+(\*|\d)$/);
+      if (!m) return expr || "";
+      const h = (Number(m[2]) + 3) % 24;
+      const day = m[3] === "*" ? "her gün" : ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"][(Number(m[3]) + (Number(m[2]) + 3 >= 24 ? 1 : 0)) % 7];
+      return `${day} ${String(h).padStart(2, "0")}:${String(m[1]).padStart(2, "0")}`;
+    }
+
+    async function renderSystemStatus() {
+      const box = document.getElementById("systemStatusBox");
+      if (!box || !currentUser?.superAdmin) return;
+      if (!usingCloudData()) { box.innerHTML = `<div class="info-box" style="margin:0;">Sistem durumu güvenli girişte (Supabase) görünür.</div>`; return; }
+      box.innerHTML = `<div style="color:var(--muted);">Durum okunuyor…</div>`;
+      const { data, error } = await supaClient.rpc("admin_system_status");
+      if (error) { box.innerHTML = `<div class="alert-box">Durum okunamadı: ${escapeHtml(error.message)}</div>`; return; }
+      const d = data || {};
+      const jobs = d.jobs || [];
+      const bad = jobs.filter(j => j.status === "failed" || j.fails_7d > 0).length;
+      const stale = j => j.last_start && (Date.now() - new Date(j.last_start).getTime()) > (String(j.schedule).match(/\*\s+\*\s+\d$/) ? 8 : 1.5) * 864e5;
+      box.innerHTML = `
+        <div class="ls-kpis">
+          <span class="pill ${bad ? "pill-red" : "pill-green"}">${bad ? `${bad} işte hata var` : "Gece işleri sorunsuz ✔"}</span>
+          <span class="pill ${d.bot_token_set && !d.bot_token_invalid ? "pill-green" : "pill-red"}" title="${d.telegram_last_ok ? "Son başarılı Telegram yanıtı: " + escapeHtml(fmtDateTimeTr(d.telegram_last_ok)) : ""}">Telegram bot anahtarı: ${!d.bot_token_set ? "YOK ✘" : (d.bot_token_invalid ? "GEÇERSİZ ✘ (Telegram reddediyor)" : "kayıtlı ve çalışıyor ✔")}</span>
+          <span class="pill ${d.http_errors_24h ? "pill-amber" : "pill-green"}">Son 24 saat gönderim: ${d.http_24h ?? "?"} • hata: ${d.http_errors_24h ?? "?"}</span>
+          <span class="pill ${d.last_backup && (Date.now() - new Date(d.last_backup).getTime()) < 8 * 864e5 ? "pill-green" : "pill-amber"}">Son yedek: ${d.last_backup ? escapeHtml(fmtDateTimeTr(d.last_backup)) : "yok"}</span>
+        </div>
+        ${d.bot_token_invalid ? `<div class="alert-box" style="margin:6px 0;">⚠️ Telegram bot anahtarı geçersiz: bildirimler gönderilemiyor ve "Telegram'a Bağlan" çalışmıyor. Aşağıdaki "Telegram bot anahtarını yenileme" adımlarıyla yeni anahtarı Vault'a girin.</div>` : ""}
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>İş</th><th>Zaman (TSİ)</th><th>Son çalışma</th><th>Durum</th><th>7 gün hata</th></tr></thead>
+          <tbody>${jobs.map(j => `<tr><td><b>${escapeHtml(CRON_LABELS[j.job] || j.job)}</b><br><small style="color:var(--muted);">${escapeHtml(j.job)}</small></td><td>${escapeHtml(cronToTr(j.schedule))}</td>
+            <td>${j.last_start ? escapeHtml(fmtDateTimeTr(j.last_start)) : "<span style='color:var(--muted);'>henüz çalışmadı</span>"}${stale(j) ? ` <span class="pill pill-amber">gecikmiş</span>` : ""}</td>
+            <td>${!j.active ? `<span class="pill">Kapalı</span>` : (j.status === "succeeded" ? `<span class="ls-ok">✔ başarılı</span>` : (j.status === "failed" ? `<span class="ls-no" title="${escapeHtml(j.message || "")}">✘ hata</span>` : `<span style="color:var(--muted);">${escapeHtml(j.status || "—")}</span>`))}</td>
+            <td>${j.fails_7d ? `<span class="ls-no">${j.fails_7d}</span>` : "0"}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ss-grid">
+          <div class="ss-card">
+            <b>🧹 Ödev fotoğrafları</b>
+            <div style="font-size:0.84rem; margin:4px 0;">Şu an ${d.photos ?? 0} fotoğraf kayıtlı. Son günü 60 günden eski ödevlerin fotoğrafları her gece 03:20'de otomatik silinir.</div>
+            <button type="button" class="chip-btn" onclick="runPhotoCleanupNow()">🧹 Şimdi temizle</button>
+          </div>
+          <div class="ss-card">
+            <b>🔑 Telegram bot anahtarını yenileme</b>
+            <ol style="font-size:0.82rem; margin:4px 0 0; padding-left:18px;">
+              <li>Telegram'da <b>@BotFather</b> ile sohbeti açın, <code>/revoke</code> yazın ve botunuzu seçin.</li>
+              <li>BotFather yeni anahtarı verir; eski anahtar o anda geçersiz olur.</li>
+              <li>Supabase panelinde <b>Vault</b> (Integrations › Vault) bölümünde <code>telegram_bot_token</code> kaydını yeni anahtarla güncelleyin.</li>
+              <li>Bu sayfayı yenileyin: "bot anahtarı kayıtlı ✔" görünmeli. Gerekirse Telegram ayarlarından webhook'u yeniden kurun.</li>
+            </ol>
+            <small style="color:var(--muted);">Anahtarı kimseyle (sohbet, e-posta) paylaşmayın; sistem anahtarı hiçbir zaman ekranda göstermez.</small>
+          </div>
+        </div>
+        <div class="row-actions"><button type="button" class="chip-btn" onclick="renderSystemStatus()">🔄 Yenile</button></div>`;
+    }
+
+    async function runPhotoCleanupNow() {
+      if (!currentUser?.superAdmin || !usingCloudData()) return;
+      if (!confirm("Son günü 60 günden eski ödevlerin fotoğrafları şimdi silinsin mi? (Bu işlem her gece zaten otomatik yapılır.)")) return;
+      const { data, error } = await supaClient.functions.invoke("photo-cleanup", { body: {} });
+      if (error || data?.ok === false) return alert("Temizlik yapılamadı: " + (error?.message || data?.error || ""));
+      showNotice(`🧹 ${data?.removed_files ?? 0} fotoğraf silindi (sınır: ${data?.cutoff}).`);
+      renderSystemStatus();
+    }
+
+    // ---------- Yedek geri yükleme provası ----------
+    async function runBackupRestoreTest(id) {
+      if (!currentUser?.superAdmin || !usingCloudData()) return;
+      showNotice("🧪 Prova yapılıyor…");
+      const { data, error } = await supaClient.rpc("backup_restore_test", { p_id: id });
+      if (error) return alert("Prova yapılamadı: " + error.message);
+      const d = data || {};
+      const ov = hwDialog("🧪 Geri yükleme provası", `
+        <div class="pill ${d.ok ? "pill-green" : "pill-red"}" style="margin-bottom:8px;">${d.ok ? "✔ Yedek bugünkü sisteme sorunsuz geri yüklenebilir" : "✘ Sorun bulundu"}</div>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:6px;">Yedek: ${escapeHtml(fmtDateTimeTr(d.created_at))}. Canlı verilere dokunulmadı; yedekteki her tablo bugünkü yapıya okunarak denendi.${d.message ? " " + escapeHtml(d.message) : ""}</div>
+        <div class="table-wrap"><table class="ls-table"><thead><tr><th>Tablo</th><th>Yedekte</th><th>Şu an</th><th>Sonuç</th></tr></thead>
+          <tbody>${(d.tables || []).map(t => `<tr><td>${escapeHtml(t.table)}</td><td>${t.backup ?? "—"}</td><td>${t.live ?? "—"}</td><td>${t.ok ? `<span class="ls-ok">✔</span>` : `<span class="ls-no" title="${escapeHtml(t.error || "")}">✘ ${escapeHtml(String(t.error || "").slice(0, 60))}</span>`}</td></tr>`).join("")}</tbody></table></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "620px";
+    }
+
+    // =========================================================
+    // SÜPER ADMİN: ÖĞRENCİ BİLGİ GÜNCELLEME (tekli + toplu)
+    // =========================================================
+    let stuListSel = new Set();
+    const NEW_BRANCH = "__new__";
+
+    function branchOptionsHtml(selected, withKeep = false) {
+      const list = Array.from(new Set([...(state.branches || []), ...state.students.map(s => s.branch)].filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      return `${withKeep ? `<option value="">— değiştirme —</option>` : ""}${list.map(b => `<option value="${escapeHtml(b)}" ${b === selected ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}<option value="${NEW_BRANCH}">➕ Yeni şube…</option>`;
+    }
+    function mentorOptionsHtml(selected, withKeep = false) {
+      return `${withKeep ? `<option value="">— değiştirme —</option>` : ""}${state.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"))
+        .map(t => `<option value="${escapeHtml(t.username)}" ${lowerU(t.username) === lowerU(selected) ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(t.username)})</option>`).join("")}`;
+    }
+    function teacherName(u) { return (state.teachers.find(t => lowerU(t.username) === lowerU(u)) || {}).name || u || "—"; }
+
+    async function ensureBranchExists(name) {
+      if (!name) return;
+      if (!state.branches.includes(name)) state.branches.push(name);
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("branches").upsert({ name }, { onConflict: "name" });
+        if (error) throw new Error("Şube eklenemedi: " + error.message);
+      }
+    }
+
+    function openStudentInfoEditor(id) {
+      if (!currentUser?.superAdmin) return alert("Öğrenci bilgilerini yalnızca Süper Admin güncelleyebilir.");
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById("studentInfoEditor")?.remove();
+      const box = document.createElement("div");
+      box.id = "studentInfoEditor";
+      box.className = "modal-backdrop";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", "Öğrenci bilgisi düzenle");
+      const trk = inferStudentTrack(s);
+      box.innerHTML = `<div class="modal-card" style="max-width:640px;">
+        <div class="section-head" style="margin-bottom:6px;"><h3 style="margin:0;">✏️ Öğrenci Bilgisi — ${escapeHtml(s.name)}</h3>
+          <button type="button" onclick="document.getElementById('studentInfoEditor')?.remove()" aria-label="Kapat">✕</button></div>
+        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">Kullanıcı adı: <b>${escapeHtml(s.username || "-")}</b>${authState.active ? ` • ${s.hasAuth ? "🔒 Hesap aktif" : "Hesap açılmamış"}` : ""}</div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+          <div><label for="sieName">Ad Soyad</label><input id="sieName" value="${escapeHtml(s.name)}" maxlength="80" /></div>
+          <div><label for="sieNo">Öğrenci No</label><input id="sieNo" value="${escapeHtml(s.studentNo || "")}" inputmode="numeric" maxlength="12" /></div>
+          <div><label for="sieBranch">Sınıf / Şube</label><select id="sieBranch" onchange="document.getElementById('sieNewBranchWrap').classList.toggle('hidden', this.value !== '${NEW_BRANCH}'); sieRefreshSummary('${escapeHtml(s.id)}');">${branchOptionsHtml(s.branch)}</select></div>
+          <div id="sieNewBranchWrap" class="hidden"><label for="sieNewBranch">Yeni şube adı</label><input id="sieNewBranch" placeholder="Örn: 8-C" maxlength="30" oninput="sieRefreshSummary('${escapeHtml(s.id)}')" /></div>
+          <div><label for="sieGrade">Sınıf düzeyi</label><select id="sieGrade" onchange="const t = trackForGrade(this.value); const ts = document.getElementById('sieTrack'); if (t && ts) ts.value = t; document.getElementById('sieFieldWrap').classList.toggle('hidden', ts.value !== 'YKS'); sieRefreshSummary('${escapeHtml(s.id)}');">${gradeOptionsHtml(studentGrade(s))}</select></div>
+          <div><label for="sieTrack">Kademe</label><select id="sieTrack" onchange="document.getElementById('sieFieldWrap').classList.toggle('hidden', this.value !== 'YKS'); sieRefreshSummary('${escapeHtml(s.id)}');">${trackOptionsHtml(trk)}</select></div>
+          <div id="sieFieldWrap" class="${trk === "YKS" ? "" : "hidden"}"><label for="sieField">YKS Alanı</label><select id="sieField" onchange="sieRefreshSummary('${escapeHtml(s.id)}')">${[["SAY", "Sayısal"], ["EA", "Eşit Ağırlık"], ["SOZ", "Sözel"]].map(([f, l]) => `<option value="${f}" ${inferStudentFieldType(s) === f ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div><label for="sieMentor">Mentör (rehber) öğretmen</label><select id="sieMentor" onchange="sieRefreshSummary('${escapeHtml(s.id)}')">${mentorOptionsHtml(s.mentorUsername)}</select></div>
+        </div>
+        <div id="sieSummary" class="sie-summary"></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Sınıf değişince öğrenci yeni sınıfın ödevlerini görür ve yeni sınıfın ders öğretmenlerine bağlanır; eski ödev geçmişi ve tüm kayıtları korunur. Mentör değişince öğrenciyi yeni mentör takip eder. Öğrenci numarası değişirse öğrenci ve veli yeni numarayla giriş yapar; şifre değişmez.</small>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveStudentInfo('${escapeHtml(s.id)}')">💾 Kaydet</button>
+          ${canTeacherEditStudent(s) ? `<button type="button" class="chip-btn" onclick="resetStudentPassword('${escapeHtml(s.id)}')">🔑 ${authState.active && !s.hasAuth ? "Hesap aç" : "Şifre sıfırla"}</button>` : ""}
+          <button type="button" class="chip-btn" onclick="openStudentWeeklyReport('${escapeHtml(s.id)}')">📄 Rapor</button>
+          <button type="button" onclick="document.getElementById('studentInfoEditor')?.remove()">Vazgeç</button>
+        </div>
+      </div>`;
+      box.addEventListener("click", e => { if (e.target === box) box.remove(); });
+      document.body.appendChild(box);
+      sieRefreshSummary(s.id);
+    }
+
+    function sieReadForm() {
+      const v = k => (document.getElementById(k)?.value || "").trim();
+      const br = v("sieBranch") === NEW_BRANCH ? v("sieNewBranch") : v("sieBranch");
+      const track = TRACKS.includes(v("sieTrack")) ? v("sieTrack") : "LGS";
+      return { name: v("sieName"), no: v("sieNo"), branch: br, grade: Number(v("sieGrade")) || null, track, field: track === "YKS" ? (v("sieField") || "SAY") : "LGS", mentor: v("sieMentor") };
+    }
+
+    function sieChanges(s, f) {
+      const ch = [];
+      if (f.name !== s.name) ch.push(`Ad: ${s.name} → ${f.name}`);
+      if (f.no !== String(s.studentNo || "")) ch.push(`No: ${s.studentNo || "-"} → ${f.no || "-"}`);
+      if (f.branch !== s.branch) ch.push(`Şube: ${s.branch || "-"} → ${f.branch || "-"}`);
+      if (f.grade && f.grade !== studentGrade(s)) ch.push(`Sınıf: ${gradeLabel(studentGrade(s))} → ${gradeLabel(f.grade)}`);
+      if (f.track !== inferStudentTrack(s)) ch.push(`Kademe: ${trackShort(inferStudentTrack(s))} → ${trackShort(f.track)}`);
+      if (f.track === "YKS" && f.field !== inferStudentFieldType(s)) ch.push(`Alan: ${inferStudentFieldType(s)} → ${f.field}`);
+      if (lowerU(f.mentor) !== lowerU(s.mentorUsername)) ch.push(`Mentör: ${teacherName(s.mentorUsername)} → ${teacherName(f.mentor)}`);
+      return ch;
+    }
+
+    function sieRefreshSummary(id) {
+      const s = state.students.find(x => x.id === id);
+      const el = document.getElementById("sieSummary");
+      if (!s || !el) return;
+      const ch = sieChanges(s, sieReadForm());
+      el.innerHTML = ch.length ? `<b>Değişecek:</b> ${ch.map(escapeHtml).join(" • ")}` : `<span style="color:var(--muted);">Henüz değişiklik yok.</span>`;
+    }
+
+    async function saveStudentInfo(id) {
+      if (!currentUser?.superAdmin) return;
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      const f = sieReadForm();
+      if (!f.name) return alert("Ad soyad boş olamaz.");
+      if (!f.branch) return alert("Şube seçin ya da yeni şube adı yazın.");
+      if (f.no && state.students.some(x => x.id !== id && String(x.studentNo) === f.no)) return alert("Bu öğrenci numarası başka bir öğrencide kayıtlı.");
+      const ch = sieChanges(s, f);
+      if (!ch.length) { document.getElementById("studentInfoEditor")?.remove(); return showNotice("Değişiklik yok."); }
+      if (!confirm(`${s.name} için şu değişiklikler kaydedilsin mi?\n\n• ${ch.join("\n• ")}`)) return;
+      const patch = { full_name: f.name, student_no: f.no, branch: f.branch, grade: f.grade, track: f.track, field_type: f.field, mentor_username: f.mentor };
+      try {
+        await ensureBranchExists(f.branch);
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("profiles").update(patch).eq("username", s.username);
+          if (error) throw new Error(error.message);
+        }
+      } catch (err) { return alert("Kaydedilemedi: " + (err.message || "")); }
+      Object.assign(s, { name: f.name, studentNo: f.no, branch: f.branch, grade: f.grade, track: f.track, fieldType: f.field, mentorUsername: f.mentor });
+      saveState();
+      document.getElementById("studentInfoEditor")?.remove();
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`✅ ${f.name}: ${ch.join(" • ")}`);
+    }
+
+    // ---------- Öğrenci listesi: arama, filtre, toplu değişiklik ----------
+    function renderAdminStudentList() {
+      const sList = document.getElementById("superAdminStudentList");
+      if (!sList) return;
+      const q = trLow(state.stuListQ || "");
+      const brF = state.stuListBr || "";
+      const allBr = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      const filtered = state.students
+        .filter(s => state.activeTrackFilter === "ALL" || inferStudentTrack(s) === state.activeTrackFilter)
+        .filter(s => !brF || s.branch === brF)
+        .filter(s => !q || trLow(`${s.name} ${s.studentNo} ${s.username} ${s.mentorUsername}`).includes(q))
+        .sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      stuListSel = new Set([...stuListSel].filter(id => state.students.some(s => s.id === id)));
+      const isSA = Boolean(currentUser?.superAdmin);
+      const allOn = filtered.length && filtered.every(s => stuListSel.has(s.id));
+      window.__stuListIds = filtered.map(s => s.id);
+      sList.innerHTML = `
+        <div class="grid" style="grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr); align-items:end; margin-bottom:8px;">
+          <div><label for="stuListQ">Ara</label><input id="stuListQ" value="${escapeHtml(state.stuListQ || "")}" placeholder="Ad, numara, kullanıcı adı, mentör…" oninput="state.stuListQ=this.value; clearTimeout(window.__slq); window.__slq=setTimeout(() => { window.__slqFocus = true; renderAdminStudentList(); }, 250);" /></div>
+          <div><label for="stuListBr">Şube</label><select id="stuListBr" onchange="state.stuListBr=this.value; renderAdminStudentList();"><option value="">Tüm şubeler</option>${allBr.map(b => `<option ${b === brF ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
+        </div>
+        ${isSA ? `<div class="bulk-bar ${stuListSel.size ? "on" : ""}">
+          <b>${stuListSel.size ? `${stuListSel.size} öğrenci seçili` : "Toplu değişiklik için öğrenci seçin"}</b>
+          <select id="bulkBranch" aria-label="Yeni şube" onchange="document.getElementById('bulkNewBranch').classList.toggle('hidden', this.value !== '${NEW_BRANCH}')">${branchOptionsHtml("", true)}</select>
+          <input id="bulkNewBranch" class="hidden" placeholder="Yeni şube adı" maxlength="30" style="max-width:150px;" />
+          <select id="bulkMentor" aria-label="Yeni mentör">${mentorOptionsHtml("", true)}</select>
+          <select id="bulkGrade" aria-label="Yeni sınıf düzeyi"><option value="">— sınıf düzeyi değiştirme —</option>${gradeOptionsHtml(0)}</select>
+          <select id="bulkTrack" aria-label="Yeni kademe"><option value="">— kademe değiştirme —</option><option value="ORTA">Ortaokul (5–7)</option><option value="LGS">LGS (8)</option><option value="LISE">Lise (9–11)</option><option value="YKS:SAY">YKS • Sayısal</option><option value="YKS:EA">YKS • Eşit Ağırlık</option><option value="YKS:SOZ">YKS • Sözel</option></select>
+          <button type="button" class="primary" onclick="applyBulkStudentChange()" ${stuListSel.size ? "" : "disabled"}>Seçilenlere uygula</button>
+          ${stuListSel.size ? `<button type="button" class="chip-btn" onclick="stuListSel.clear(); renderAdminStudentList();">Seçimi temizle</button>` : ""}
+        </div>` : ""}
+        <div class="table-wrap">
+          <table>
+            <thead><tr>${isSA ? `<th style="width:28px;"><input type="checkbox" aria-label="Tümünü seç" ${allOn ? "checked" : ""} onchange="toggleAllStu(this.checked)" style="width:auto; min-height:0;" /></th>` : ""}<th>Sınıf / Kademe</th><th>No</th><th>Ad Soyad</th><th>Şube</th><th>Mentör</th><th>${authState.active ? "Hesap" : "Şifre"}</th><th>İşlem</th></tr></thead>
+            <tbody>
+              ${filtered.map(s => {
+                const trk = inferStudentTrack(s);
+                const fld = trk === "YKS" ? ` ${inferStudentFieldType(s)}` : "";
+                const canEdit = canTeacherEditStudent(s);
+                const sid = escapeHtml(s.id);
+                return `<tr class="${stuListSel.has(s.id) ? "row-sel" : ""}">
+                  ${isSA ? `<td><input type="checkbox" aria-label="${escapeHtml(s.name)} seç" ${stuListSel.has(s.id) ? "checked" : ""} onchange="this.checked ? stuListSel.add('${sid}') : stuListSel.delete('${sid}'); renderAdminStudentList();" style="width:auto; min-height:0;" /></td>` : ""}
+                  <td><span class="pill ${isYksFam(trk) ? "pill-purple" : "pill-blue"}">${escapeHtml(gradeLabel(studentGrade(s)))} • ${escapeHtml(trackShort(trk))}${escapeHtml(fld)}</span></td>
+                  <td>${escapeHtml(s.studentNo || "-")}</td>
+                  <td><strong>${escapeHtml(s.name)}</strong></td>
+                  <td>${escapeHtml(s.branch)}</td>
+                  <td>${escapeHtml(teacherName(s.mentorUsername))}</td>
+                  <td>${authState.active ? (s.hasAuth ? '<span class="pill pill-green">🔒 Hesap aktif</span>' : '<span class="pill pill-amber">Hesap yok</span>') : `<code>${escapeHtml(s.password || "123")}</code>`}</td>
+                  <td style="white-space:nowrap;">
+                    ${isSA ? `<button type="button" class="link-btn" onclick="openStudentInfoEditor('${sid}')">✏️ Düzenle</button>` : ""}
+                    ${canEdit ? `<button type="button" class="link-btn" onclick="resetStudentPassword('${sid}')">${authState.active && !s.hasAuth ? "Hesap Aç" : "Şifre Sıfırla"}</button>` : ""}
+                    ${isSA ? `<button type="button" class="link-btn" onclick="openStudentWeeklyReport('${sid}')">📄 Rapor</button> <button type="button" class="danger" style="padding:5px 9px; min-height:30px;" onclick="deleteStudentAccount('${sid}')">Sil</button>` : ""}
+                  </td>
+                </tr>`;
+              }).join("") || `<tr><td colspan="8" style="color:var(--muted);">Bu filtrede öğrenci yok.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">${filtered.length} öğrenci gösteriliyor. Yıl sonunda sınıf atlatmak için şubeyi filtreleyip "Tümünü seç" ve yeni şubeyi seçerek tek seferde taşıyabilirsiniz.</small>`;
+      if (window.__slqFocus) { window.__slqFocus = false; const inp = document.getElementById("stuListQ"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+    }
+
+    function toggleAllStu(on) {
+      (window.__stuListIds || []).forEach(id => on ? stuListSel.add(id) : stuListSel.delete(id));
+      renderAdminStudentList();
+    }
+
+    async function applyBulkStudentChange() {
+      if (!currentUser?.superAdmin) return;
+      const studs = state.students.filter(s => stuListSel.has(s.id));
+      if (!studs.length) return alert("Önce öğrenci seçin.");
+      const brSel = document.getElementById("bulkBranch")?.value || "";
+      const branch = brSel === NEW_BRANCH ? (document.getElementById("bulkNewBranch")?.value || "").trim() : brSel;
+      if (brSel === NEW_BRANCH && !branch) return alert("Yeni şube adını yazın.");
+      const mentor = document.getElementById("bulkMentor")?.value || "";
+      const trSel = document.getElementById("bulkTrack")?.value || "";
+      const grSel = Number(document.getElementById("bulkGrade")?.value) || 0;
+      const patch = {};
+      const desc = [];
+      if (branch) { patch.branch = branch; desc.push(`şube → ${branch}`); }
+      if (mentor) { patch.mentor_username = mentor; desc.push(`mentör → ${teacherName(mentor)}`); }
+      if (grSel) {
+        patch.grade = grSel; desc.push(`sınıf → ${gradeLabel(grSel)}`);
+        if (!trSel) { const t = trackForGrade(grSel); patch.track = t; if (t !== "YKS") patch.field_type = "LGS"; desc.push(`kademe → ${trackShort(t)}`); }
+      }
+      if (trSel) {
+        const [t, f] = trSel.split(":");
+        patch.track = t; patch.field_type = t === "YKS" ? (f || "SAY") : "LGS";
+        desc.push(`kademe → ${trackShort(t)}${t === "YKS" ? " " + patch.field_type : ""}`);
+      }
+      if (!desc.length) return alert("Değiştirilecek en az bir alan seçin (şube, sınıf düzeyi, mentör ya da kademe).");
+      if (!confirm(`${studs.length} öğrenci için: ${desc.join(", ")}\n\n${studs.slice(0, 12).map(s => "• " + s.name + " (" + s.branch + ")").join("\n")}${studs.length > 12 ? `\n… ve ${studs.length - 12} öğrenci daha` : ""}\n\nUygulansın mı?`)) return;
+      try {
+        if (patch.branch) await ensureBranchExists(patch.branch);
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("profiles").update(patch).in("username", studs.map(s => s.username));
+          if (error) throw new Error(error.message);
+        }
+      } catch (err) { return alert("Uygulanamadı: " + (err.message || "")); }
+      studs.forEach(s => {
+        if (patch.branch) s.branch = patch.branch;
+        if (patch.mentor_username) s.mentorUsername = patch.mentor_username;
+        if (patch.grade) s.grade = patch.grade;
+        if (patch.track) { s.track = patch.track; if (patch.field_type) s.fieldType = patch.field_type; }
+      });
+      stuListSel.clear();
+      saveState();
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`✅ ${studs.length} öğrenci güncellendi: ${desc.join(", ")}`);
+    }
+
+    // =========================================================
+    // DÖNEM SONU: SINIF ATLATMA (Süper Admin)
+    // =========================================================
+    let termExclude = new Set();
+
+    function promotedBranch(branch, newGrade) {
+      if (newGrade >= 13) return "Mezun";
+      const b = String(branch || "");
+      const m = b.match(/(\d{1,2})/);
+      if (m && Number(m[1]) >= 5 && Number(m[1]) <= 12) return b.replace(m[1], String(newGrade));
+      return `${newGrade}-${b || "A"}`;
+    }
+
+    function termPlan() {
+      return state.students.map(s => {
+        const g = studentGrade(s);
+        if (!g || g >= 13) return { s, skip: true, reason: g >= 13 ? "Mezun" : "Sınıf düzeyi bilinmiyor" };
+        const ng = g + 1;
+        const nt = trackForGrade(ng);
+        return { s, g, ng, nb: promotedBranch(s.branch, ng), nt, nf: nt === "YKS" ? (["SAY", "EA", "SOZ"].includes(String(s.fieldType)) ? s.fieldType : "SAY") : "LGS" };
+      }).sort((a, b) => String(a.s.branch).localeCompare(String(b.s.branch), "tr", { numeric: true }) || String(a.s.name).localeCompare(String(b.s.name), "tr"));
+    }
+
+    function renderTermPanel() {
+      const box = document.getElementById("termBox");
+      if (!box || !currentUser?.superAdmin) return;
+      const plan = termPlan();
+      const act = plan.filter(p => !p.skip && !termExclude.has(p.s.id));
+      const byBr = {};
+      plan.filter(p => !p.skip).forEach(p => { const k = `${p.s.branch} → ${p.nb}`; byBr[k] = (byBr[k] || 0) + (termExclude.has(p.s.id) ? 0 : 1); });
+      box.innerHTML = `
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">Yıl sonunda tüm öğrencileri bir üst sınıfa geçirir: şube adı güncellenir (7-A → 8-A, 12-A → Mezun) ve kademe kendiliğinden değişir (7 → LGS, 8 → Lise, 11 → YKS). Sınıf tekrarı yapacak öğrencilerin işaretini kaldırın. İşlemden önce otomatik yedek alınır. Öğrencilerin tüm geçmiş kayıtları korunur.</small>
+        <div class="ls-kpis">${Object.entries(byBr).map(([k, n]) => `<span class="pill pill-blue">${escapeHtml(k)}: ${n}</span>`).join("") || `<span class="pill">Geçirilecek öğrenci yok</span>`}</div>
+        <div class="table-wrap" style="max-height:380px; overflow:auto;"><table class="ls-table"><thead><tr><th style="width:28px;"></th><th>Öğrenci</th><th>Şu an</th><th>Yeni</th></tr></thead><tbody>
+          ${plan.map(p => p.skip
+            ? `<tr style="opacity:.55;"><td></td><td>${escapeHtml(p.s.name)}</td><td>${escapeHtml(p.s.branch || "")}</td><td>${escapeHtml(p.reason)} — değişmez</td></tr>`
+            : `<tr><td><input type="checkbox" style="width:auto; min-height:0;" ${termExclude.has(p.s.id) ? "" : "checked"} onchange="this.checked ? termExclude.delete('${escapeHtml(p.s.id)}') : termExclude.add('${escapeHtml(p.s.id)}'); renderTermPanel();" aria-label="${escapeHtml(p.s.name)} sınıf atlasın" /></td>
+                <td><b>${escapeHtml(p.s.name)}</b> <small style="color:var(--muted);">${escapeHtml(p.s.studentNo || "")}</small></td>
+                <td>${escapeHtml(p.s.branch || "")} <small>(${gradeLabel(p.g)}, ${trackShort(inferStudentTrack(p.s))})</small></td>
+                <td>${termExclude.has(p.s.id) ? `<span style="color:var(--muted);">Sınıf tekrarı — değişmez</span>` : `<b>${escapeHtml(p.nb)}</b> <small>(${gradeLabel(p.ng)}, ${trackShort(p.nt)})</small>`}</td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="row-actions"><button type="button" class="primary" onclick="applyTermPromotion()" ${act.length ? "" : "disabled"}>🎓 Yedek al ve ${act.length} öğrenciyi sınıf atlat</button></div>
+        <small style="color:var(--muted);">Not: Sınıf ders öğretmeni atamaları şube adına bağlıdır (örneğin 8-A Matematik öğretmeni 8-A'da kalır). Yeni oluşan şubeler için Sınıf Ders Öğretmenleri tablosunu kontrol edin.</small>`;
+    }
+
+    async function applyTermPromotion() {
+      if (!currentUser?.superAdmin) return;
+      const act = termPlan().filter(p => !p.skip && !termExclude.has(p.s.id));
+      if (!act.length) return;
+      if (!confirm(`${act.length} öğrenci bir üst sınıfa geçirilecek.\n\nÖnce tam yedek alınacak. Devam edilsin mi?`)) return;
+      try {
+        if (usingCloudData()) {
+          const { error } = await supaClient.rpc("make_backup", { p_kind: "donem" });
+          if (error) throw new Error("Yedek alınamadı, işlem yapılmadı: " + error.message);
+        }
+        for (const nb of Array.from(new Set(act.map(p => p.nb)))) await ensureBranchExists(nb);
+        let done = 0;
+        for (const p of act) {
+          const patch = { grade: p.ng, branch: p.nb, track: p.nt, field_type: p.nf };
+          if (usingCloudData()) {
+            const { error } = await supaClient.from("profiles").update(patch).eq("username", p.s.username);
+            if (error) throw new Error(`${p.s.name}: ${error.message} (${done} öğrenci geçirildi)`);
+          }
+          Object.assign(p.s, { grade: p.ng, branch: p.nb, track: p.nt, fieldType: p.nf });
+          done++;
+        }
+        termExclude.clear();
+        saveState();
+        populateTeacherSelectors();
+        renderDashboard();
+        renderTermPanel();
+        showNotice(`🎓 ${done} öğrenci bir üst sınıfa geçirildi. Yedek alındı.`);
+      } catch (err) {
+        saveState();
+        alert(err.message || String(err));
+        renderTermPanel();
+      }
+    }
+
+    // =========================================================
+    // AŞAMA 2: TOPLU DENEME AKTARIMI • SINIF ANALİZİ • PUAN SİMÜLATÖRÜ
+    // =========================================================
+
+    // ---------- (4) Deneme sonuçlarını Excel/CSV'den toplu alma ----------
+    const EXAM_SUBJECT_ALIASES = {
+      "Türkçe": ["türkçe", "turkce", "tr"], "Matematik": ["matematik", "mat"], "Fen Bilimleri": ["fen bilimleri", "fen"],
+      "İnkılap Tarihi": ["inkılap tarihi", "inkılap", "inkilap", "ink", "tc inkılap", "t c inkılap"], "Din Kültürü": ["din kültürü", "din kulturu", "din"],
+      "İngilizce": ["ingilizce", "ing", "yabancı dil", "yabanci dil"], "Sosyal Bilgiler": ["sosyal bilgiler", "sosyal", "sos"],
+      "TYT Türkçe": ["tyt türkçe", "türkçe", "turkce"], "TYT Sosyal": ["tyt sosyal", "sosyal bilimler", "sosyal"], "TYT Matematik": ["tyt matematik", "temel matematik", "matematik", "mat"],
+      "TYT Fen": ["tyt fen", "fen bilimleri", "fen"], "AYT Matematik": ["ayt matematik", "matematik", "mat"], "AYT Fizik": ["ayt fizik", "fizik"],
+      "AYT Kimya": ["ayt kimya", "kimya"], "AYT Biyoloji": ["ayt biyoloji", "biyoloji"], "AYT Edebiyat-Sosyal": ["ayt edebiyat sosyal", "edebiyat sosyal", "edebiyat", "türk dili ve edebiyatı"]
+    };
+    const EXAM_TEMPLATE_KINDS = {
+      LGS: { label: "LGS (8. sınıf)", track: "LGS", type: "LGS", field: "LGS" },
+      ORTA: { label: "Ortaokul (5–7) deneme", track: "ORTA", type: "LGS", field: "LGS" },
+      TYT: { label: "TYT (Lise / YKS)", track: "YKS", type: "TYT", field: "SAY" },
+      "AYT-SAY": { label: "AYT Sayısal", track: "YKS", type: "AYT", field: "SAY" },
+      "AYT-EA": { label: "AYT Eşit Ağırlık", track: "YKS", type: "AYT", field: "EA" },
+      "AYT-SOZ": { label: "AYT Sözel", track: "YKS", type: "AYT", field: "SOZ" }
+    };
+    let examImportPending = null;
+
+    function normHdr(h) {
+      return String(h || "").toLocaleLowerCase("tr-TR").replace(/[_\-\.\/\(\)]+/g, " ").replace(/\s+/g, " ").trim();
+    }
+    function examColumnMap(headers, key) {
+      // Ders için olası D / Y sütunlarını (önce tam, sonra "başlıyor" eşleşmesi) sırayla döndürür
+      const aliases = (EXAM_SUBJECT_ALIASES[key] || [key.toLocaleLowerCase("tr-TR")]).map(normHdr);
+      const out = { D: [], Y: [] };
+      const parsed = headers.map(h => { const m = normHdr(h).match(/^(.*?)\s*(d|doğru|dogru|y|yanlış|yanlis)$/); return m ? { h, name: m[1].trim(), kind: /^(d|doğru|dogru)$/.test(m[2]) ? "D" : "Y" } : null; }).filter(Boolean);
+      parsed.forEach(p => { if (p.name && aliases.includes(p.name)) out[p.kind].push(p.h); });
+      parsed.forEach(p => { if (p.name && !out[p.kind].includes(p.h) && aliases.some(a => a.length >= 3 && p.name.startsWith(a))) out[p.kind].push(p.h); });
+      return out;
+    }
+    function firstFilled(r, cols) { for (const c of cols) if (r[c] !== undefined && String(r[c]).trim() !== "") return r[c]; return ""; }
+
+    function downloadExamTemplate(...a) { return withXLSX(() => downloadExamTemplate__x(...a)); }
+    function downloadExamTemplate__x() {
+      if (!window.XLSX) return alert("Excel kütüphanesi yüklenemedi; internet bağlantınızı kontrol edin.");
+      const kindKey = document.getElementById("examTplKind")?.value || "LGS";
+      const k = EXAM_TEMPLATE_KINDS[kindKey];
+      const br = document.getElementById("examTplBranch")?.value || "";
+      const subs = getExamSubjectsForConfig(k.track === "YKS" && kindKey === "TYT" ? "YKS" : k.track, k.type, k.field);
+      const head = ["Öğrenci No", "Ad Soyad", "Şube", "Deneme Adı", "Tarih", "Oturum", ...subs.flatMap(s => [`${s.key} D`, `${s.key} Y`])];
+      const studs = state.students.filter(s => (!br || s.branch === br) && canTeacherEditStudent(s))
+        .filter(s => kindKey === "TYT" ? isYksFam(inferStudentTrack(s)) : (k.track === "YKS" ? inferStudentTrack(s) === "YKS" : inferStudentTrack(s) === k.track))
+        .sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      const rows = [head, ...studs.map(s => [s.studentNo || "", s.name, s.branch || "", "", todayStr(0), k.type, ...subs.flatMap(() => ["", ""])])];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = head.map((h, i) => ({ wch: i === 1 ? 24 : Math.max(8, String(h).length + 2) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Deneme");
+      XLSX.writeFile(wb, `Deneme_Sablonu_${kindKey}${br ? "_" + br : ""}.xlsx`);
+    }
+
+    function importExamsFromExcel(...a) { return withXLSX(() => importExamsFromExcel__x(...a)); }
+    function importExamsFromExcel__x(event) {
+      if (!currentUser || currentUser.role !== "teacher") return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!window.XLSX) { event.target.value = ""; return alert("Excel kütüphanesi yüklenemedi; internet bağlantınızı kontrol edin."); }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+          if (!rows.length) return alert("Dosyada satır bulunamadı.");
+          prepareExamImport(rows);
+        } catch (err) {
+          console.error(err);
+          alert("Dosya okunamadı. Excel (.xlsx) ya da CSV olduğundan emin olun.");
+        }
+        event.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function prepareExamImport(rows) {
+      const headers = Array.from(new Set(rows.flatMap(r => Object.keys(r || {}))));
+      const defName = (document.getElementById("examImportName")?.value || "").trim();
+      const defDate = document.getElementById("examImportDate")?.value || todayStr(0);
+      const pick = (r, names) => { for (const n of names) { const h = headers.find(x => normHdr(x) === normHdr(n)); if (h && String(r[h]).trim() !== "") return r[h]; } return ""; };
+      const items = rows.map((r, idx) => {
+        const no = String(pick(r, ["Öğrenci No", "No", "Numara", "Okul No", "Öğrenci Numarası"])).trim();
+        const nm = String(pick(r, ["Ad Soyad", "Adı Soyadı", "Öğrenci", "Öğrenci Adı", "Ad"])).trim();
+        if (!no && !nm) return null;
+        const stu = state.students.find(s => no && String(s.studentNo).trim() === no) || state.students.find(s => nm && trLow(s.name) === trLow(nm));
+        const base = { idx, no, nm, stu };
+        if (!stu) return { ...base, status: "nomatch" };
+        if (!canTeacherEditStudent(stu)) return { ...base, status: "noauth" };
+        const track = inferStudentTrack(stu);
+        const ses = String(pick(r, ["Oturum", "Tür", "Sınav Türü"]) || "").toLocaleUpperCase("tr-TR");
+        const examType = isYksFam(track) ? (ses.includes("AYT") ? "AYT" : "TYT") : "LGS";
+        const fieldType = track === "YKS" ? inferStudentFieldType(stu) : "LGS";
+        const subDefs = getExamSubjectsForConfig(track, examType, fieldType);
+        const subjectMap = {};
+        const warn = [];
+        let found = 0;
+        subDefs.forEach(s => {
+          const cm = examColumnMap(headers, s.key);
+          const dv = firstFilled(r, cm.D), yv = firstFilled(r, cm.Y);
+          if (dv !== "" || yv !== "") found++;
+          let c = Math.max(0, parseInt(dv, 10) || 0);
+          let w = Math.max(0, parseInt(yv, 10) || 0);
+          if (c > s.max) { warn.push(`${s.key}: doğru ${c} > ${s.max}`); c = s.max; }
+          if (c + w > s.max) { warn.push(`${s.key}: D+Y ${c + w} > ${s.max}`); w = s.max - c; }
+          subjectMap[s.key] = { correct: c, wrong: w };
+        });
+        if (!found) return { ...base, status: "nocols" };
+        let date = pick(r, ["Tarih", "Sınav Tarihi"]);
+        if (typeof date === "number") { const d = XLSX.SSF?.parse_date_code?.(date); date = d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : defDate; }
+        date = String(date || defDate).slice(0, 10);
+        if (/^\d{2}[.\/]\d{2}[.\/]\d{4}$/.test(date)) date = `${date.slice(6, 10)}-${date.slice(3, 5)}-${date.slice(0, 2)}`;
+        const name = String(pick(r, ["Deneme Adı", "Deneme", "Sınav Adı", "Sınav"]) || defName || "İçe Aktarılan Deneme").trim();
+        const puanRaw = pick(r, ["Puan", "LGS Puanı", "TYT Puanı"]);
+        const payload = buildExamPayload(stu, name, date, subjectMap, puanRaw !== "" && !Number.isNaN(Number(puanRaw)) ? Number(puanRaw) : null,
+          String(pick(r, ["Hata Etiketi"]) || "Genel Değerlendirme"), String(pick(r, ["Konu Notu", "Not"]) || ""), examType, fieldType);
+        return { ...base, status: "ok", payload, warn };
+      }).filter(Boolean);
+      examImportPending = items;
+      const ok = items.filter(i => i.status === "ok");
+      const lab = { nomatch: "Öğrenci bulunamadı", noauth: "Yetkiniz yok (mentör değilsiniz)", nocols: "Ders sütunu bulunamadı" };
+      const ov = hwDialog("📥 Deneme aktarımı — önizleme", `
+        <div class="ls-kpis"><span class="pill pill-green">Aktarılacak: ${ok.length}</span>${items.length - ok.length ? `<span class="pill pill-amber">Atlanacak: ${items.length - ok.length}</span>` : ""}${ok.some(i => i.warn.length) ? `<span class="pill pill-amber">Uyarılı: ${ok.filter(i => i.warn.length).length}</span>` : ""}</div>
+        <small style="color:var(--muted); display:block; margin-bottom:6px;">Netler kademeye göre hesaplandı (LGS/Ortaokul: 3 yanlış 1 doğruyu, TYT/AYT: 4 yanlış 1 doğruyu götürür). Aynı öğrenci + deneme adı + tarih zaten varsa güncellenir.</small>
+        <div class="table-wrap" style="max-height:52vh; overflow:auto;"><table class="ls-table"><thead><tr><th>Öğrenci</th><th>Deneme</th><th>Tür</th><th>Toplam net</th><th>Ders netleri</th><th>Durum</th></tr></thead><tbody>
+          ${items.map(i => i.status === "ok"
+            ? `<tr><td><b>${escapeHtml(i.stu.name)}</b> <small>${escapeHtml(i.stu.branch || "")}</small></td><td>${escapeHtml(i.payload.name)}<br><small>${escapeHtml(i.payload.date)}</small></td><td>${escapeHtml(i.payload.examType)}</td><td><b>${i.payload.net.toFixed(2)}</b></td>
+                <td style="font-size:0.74rem;">${Object.entries(i.payload.subjects).map(([k, v]) => `${escapeHtml(k.replace(/^(TYT|AYT) /, ""))} ${Number(v.net).toFixed(1)}`).join(" • ")}</td>
+                <td>${i.warn.length ? `<span class="ls-no" title="${escapeHtml(i.warn.join("; "))}">⚠️ düzeltildi</span>` : `<span class="ls-ok">✔</span>`}</td></tr>`
+            : `<tr style="opacity:.6;"><td>${escapeHtml(i.nm || i.no)}</td><td colspan="4"></td><td><span class="ls-no">${lab[i.status]}</span></td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="row-actions"><button type="button" class="primary" onclick="commitExamImport()" ${ok.length ? "" : "disabled"}>✅ ${ok.length} denemeyi aktar</button><button type="button" onclick="closeHwDialog()">Vazgeç</button></div>`);
+      ov.querySelector(".hw-dlg").style.maxWidth = "980px";
+    }
+
+    async function commitExamImport() {
+      const ok = (examImportPending || []).filter(i => i.status === "ok");
+      if (!ok.length) return;
+      const touched = [];
+      ok.forEach((i, n) => {
+        const exObj = { id: "ex_xl_" + Date.now() + "_" + n, ...i.payload };
+        const dupIdx = state.exams.findIndex(x => x.username === exObj.username && x.name === exObj.name && x.date === exObj.date && (x.examType || "LGS") === exObj.examType);
+        if (dupIdx >= 0) { exObj.id = state.exams[dupIdx].id; state.exams[dupIdx] = exObj; } else state.exams.push(exObj);
+        touched.push(exObj);
+      });
+      saveState();
+      closeHwDialog();
+      showNotice(`📥 ${touched.length} deneme aktarılıyor…`);
+      for (const ex of touched) await upsertExamToCloud(ex);
+      examImportPending = null;
+      renderDashboard();
+      showNotice(`✅ ${touched.length} deneme kaydı aktarıldı.`);
+    }
+
+    // ---------- (5) Sınıf geneli konu & ders analizi ----------
+    function analysisBranches() {
+      const brs = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean)));
+      if (currentUser?.superAdmin) return brs.sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      const mine = new Set(myTeachBranches());
+      state.students.filter(s => lowerU(s.mentorUsername) === lowerU(currentUser?.username)).forEach(s => mine.add(s.branch));
+      return brs.filter(b => mine.has(b)).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+    }
+
+    function renderClassAnalysis() {
+      const box = document.getElementById("classAnalysisBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      const brs = analysisBranches();
+      if (!brs.length) { box.innerHTML = `<div style="color:var(--muted);">Analiz için sınıfınız yok.</div>`; return; }
+      const cls = brs.includes(state.anBranch) ? state.anBranch : brs[0];
+      const studs = state.students.filter(s => s.branch === cls);
+      const track = studs[0] ? inferStudentTrack(studs[0]) : "LGS";
+      // Deneme: her öğrencinin son 3 denemesinin ders ortalaması (en yaygın tür)
+      const exams = studs.flatMap(s => studentExamsSorted(s).slice(0, 3).map(e => ({ s, e })));
+      const typeCount = {};
+      exams.forEach(({ e }) => { typeCount[e.examType || "LGS"] = (typeCount[e.examType || "LGS"] || 0) + 1; });
+      const type = Object.entries(typeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || (isYksFam(track) ? "TYT" : "LGS");
+      const subDefs = getExamSubjectsForConfig(track, type, "SAY");
+      const subStats = subDefs.map(sd => {
+        const vals = exams.filter(({ e }) => (e.examType || "LGS") === type && e.subjects?.[sd.key]).map(({ e }) => Number(e.subjects[sd.key].net) || 0);
+        const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+        return { key: sd.key, max: sd.max, avg, pct: avg === null ? null : Math.round(avg / sd.max * 100), n: vals.length };
+      }).sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
+      // Konu eksikleri (yanlış defteri)
+      const agg = {};
+      studs.forEach(s => (computeTopicWeakness(s) || []).forEach(w => {
+        const k = w.subject + "||" + w.topic;
+        const o = (agg[k] = agg[k] || { subject: w.subject, topic: w.topic, students: new Set(), wrong: 0, reasons: {} });
+        o.students.add(s.name); o.wrong += Number(w.wrong) || 0; o.reasons[w.mainReason] = (o.reasons[w.mainReason] || 0) + 1;
+      }));
+      const subjF = state.anSubject || "";
+      const topics = Object.values(agg).filter(t => !subjF || t.subject === subjF)
+        .sort((a, b) => b.students.size - a.students.size || b.wrong - a.wrong).slice(0, 15);
+      const subjList = Array.from(new Set(Object.values(agg).map(t => t.subject))).sort((a, b) => a.localeCompare(b, "tr"));
+      const color = p => p === null ? "#cbd5e1" : (p >= 70 ? "#16a34a" : (p >= 45 ? "#f59e0b" : "#dc2626"));
+      box.innerHTML = `
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items:end; margin-bottom:8px;">
+          <div><label for="anBranch">Sınıf</label><select id="anBranch" onchange="state.anBranch=this.value; renderClassAnalysis();">${brs.map(b => `<option ${b === cls ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
+          <div><label for="anSubject">Konu analizinde ders</label><select id="anSubject" onchange="state.anSubject=this.value; renderClassAnalysis();"><option value="">Tüm dersler</option>${subjList.map(x => `<option ${x === subjF ? "selected" : ""}>${escapeHtml(x)}</option>`).join("")}</select></div>
+        </div>
+        <div class="an-grid">
+          <div class="an-card">
+            <div class="hw-step-t">📊 Deneme ders başarısı <small>(${escapeHtml(cls)} • ${escapeHtml(type)} • öğrenci başına son 3 deneme)</small></div>
+            ${subStats.some(x => x.avg !== null) ? subStats.map(x => `<div class="an-row"><span class="an-lab">${escapeHtml(x.key.replace(/^(TYT|AYT) /, ""))}</span><div class="hw-rc-bar"><span style="width:${x.pct ?? 0}%; background:${color(x.pct)};"></span></div><span class="an-val">${x.avg === null ? "—" : `${x.avg.toFixed(1)}/${x.max} <small>%${x.pct}</small>`}</span></div>`).join("")
+              : `<div style="color:var(--muted); font-size:0.86rem;">Bu sınıfta deneme kaydı yok.</div>`}
+            ${subStats[0]?.avg !== null && subStats[0] ? `<div class="an-tip">💡 Sınıfın en zayıf dersi: <b>${escapeHtml(subStats[0].key.replace(/^(TYT|AYT) /, ""))}</b> (%${subStats[0].pct}). Tekrar planında önceliklendirin.</div>` : ""}
+          </div>
+          <div class="an-card">
+            <div class="hw-step-t">🎯 Ortak konu eksikleri <small>(yanlış defterinden, ${studs.length} öğrenci)</small></div>
+            ${topics.length ? `<table class="ls-table"><thead><tr><th>Konu</th><th>Öğrenci</th><th>Yanlış</th><th>En sık neden</th><th></th></tr></thead><tbody>
+              ${topics.map(t => { const reason = Object.entries(t.reasons).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+                return `<tr><td><b>${escapeHtml(t.topic)}</b><br><small style="color:var(--muted);">${escapeHtml(t.subject)}</small></td><td title="${escapeHtml([...t.students].join(", "))}">${t.students.size}/${studs.length}</td><td>${t.wrong}</td><td style="font-size:0.78rem;">${escapeHtml(reason)}</td>
+                  <td>${canTeachIn(t.subject, cls) ? `<button type="button" class="chip-btn" data-s="${escapeHtml(t.subject)}" data-t="${escapeHtml(t.topic)}" onclick="assignTopicToClass('${escapeHtml(cls)}', this.dataset.s, this.dataset.t)">📋 Ödev ver</button>` : ""}</td></tr>`; }).join("")}
+            </tbody></table>` : `<div style="color:var(--muted); font-size:0.86rem;">Öğrenciler yanlış defterine konu ekledikçe burada sınıfın ortak eksikleri listelenir.</div>`}
+          </div>
+        </div>`;
+    }
+
+    function assignTopicToClass(cls, subject, topic) {
+      const book = myBooks().find(b => b.subject === subject && !b.student_username && (!b.branch || b.branch === cls) && b.track === inferStudentTrack(state.students.find(s => s.branch === cls) || { branch: cls }));
+      switchSectionTab("homework");
+      switchHwSubTab(book ? "give" : "books");
+      if (!book) return showNotice(`${subject} için önce bir kaynak kitap ekleyin; sonra bu konudan ödev verebilirsiniz.`);
+      hwDraft.classes = new Set([cls]);
+      hwDraft.bookId = book.id;
+      hwDraft.units = new Set();
+      renderHomeworkForm();
+      pickWeakTopic(topic);
+      document.getElementById("hwFormWrap")?.scrollIntoView({ behavior: "smooth" });
+      showNotice(`📋 ${cls} • ${subject} • "${topic}" seçildi. Son günü belirleyip ödevi verin.`);
+    }
+
+    // ---------- (1) Puan / hedef simülatörü ----------
+    const SIM_COEF = {
+      LGS: { "Türkçe": 4, "Matematik": 4, "Fen Bilimleri": 4, "İnkılap Tarihi": 1, "Din Kültürü": 1, "İngilizce": 1 },
+      ORTA: { "Türkçe": 4, "Matematik": 4, "Fen Bilimleri": 4, "Sosyal Bilgiler": 1, "Din Kültürü": 1, "İngilizce": 1 },
+      TYT: { "TYT Türkçe": 3.3, "TYT Sosyal": 3.4, "TYT Matematik": 3.3, "TYT Fen": 3.4 }
+    };
+    function simKind(stu) {
+      const t = inferStudentTrack(stu);
+      return t === "ORTA" ? "ORTA" : (isYksFam(t) ? "TYT" : "LGS");
+    }
+    function simDefs(stu) {
+      const k = simKind(stu), t = inferStudentTrack(stu);
+      return getExamSubjectsForConfig(t, k === "TYT" ? "TYT" : "LGS", "SAY").map(s => ({ ...s, coef: SIM_COEF[k][s.key] || 1 }));
+    }
+    function simScore(kind, defs, nets) {
+      if (kind === "TYT") return Math.min(500, 100 + defs.reduce((a, d) => a + d.coef * (Number(nets[d.key]) || 0), 0));
+      const maxW = defs.reduce((a, d) => a + d.coef * d.max, 0) || 1;
+      const w = defs.reduce((a, d) => a + d.coef * (Number(nets[d.key]) || 0), 0);
+      return Math.min(500, 100 + w / maxW * 400);
+    }
+    function simBaseNets(stu, defs) {
+      const kind = simKind(stu);
+      const ex = studentExamsSorted(stu).filter(e => (e.examType || "LGS") === (kind === "TYT" ? "TYT" : "LGS")).slice(0, 3);
+      const out = {};
+      defs.forEach(d => { const v = ex.map(e => Number(e.subjects?.[d.key]?.net)).filter(x => !Number.isNaN(x)); out[d.key] = v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 4) / 4 : 0; });
+      return { nets: out, n: ex.length };
+    }
+    const simState = {};
+
+    function renderScoreSimulator(stu, boxId) {
+      const box = document.getElementById(boxId);
+      if (!box || !stu) return;
+      const defs = simDefs(stu), kind = simKind(stu);
+      const st = simState[boxId] && simState[boxId].u === stu.username ? simState[boxId] : (simState[boxId] = { u: stu.username, ...simBaseNets(stu, defs), target: Number(stu.targetScore) || 0 });
+      const score = simScore(kind, defs, st.nets);
+      const base = simBaseNets(stu, defs);
+      const baseScore = simScore(kind, defs, base.nets);
+      // Hedef için en verimli dağıtım (katsayı yüksek + boşluk büyük olan derse önce)
+      let plan = [], reach = null;
+      if (st.target > 0) {
+        const nets = { ...st.nets };
+        const order = defs.slice().sort((a, b) => b.coef - a.coef || (b.max - (nets[b.key] || 0)) - (a.max - (nets[a.key] || 0)));
+        let guard = 0;
+        while (simScore(kind, defs, nets) < st.target && guard++ < 2000) {
+          const d = order.find(x => (nets[x.key] || 0) + 0.25 <= x.max);
+          if (!d) break;
+          nets[d.key] = (nets[d.key] || 0) + 0.25;
+        }
+        reach = simScore(kind, defs, nets) >= st.target;
+        plan = defs.map(d => ({ key: d.key, plus: Math.round(((nets[d.key] || 0) - (st.nets[d.key] || 0)) * 4) / 4 })).filter(p => p.plus > 0);
+      }
+      const id = boxId;
+      box.innerHTML = `<div class="sim">
+        <div class="sim-head"><b>🎯 Puan & hedef simülatörü</b> <small>${kind === "TYT" ? "TYT ham puanı" : (kind === "ORTA" ? "deneme puanı" : "LGS puanı")} — yaklaşık tahmin</small></div>
+        <div class="sim-score"><span class="sim-big">${score.toFixed(1)}</span><span>${base.n ? `son ${base.n} deneme ortalamasına göre: <b>${baseScore.toFixed(1)}</b>` : "henüz deneme yok; netleri deneyerek görebilirsiniz"}</span></div>
+        <div class="sim-grid">${defs.map(d => `<label class="sim-in"><span>${escapeHtml(d.key.replace(/^TYT /, ""))} <small>×${d.coef} • en çok ${d.max}</small></span>
+          <input type="number" min="0" max="${d.max}" step="0.25" value="${st.nets[d.key] ?? 0}" data-k="${escapeHtml(d.key)}" oninput="simSet('${id}', this.dataset.k, this.value)" /></label>`).join("")}</div>
+        <div class="sim-target">
+          <label>Hedef puan <input type="number" min="100" max="500" step="1" value="${st.target || ""}" placeholder="örn. ${kind === "TYT" ? "380" : "450"}" onchange="simTarget('${id}', this.value)" /></label>
+          <button type="button" class="chip-btn" onclick="simReset('${id}')">↺ Ortalamaya dön</button>
+        </div>
+        ${st.target > 0 ? `<div class="sim-plan ${reach ? "ok" : "bad"}">${reach
+          ? (plan.length ? `Hedefe ulaşmak için yaklaşık <b>+${plan.reduce((a, p) => a + p.plus, 0).toFixed(2)} net</b> gerekiyor. En verimli dağıtım: ${plan.map(p => `<b>${escapeHtml(p.key.replace(/^TYT /, ""))} +${p.plus}</b>`).join(" • ")}` : `🎉 Bu netlerle hedefe ulaşılıyor.`)
+          : `Bu hedef, tüm derslerde tam net ile bile tahmini puanın üzerinde.`}
+          ${currentUser?.role === "student" && reach ? `<div style="margin-top:6px;"><button type="button" class="success" onclick="simSaveTarget('${id}')">🎯 Bunu hedefim yap (${(defs.reduce((a, d) => a + (st.nets[d.key] || 0), 0) + plan.reduce((a, p) => a + p.plus, 0)).toFixed(1)} net)</button></div>` : ""}
+        </div>` : ""}
+        <small style="color:var(--muted); display:block; margin-top:6px;">Tahmin, katsayılı netlerle yapılan yaklaşık bir hesaptır; resmî puan, sınavın ortalamasına ve standart sapmasına göre her yıl değişir. Hedef okulun taban puanını güncel tercih kılavuzundan kontrol edin.</small>
+      </div>`;
+      box.dataset.stu = stu.username;
+    }
+    function simStu(id) { const u = document.getElementById(id)?.dataset.stu; return state.students.find(s => s.username === u); }
+    function simSet(id, k, v) {
+      const st = simState[id]; if (!st) return;
+      st.nets[k] = Math.max(0, Number(v) || 0);
+      clearTimeout(st.t); st.t = setTimeout(() => { const a = document.activeElement?.dataset?.k; renderScoreSimulator(simStu(id), id); if (a) { const inp = document.querySelector(`#${id} input[data-k="${CSS.escape(a)}"]`); inp?.focus(); } }, 350);
+    }
+    function simTarget(id, v) { const st = simState[id]; if (!st) return; st.target = Math.max(0, Math.min(500, Number(v) || 0)); renderScoreSimulator(simStu(id), id); }
+    function simReset(id) { const stu = simStu(id); delete simState[id]; renderScoreSimulator(stu, id); }
+    function simSaveTarget(id) {
+      const stu = simStu(id), st = simState[id];
+      if (!stu || !st || currentUser?.role !== "student") return;
+      const defs = simDefs(stu), kind = simKind(stu);
+      const nets = { ...st.nets };
+      const order = defs.slice().sort((a, b) => b.coef - a.coef);
+      let guard = 0;
+      while (simScore(kind, defs, nets) < st.target && guard++ < 2000) { const d = order.find(x => (nets[x.key] || 0) + 0.25 <= x.max); if (!d) break; nets[d.key] += 0.25; }
+      const total = Math.round(defs.reduce((a, d) => a + (nets[d.key] || 0), 0) * 2) / 2;
+      const netInp = document.getElementById("stuTargetNetInput"), labInp = document.getElementById("stuTargetGoalLabel");
+      if (netInp) netInp.value = total;
+      if (labInp && !labInp.value.trim()) labInp.value = `${st.target} puan hedefi`;
+      stu.targetScore = st.target;
+      saveStudentSelfGrowth();
+    }
+
+    // =========================================================
+    // İLETİŞİM: 📣 DUYURULAR • 💬 MESAJLAR • 📅 GÖRÜŞMELER
+    // =========================================================
+    function commState() { return (state.comm = state.comm || { ann: [], reads: [], msgs: [], slots: [] }); }
+    function commRole() { return currentUser?.role === "teacher" ? "teacher" : (currentUser?.role === "parent" ? "parent" : "student"); }
+    function commStudent() {
+      if (!currentUser || currentUser.role === "teacher") return null;
+      return currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+    }
+    function commMe() { return currentUser?.role === "teacher" ? currentUser.username : (commStudent()?.username || ""); }
+    function fmtDT(iso) { try { return new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return iso || ""; } }
+    function fmtDayLong(iso) { try { return new Date(iso).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }); } catch (_) { return iso || ""; } }
+    function fmtHM(iso) { try { return new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
+    function newCommId() { return newUuid(); }
+
+    async function loadCommFromCloud() {
+      if (!usingCloudData() || !currentUser) { ensureLocalComm(); return; }
+      try {
+        const since = new Date(Date.now() - 60 * 864e5).toISOString();
+        const [a, r, m, s] = await Promise.all([
+          supaClient.from("announcements").select("*").order("created_at", { ascending: false }).limit(200),
+          supaClient.from("announcement_reads").select("*").limit(10000),
+          supaClient.from("messages").select("*").gte("created_at", new Date(Date.now() - 180 * 864e5).toISOString()).order("created_at").limit(3000),
+          supaClient.from("meeting_slots").select("*").gte("starts_at", since).order("starts_at").limit(1000)
+        ]);
+        const c = commState();
+        if (!a.error) c.ann = a.data || [];
+        if (!r.error) c.reads = r.data || [];
+        if (!m.error) c.msgs = m.data || [];
+        if (!s.error) c.slots = s.data || [];
+        saveState();
+      } catch (err) { console.error("comm", err); }
+    }
+
+    function ensureLocalComm() {
+      const c = commState();
+      if (usingCloudData() || c.seeded || DEFAULT_SUPABASE_URL) return;
+      c.seeded = true;
+      const d = n => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(15, 0, 0, 0); return x.toISOString(); };
+      c.ann.push({ id: newCommId(), created_by: "yakup", title: "Veli toplantısı", body: "Cuma 17:00'de okul konferans salonunda 8. sınıf veli toplantımız var. Katılımınız önemli.", track: "", branch: "", audience: "all", pinned: true, expires_on: null, created_at: new Date().toISOString() });
+      c.ann.push({ id: newCommId(), created_by: "ayse", title: "Fen deneyi malzemeleri", body: "Pazartesi Basınç deneyi için pet şişe getirelim.", track: "", branch: "8-A", audience: "student", pinned: false, expires_on: null, created_at: new Date(Date.now() - 864e5).toISOString() });
+      [1, 1, 2].forEach((n, i) => { const t = new Date(d(n)); t.setMinutes(i === 1 ? 20 : 0); c.slots.push({ id: newCommId(), teacher_username: "ayse", starts_at: t.toISOString(), duration_min: 20, place: "Okul — rehberlik odası", status: "open", student_username: null, family_note: "", created_at: new Date().toISOString() }); });
+      c.msgs.push({ id: newCommId(), student_username: "ahmet", teacher_username: "yakup", sender_role: "teacher", body: "Merhaba, Ahmet bu hafta matematik ödevlerini çok güzel yaptı. Üslü ifadeler tekrarına devam edelim.", created_at: new Date(Date.now() - 3 * 3600e3).toISOString(), read_at: null });
+      saveState();
+    }
+
+    // ---------- Kimlerle iletişim kurulabilir ----------
+    function familyTeachers(stu) {
+      if (!stu) return [];
+      const set = new Set();
+      if (stu.mentorUsername) set.add(lowerU(stu.mentorUsername));
+      classTeacherRows().filter(r => r.branch === stu.branch).forEach(r => set.add(lowerU(r.teacher_username)));
+      state.teachers.filter(t => t.superAdmin).forEach(t => set.add(lowerU(t.username)));
+      return state.teachers.filter(t => set.has(lowerU(t.username))).map(t => {
+        const subs = classTeacherRows().filter(r => r.branch === stu.branch && lowerU(r.teacher_username) === lowerU(t.username)).map(r => r.subject);
+        const roleTxt = [lowerU(stu.mentorUsername) === lowerU(t.username) ? "Mentör" : "", subs.join(", "), t.superAdmin && !subs.length && lowerU(stu.mentorUsername) !== lowerU(t.username) ? "Yönetici" : ""].filter(Boolean).join(" • ");
+        return { username: t.username, name: t.name, roleTxt };
+      });
+    }
+    function teacherContacts() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return state.students.slice();
+      const brs = new Set(myTeachBranches());
+      return state.students.filter(s => brs.has(s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+    function announceTargets() {
+      if (currentUser?.superAdmin) {
+        return [["", "Tüm okul"], ...TRACKS.map(t => ["T:" + t, `Tüm ${trackShort(t)} öğrencileri`]), ...allClassBranches().map(b => ["B:" + b, b])];
+      }
+      const brs = new Set(myTeachBranches());
+      state.students.filter(s => lowerU(s.mentorUsername) === lowerU(currentUser?.username)).forEach(s => brs.add(s.branch));
+      return [...brs].filter(Boolean).sort((a, b) => a.localeCompare(b, "tr", { numeric: true })).map(b => ["B:" + b, b]);
+    }
+
+    // ---------- Duyurular ----------
+    function annVisible(a) {
+      if (a.expires_on && a.expires_on < todayStr(0)) return currentUser?.role === "teacher" && (lowerU(a.created_by) === lowerU(currentUser.username) || currentUser.superAdmin);
+      if (currentUser?.role === "teacher") return true;
+      const stu = commStudent(); if (!stu) return false;
+      const role = commRole();
+      if (a.audience === "teacher" || (a.audience !== "all" && a.audience !== role)) return false;
+      if (a.track && inferStudentTrack(stu) !== a.track) return false;
+      if (a.branch && stu.branch !== a.branch) return false;
+      return true;
+    }
+    function annRead(a) {
+      const me = commMe(), role = commRole();
+      return commState().reads.some(r => r.announcement_id === a.id && r.username === me && r.role === role);
+    }
+    function annUnreadCount() {
+      if (currentUser?.role === "teacher") return 0;
+      return commState().ann.filter(a => annVisible(a) && !annRead(a)).length;
+    }
+    function annTargetLabel(a) {
+      const where = a.branch ? a.branch : (a.track ? `Tüm ${trackShort(a.track)}` : "Tüm okul");
+      const who = { all: "öğrenci + veli", student: "öğrenciler", parent: "veliler", teacher: "öğretmenler" }[a.audience] || a.audience;
+      return `${where} • ${who}`;
+    }
+
+    function renderAnnPane(isTeacher) {
+      const c = commState();
+      const list = c.ann.filter(annVisible).sort((a, b) => (b.pinned - a.pinned) || String(b.created_at).localeCompare(String(a.created_at)));
+      const targets = isTeacher ? announceTargets() : [];
+      const form = isTeacher ? (targets.length ? `<div class="comm-form">
+          <div class="grid" style="grid-template-columns: 2fr 1fr 1fr; align-items:end;">
+            <div><label for="annTitle">Başlık</label><input id="annTitle" maxlength="120" placeholder="Örn: Yarın deneme sınavı var" /></div>
+            <div><label for="annTarget">Kime</label><select id="annTarget">${targets.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join("")}</select></div>
+            <div><label for="annAudience">Görsün</label><select id="annAudience"><option value="all">Öğrenci + veli</option><option value="parent">Yalnızca veliler</option><option value="student">Yalnızca öğrenciler</option>${currentUser.superAdmin ? `<option value="teacher">Öğretmenler</option>` : ""}</select></div>
+          </div>
+          <label for="annBody" style="margin-top:6px;">Mesaj</label><textarea id="annBody" maxlength="2000" rows="3" placeholder="Duyuru metni"></textarea>
+          <div class="row-actions" style="align-items:center;">
+            <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;"><input type="checkbox" id="annPinned" style="width:auto; min-height:0;" /> 📌 Sabitle</label>
+            <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;">Son gün <input type="date" id="annExpires" style="max-width:160px;" /></label>
+            <button type="button" class="primary" onclick="postAnnouncement()">📣 Duyuruyu yayınla</button>
+          </div>
+          <small style="color:var(--muted);">Duyuru uygulamada görünür ve Telegram'a bağlı öğrenci/velilere anında gönderilir.</small>
+        </div>` : `<div class="info-box" style="margin:0 0 10px;">Duyuru yapabilmek için en az bir sınıfta ders öğretmeni ya da mentör olmanız gerekir.</div>`) : "";
+      const items = list.map(a => {
+        const mine = isTeacher && (lowerU(a.created_by) === lowerU(currentUser.username) || currentUser.superAdmin);
+        const readers = isTeacher ? c.reads.filter(r => r.announcement_id === a.id && r.role !== "teacher").length : 0;
+        const unread = !isTeacher && !annRead(a);
+        return `<div class="comm-ann ${a.pinned ? "pinned" : ""} ${unread ? "unread" : ""}">
+          <div class="comm-ann-head"><b>${a.pinned ? "📌 " : ""}${escapeHtml(a.title)}</b>${unread ? ` <span class="pill pill-blue">Yeni</span>` : ""}<small>${escapeHtml(teacherName(a.created_by))} • ${escapeHtml(fmtDT(a.created_at))}</small></div>
+          ${a.body ? `<div class="comm-ann-body">${escapeHtml(a.body).replace(/\n/g, "<br>")}</div>` : ""}
+          <div class="comm-ann-foot"><small>${escapeHtml(annTargetLabel(a))}${a.expires_on ? ` • son gün ${escapeHtml(ddmm(a.expires_on))}` : ""}${isTeacher ? ` • 👁 ${readers} kişi okudu` : ""}</small>
+            ${mine ? `<span><button type="button" class="chip-btn" onclick="toggleAnnPin('${escapeHtml(a.id)}')">${a.pinned ? "Sabitlemeyi kaldır" : "📌 Sabitle"}</button> <button type="button" class="chip-btn" onclick="deleteAnnouncement('${escapeHtml(a.id)}')">Sil</button></span>` : ""}</div>
+        </div>`;
+      }).join("");
+      if (!isTeacher) setTimeout(markAnnouncementsRead, 1500);
+      return form + (items || `<div style="color:var(--muted); padding:8px;">Henüz duyuru yok.</div>`);
+    }
+
+    async function postAnnouncement() {
+      const title = (document.getElementById("annTitle")?.value || "").trim();
+      const body = (document.getElementById("annBody")?.value || "").trim();
+      if (!title) return alert("Başlık yazın.");
+      const tv = document.getElementById("annTarget")?.value || "";
+      const row = { id: newCommId(), created_by: currentUser.username, title, body, track: tv.startsWith("T:") ? tv.slice(2) : "", branch: tv.startsWith("B:") ? tv.slice(2) : "",
+        audience: document.getElementById("annAudience")?.value || "all", pinned: Boolean(document.getElementById("annPinned")?.checked),
+        expires_on: document.getElementById("annExpires")?.value || null, created_at: new Date().toISOString() };
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("announcements").insert(row);
+        if (error) return alert("Duyuru yayınlanamadı: " + error.message);
+      }
+      commState().ann.unshift(row);
+      saveState();
+      renderCommAll();
+      showNotice(`📣 Duyuru yayınlandı: ${annTargetLabel(row)}.`);
+    }
+    async function deleteAnnouncement(id) {
+      if (!confirm("Duyuru silinsin mi?")) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcements").delete().eq("id", id); if (error) return alert(error.message); }
+      const c = commState(); c.ann = c.ann.filter(a => a.id !== id); saveState(); renderCommAll();
+    }
+    async function toggleAnnPin(id) {
+      const a = commState().ann.find(x => x.id === id); if (!a) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcements").update({ pinned: !a.pinned }).eq("id", id); if (error) return alert(error.message); }
+      a.pinned = !a.pinned; saveState(); renderCommAll();
+    }
+    async function markAnnouncementsRead() {
+      if (!currentUser || currentUser.role === "teacher") return;
+      const c = commState(), me = commMe(), role = commRole();
+      const rows = c.ann.filter(a => annVisible(a) && !annRead(a)).map(a => ({ announcement_id: a.id, username: me, role, read_at: new Date().toISOString() }));
+      if (!rows.length) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcement_reads").upsert(rows, { onConflict: "announcement_id,username,role", ignoreDuplicates: true }); if (error) return; }
+      c.reads.push(...rows); saveState(); updateCommBadges();
+    }
+
+    // ---------- Mesajlar ----------
+    function threadKey(stuU, tchU) { return `${stuU}||${lowerU(tchU)}`; }
+    function myThreads() {
+      const c = commState(), isT = currentUser?.role === "teacher";
+      const me = lowerU(commMe());
+      const by = {};
+      c.msgs.forEach(m => {
+        if (isT ? lowerU(m.teacher_username) !== me && !currentUser.superAdmin : m.student_username !== commMe()) return;
+        if (isT && lowerU(m.teacher_username) !== me) return; // admin yalnızca kendi yazışmalarını listeler
+        const k = threadKey(m.student_username, m.teacher_username);
+        (by[k] = by[k] || []).push(m);
+      });
+      return by;
+    }
+    function msgUnread(m) {
+      if (m.read_at) return false;
+      return currentUser?.role === "teacher" ? m.sender_role !== "teacher" : m.sender_role === "teacher";
+    }
+    function msgUnreadCount() { return Object.values(myThreads()).flat().filter(msgUnread).length; }
+
+    function renderMsgPane(isTeacher) {
+      const th = myThreads();
+      const sel = state.commThread || "";
+      let contacts;
+      if (isTeacher) {
+        const studs = teacherContacts();
+        const keys = new Set(Object.keys(th));
+        contacts = Object.entries(th).map(([k, ms]) => { const [su] = k.split("||"); const s = state.students.find(x => x.username === su); return { k, title: s?.name || su, sub: s ? `${s.branch} • ${s.studentNo || ""}` : "", last: ms[ms.length - 1], unread: ms.filter(msgUnread).length }; })
+          .sort((a, b) => String(b.last.created_at).localeCompare(String(a.last.created_at)));
+        const newOpts = studs.filter(s => !keys.has(threadKey(s.username, currentUser.username))).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+        contacts.newSelect = newOpts.length ? `<div style="display:flex; gap:6px; margin-bottom:8px;"><select id="msgNewStu" aria-label="Yeni mesaj için öğrenci">${newOpts.map(s => `<option value="${escapeHtml(s.username)}">${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`).join("")}</select><button type="button" class="chip-btn" onclick="state.commThread = threadKey(document.getElementById('msgNewStu').value, currentUser.username); renderCommAll();">✉️ Yeni</button></div>` : "";
+      } else {
+        const stu = commStudent();
+        contacts = familyTeachers(stu).map(t => { const k = threadKey(stu.username, t.username); const ms = th[k] || []; return { k, title: t.name, sub: t.roleTxt, last: ms[ms.length - 1], unread: ms.filter(msgUnread).length }; })
+          .sort((a, b) => String(b.last?.created_at || "").localeCompare(String(a.last?.created_at || "")));
+      }
+      const active = sel && (th[sel] || contacts.some(x => x.k === sel)) ? sel : "";
+      const list = `<div class="comm-threads">${contacts.newSelect || ""}${contacts.map(x => `<button type="button" class="comm-thread ${x.k === active ? "on" : ""}" onclick="openThread('${escapeHtml(x.k)}')">
+          <span class="ct-name">${escapeHtml(x.title)} ${x.unread ? `<span class="pill pill-red">${x.unread}</span>` : ""}</span>
+          <span class="ct-sub">${escapeHtml(x.sub || "")}</span>
+          ${x.last ? `<span class="ct-last">${escapeHtml(String(x.last.body).slice(0, 60))}</span>` : `<span class="ct-last" style="font-style:italic;">Henüz mesaj yok</span>`}
+        </button>`).join("") || `<div style="color:var(--muted); padding:8px;">${isTeacher ? "Yazışma yok. Yukarıdan öğrenci seçip yeni mesaj başlatabilirsiniz." : "Mesaj gönderebileceğiniz öğretmen bulunamadı."}</div>`}</div>`;
+      let conv = `<div class="comm-conv empty">Bir kişi seçin.</div>`;
+      if (active) {
+        const [su, tu] = active.split("||");
+        const ms = (th[active] || []).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        const s = state.students.find(x => x.username === su);
+        const head = isTeacher ? `${s?.name || su} <small>(${escapeHtml(s?.branch || "")}) — öğrenci/veli hesabıyla</small>` : `${escapeHtml(teacherName(tu))}`;
+        const mineSide = m => isTeacher ? m.sender_role === "teacher" : m.sender_role !== "teacher";
+        const who = m => m.sender_role === "teacher" ? teacherName(m.teacher_username) : (m.sender_role === "parent" ? "Veli" : "Öğrenci");
+        conv = `<div class="comm-conv">
+          <div class="comm-conv-head">${head}</div>
+          <div class="comm-bubbles" id="commBubbles">${ms.map(m => `<div class="bub ${mineSide(m) ? "me" : "them"}"><div class="bub-who">${escapeHtml(who(m))} • ${escapeHtml(fmtDT(m.created_at))}${mineSide(m) && m.read_at ? " • ✓✓ okundu" : ""}</div>${escapeHtml(m.body).replace(/\n/g, "<br>")}</div>`).join("") || `<div style="color:var(--muted); text-align:center; padding:20px;">İlk mesajı siz yazın.</div>`}</div>
+          <div class="comm-send"><textarea id="msgBody" rows="2" maxlength="2000" placeholder="Mesajınızı yazın…" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)) sendMessage();"></textarea><button type="button" class="primary" onclick="sendMessage()">Gönder</button></div>
+          <small style="color:var(--muted);">${isTeacher ? "Mesaj, öğrencinin ve velinin Telegram'ına da bildirilir." : "Mesajınız öğretmene Telegram'dan da bildirilir. Acil durumlarda okulu arayın."}</small>
+        </div>`;
+      }
+      return `<div class="comm-msg">${list}${conv}</div>`;
+    }
+
+    async function openThread(k) {
+      state.commThread = k;
+      const c = commState(), isT = currentUser?.role === "teacher";
+      const [su, tu] = k.split("||");
+      const unread = c.msgs.filter(m => m.student_username === su && lowerU(m.teacher_username) === tu && msgUnread(m));
+      if (unread.length) {
+        const now = new Date().toISOString();
+        if (usingCloudData()) await supaClient.from("messages").update({ read_at: now }).in("id", unread.map(m => m.id));
+        unread.forEach(m => m.read_at = now);
+        saveState();
+      }
+      renderCommAll();
+      setTimeout(() => { const b = document.getElementById("commBubbles"); if (b) b.scrollTop = b.scrollHeight; }, 30);
+    }
+
+    async function sendMessage() {
+      const k = state.commThread; if (!k) return;
+      const body = (document.getElementById("msgBody")?.value || "").trim();
+      if (!body) return;
+      const [su, tu] = k.split("||");
+      const teacher = state.teachers.find(t => lowerU(t.username) === tu);
+      const row = { id: newCommId(), student_username: su, teacher_username: teacher?.username || tu, sender_role: currentUser.role === "teacher" ? "teacher" : (currentUser.role === "parent" ? "parent" : "student"), body: body.slice(0, 2000), created_at: new Date().toISOString(), read_at: null };
+      if (usingCloudData()) {
+        if (navigator.onLine === false) return alert("İnternet yokken mesaj gönderilemiyor.");
+        const { error } = await supaClient.from("messages").insert(row);
+        if (error) return alert("Mesaj gönderilemedi: " + error.message);
+      }
+      commState().msgs.push(row);
+      saveState();
+      renderCommAll();
+      setTimeout(() => { const b = document.getElementById("commBubbles"); if (b) b.scrollTop = b.scrollHeight; document.getElementById("msgBody")?.focus(); }, 30);
+    }
+
+    // ---------- Görüşme randevuları ----------
+    function renderMeetPane(isTeacher) {
+      const c = commState(), now = Date.now();
+      if (isTeacher) {
+        const mine = c.slots.filter(s => lowerU(s.teacher_username) === lowerU(currentUser.username) && new Date(s.starts_at).getTime() > now - 864e5 && s.status !== "cancelled")
+          .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+        const byDay = {};
+        mine.forEach(s => { const k = String(fmtDayLong(s.starts_at)); (byDay[k] = byDay[k] || []).push(s); });
+        return `<div class="comm-form">
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items:end;">
+              <div><label for="msDate">Tarih</label><input id="msDate" type="date" value="${todayStr(1)}" /></div>
+              <div><label for="msTime">Başlangıç</label><input id="msTime" type="time" value="15:00" /></div>
+              <div><label for="msCount">Kaç randevu</label><input id="msCount" type="number" min="1" max="16" value="4" /></div>
+              <div><label for="msDur">Süre (dk)</label><input id="msDur" type="number" min="5" max="120" value="20" /></div>
+              <div><label for="msPlace">Yer</label><input id="msPlace" value="Okul" maxlength="80" placeholder="Okul / Online / Telefon" /></div>
+            </div>
+            <div class="row-actions"><button type="button" class="primary" onclick="createMeetingSlots()">📅 Uygun saatleri aç</button></div>
+            <small style="color:var(--muted);">Açtığınız saatleri mentörü ya da ders öğretmeni olduğunuz öğrencilerin velileri görür ve randevu alır; randevu alınınca size Telegram'dan haber gelir. Görüşme günü sabah 08:00'de iki tarafa hatırlatma gider.</small>
+          </div>
+          ${Object.entries(byDay).map(([day, ss]) => `<div class="comm-day"><div class="comm-day-t">${escapeHtml(day)}</div>${ss.map(s => { const st = state.students.find(x => x.username === s.student_username);
+            return `<div class="comm-slot ${s.status}"><span><b>${escapeHtml(fmtHM(s.starts_at))}</b> • ${s.duration_min} dk • ${escapeHtml(s.place)}</span>
+              <span>${s.status === "open" ? `<span class="pill">Boş</span>` : (s.status === "booked" ? `<span class="pill pill-blue">📌 ${escapeHtml(st?.name || s.student_username)} ${st ? `(${escapeHtml(st.branch)})` : ""}</span>${s.family_note ? ` <small>“${escapeHtml(s.family_note)}”</small>` : ""}` : `<span class="pill pill-green">✔ Görüşüldü${st ? " — " + escapeHtml(st.name) : ""}</span>`)}</span>
+              <span>${s.status === "booked" ? `<button type="button" class="chip-btn" onclick="setSlotStatus('${escapeHtml(s.id)}','done')">✔ Görüşüldü</button> ` : ""}${s.status !== "done" ? `<button type="button" class="chip-btn" onclick="deleteSlot('${escapeHtml(s.id)}')">${s.status === "booked" ? "İptal et" : "Sil"}</button>` : ""}</span></div>`; }).join("")}</div>`).join("") || `<div style="color:var(--muted); padding:8px;">Açık randevu saatiniz yok.</div>`}`;
+      }
+      const stu = commStudent();
+      const tchs = familyTeachers(stu);
+      const mineB = c.slots.filter(s => s.student_username === stu?.username && s.status === "booked" && new Date(s.starts_at).getTime() > now - 3600e3);
+      const open = c.slots.filter(s => s.status === "open" && new Date(s.starts_at).getTime() > now && tchs.some(t => lowerU(t.username) === lowerU(s.teacher_username)))
+        .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+      const byT = {};
+      open.forEach(s => (byT[lowerU(s.teacher_username)] = byT[lowerU(s.teacher_username)] || []).push(s));
+      return `${mineB.length ? `<div class="comm-mine"><div class="hw-step-t">📌 Randevularım</div>${mineB.map(s => `<div class="comm-slot booked"><span><b>${escapeHtml(fmtDayLong(s.starts_at))} ${escapeHtml(fmtHM(s.starts_at))}</b> • ${escapeHtml(teacherName(s.teacher_username))} • ${s.duration_min} dk • ${escapeHtml(s.place)}</span><span><button type="button" class="chip-btn" onclick="cancelBooking('${escapeHtml(s.id)}')">İptal et</button></span></div>`).join("")}</div>` : ""}
+        ${Object.keys(byT).length ? Object.entries(byT).map(([tu, ss]) => `<div class="comm-day"><div class="comm-day-t">${escapeHtml(teacherName(tu))} <small>${escapeHtml(tchs.find(t => lowerU(t.username) === tu)?.roleTxt || "")}</small></div>
+            <div class="comm-chips">${ss.map(s => `<button type="button" class="chip-btn" onclick="bookSlot('${escapeHtml(s.id)}')">${escapeHtml(new Date(s.starts_at).toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }))} ${escapeHtml(fmtHM(s.starts_at))}</button>`).join("")}</div>
+            <small style="color:var(--muted);">${escapeHtml(ss[0].place)} • ${ss[0].duration_min} dk</small></div>`).join("")
+          : `<div style="color:var(--muted); padding:8px;">Öğretmenlerinizin açık randevu saati yok. Görüşme isterseniz Mesajlar bölümünden yazabilirsiniz.</div>`}`;
+    }
+
+    async function createMeetingSlots() {
+      const date = document.getElementById("msDate")?.value, time = document.getElementById("msTime")?.value || "15:00";
+      const n = clampInt(document.getElementById("msCount")?.value, 1, 16, 1), dur = clampInt(document.getElementById("msDur")?.value, 5, 120, 20);
+      const place = (document.getElementById("msPlace")?.value || "Okul").trim().slice(0, 80) || "Okul";
+      if (!date) return alert("Tarih seçin.");
+      const start = new Date(`${date}T${time}`);
+      if (Number.isNaN(start.getTime()) || start.getTime() < Date.now()) return alert("Geçmiş bir zaman seçilemez.");
+      const rows = [...Array(n)].map((_, i) => ({ id: newCommId(), teacher_username: currentUser.username, starts_at: new Date(start.getTime() + i * dur * 60000).toISOString(), duration_min: dur, place, status: "open", student_username: null, family_note: "", created_at: new Date().toISOString() }));
+      const taken = new Set(commState().slots.filter(x => lowerU(x.teacher_username) === lowerU(currentUser.username) && x.status !== "cancelled").map(x => new Date(x.starts_at).getTime()));
+      const dupN = rows.filter(r => taken.has(new Date(r.starts_at).getTime())).length;
+      rows.splice(0, rows.length, ...rows.filter(r => !taken.has(new Date(r.starts_at).getTime())));
+      if (!rows.length) return alert("Bu saatlerin hepsi zaten açık.");
+      if (dupN) showNotice(`${dupN} saat zaten açık olduğu için atlandı.`);
+      if (usingCloudData()) { const { error } = await supaClient.from("meeting_slots").insert(rows); if (error) return alert("Kaydedilemedi: " + error.message); }
+      commState().slots.push(...rows); saveState(); renderCommAll();
+      showNotice(`📅 ${rows.length} randevu saati açıldı (${fmtDayLong(rows[0].starts_at)} ${fmtHM(rows[0].starts_at)}–${fmtHM(new Date(new Date(rows[rows.length - 1].starts_at).getTime() + dur * 60000).toISOString())}).`);
+    }
+    async function setSlotStatus(id, status) {
+      if (usingCloudData()) { const { error } = await supaClient.from("meeting_slots").update({ status }).eq("id", id); if (error) return alert(error.message); }
+      const s = commState().slots.find(x => x.id === id); if (s) s.status = status; saveState(); renderCommAll();
+    }
+    async function deleteSlot(id) {
+      const s = commState().slots.find(x => x.id === id); if (!s) return;
+      if (s.status === "booked" && !confirm("Bu randevu alınmış. İptal edilsin mi? (Veliye mesajla haber vermeyi unutmayın.)")) return;
+      if (usingCloudData()) {
+        const { error } = s.status === "booked" ? await supaClient.from("meeting_slots").update({ status: "cancelled" }).eq("id", id) : await supaClient.from("meeting_slots").delete().eq("id", id);
+        if (error) return alert(error.message);
+      }
+      if (s.status === "booked") s.status = "cancelled"; else commState().slots = commState().slots.filter(x => x.id !== id);
+      saveState(); renderCommAll();
+    }
+    async function bookSlot(id) {
+      const s = commState().slots.find(x => x.id === id); if (!s) return;
+      const note = prompt(`${teacherName(s.teacher_username)} • ${fmtDayLong(s.starts_at)} ${fmtHM(s.starts_at)} için randevu alınacak.\n\nGörüşmek istediğiniz konu (isteğe bağlı):`, "");
+      if (note === null) return;
+      if (usingCloudData()) {
+        const { error } = await supaClient.rpc("book_meeting", { p_slot: id, p_note: note || "" });
+        if (error) { alert(error.message); await loadCommFromCloud(); return renderCommAll(); }
+      } else if (commState().slots.some(x => lowerU(x.teacher_username) === lowerU(s.teacher_username) && x.student_username === commMe() && x.status === "booked")) {
+        return alert("Bu öğretmenle zaten bekleyen bir randevunuz var.");
+      }
+      Object.assign(s, { status: "booked", student_username: commMe(), family_note: (note || "").slice(0, 500), booked_at: new Date().toISOString() });
+      saveState(); renderCommAll();
+      showNotice(`📅 Randevunuz alındı: ${fmtDayLong(s.starts_at)} ${fmtHM(s.starts_at)}. Öğretmene bildirildi.`);
+    }
+    async function cancelBooking(id) {
+      if (!confirm("Randevunuz iptal edilsin mi?")) return;
+      if (usingCloudData()) { const { error } = await supaClient.rpc("cancel_meeting", { p_slot: id }); if (error) return alert(error.message); }
+      const s = commState().slots.find(x => x.id === id); if (s) Object.assign(s, { status: "open", student_username: null, family_note: "", booked_at: null });
+      saveState(); renderCommAll();
+    }
+
+    // ---------- Çerçeve ----------
+    function renderCommInto(boxId) {
+      const box = document.getElementById(boxId);
+      if (!box || !currentUser) return;
+      const isTeacher = currentUser.role === "teacher";
+      const tab = state.commTab || "ann";
+      const ua = annUnreadCount(), um = msgUnreadCount();
+      const myBooked = isTeacher ? commState().slots.filter(s => lowerU(s.teacher_username) === lowerU(currentUser.username) && s.status === "booked" && new Date(s.starts_at) > new Date()).length : 0;
+      box.innerHTML = `<div class="chip-row comm-tabs">
+          <button type="button" class="chip-btn ${tab === "ann" ? "hw-tab-on" : ""}" onclick="state.commTab='ann'; renderCommAll();">📣 Duyurular ${ua ? `<span class="pill pill-red">${ua}</span>` : ""}</button>
+          <button type="button" class="chip-btn ${tab === "msg" ? "hw-tab-on" : ""}" onclick="state.commTab='msg'; renderCommAll();">💬 Mesajlar ${um ? `<span class="pill pill-red">${um}</span>` : ""}</button>
+          <button type="button" class="chip-btn ${tab === "meet" ? "hw-tab-on" : ""}" onclick="state.commTab='meet'; renderCommAll();">📅 Görüşmeler ${myBooked ? `<span class="pill pill-blue">${myBooked}</span>` : ""}</button>
+        </div>
+        <div class="comm-pane">${tab === "msg" ? renderMsgPane(isTeacher) : (tab === "meet" ? renderMeetPane(isTeacher) : renderAnnPane(isTeacher))}</div>`;
+    }
+    function updateCommBadges() {
+      const n = (currentUser?.role === "teacher" ? 0 : annUnreadCount()) + msgUnreadCount();
+      [["commTabBadge", currentUser?.role === "teacher"], ["stuCommTabBadge", currentUser?.role === "student"], ["parentCommBadge", currentUser?.role === "parent"]].forEach(([id, on]) => {
+        const el = document.getElementById(id); if (!el) return;
+        el.textContent = n || ""; el.classList.toggle("hidden", !on || !n);
+      });
+    }
+    function renderCommAll() {
+      const target = currentUser?.role === "parent" ? "parentCommBox" : "commBox";
+      ["commBox", "parentCommBox"].forEach(id => { if (id !== target) { const el = document.getElementById(id); if (el) el.innerHTML = ""; } });
+      renderCommInto(target);
+      updateCommBadges();
+    }
+    let commTimer = null;
+    function debouncedComm() {
+      clearTimeout(commTimer);
+      commTimer = setTimeout(async () => {
+        const typing = document.activeElement && ["msgBody", "annBody", "annTitle"].includes(document.activeElement.id);
+        await loadCommFromCloud();
+        if (!typing) renderCommAll(); else updateCommBadges();
+      }, 800);
+    }
+
+    // =========================================================
+    // AŞAMA 3: OKUL PANOSU • ÖĞRETMEN ETKİNLİĞİ • ROZETLER • GİZLİ SIRALAMA
+    // =========================================================
+    function p3Logs(stu, from, to) {
+      return getLogsInRange(from, to).filter(l => l.studentId === stu.id || l.username === stu.username);
+    }
+    function p3Pct(a, b) { return b ? Math.round((a / b) * 100) : null; }
+    function p3Cell(v, good, mid, suffix = "%") {
+      if (v === null || v === undefined || Number.isNaN(v)) return `<td class="p3-na">–</td>`;
+      const cls = v >= good ? "p3-good" : (v >= mid ? "p3-mid" : "p3-bad");
+      return `<td class="${cls}">${v}${suffix}</td>`;
+    }
+    function p3TgLinks() { return (typeof tgState !== "undefined" && tgState.links) || []; }
+    function p3HwStats(students, sinceDays) {
+      const today = todayStr(0), since = todayStr(-sinceDays);
+      let total = 0, done = 0;
+      (state.bookHomeworks || []).forEach(h => {
+        const due = String(h.due_date || "").slice(0, 10);
+        if (!due || due > today || due < since) return;
+        students.forEach(s => {
+          if (!inAudience(s, h)) return;
+          total++;
+          if (hwDone(h, s.username)) done++;
+        });
+      });
+      return { total, done, pct: p3Pct(done, total) };
+    }
+    function p3LastExamNet(stu, days = 60) {
+      const since = todayStr(-days);
+      const ex = state.exams.filter(e => (e.studentId === stu.id || e.username === stu.username) && String(e.date) >= since)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      return ex.length ? Number(ex[ex.length - 1].net) || 0 : null;
+    }
+    function p3ClassStats(branch, studs) {
+      const links = p3TgLinks();
+      const n = studs.length;
+      let active = 0, weekQ = 0, goalDays = 0, risky = 0, parentTg = 0;
+      const nets = [];
+      studs.forEach(s => {
+        const logs = p3Logs(s, 6, 0);
+        const goal = getDailyTargetForTrack(inferStudentTrack(s));
+        if (logs.some(l => sumCounts(l.counts) > 0)) active++;
+        weekQ += logs.reduce((a, l) => a + sumCounts(l.counts), 0);
+        goalDays += logs.filter(l => sumCounts(l.counts) >= goal).length;
+        if (computeStudentRiskProfile(s).score >= 25) risky++;
+        if (links.some(l => l.username === s.username && l.role === "parent" && l.active !== false)) parentTg++;
+        const net = p3LastExamNet(s);
+        if (net !== null) nets.push({ net, track: inferStudentTrack(s) });
+      });
+      const hw = p3HwStats(studs, 14);
+      const tracks = Array.from(new Set(studs.map(s => inferStudentTrack(s))));
+      return {
+        branch, n, tracks,
+        activePct: p3Pct(active, n),
+        avgWeekQ: n ? Math.round(weekQ / n) : 0,
+        goalPct: p3Pct(goalDays, n * 7),
+        hwPct: hw.pct, hwTotal: hw.total,
+        examAvg: nets.length ? Number((nets.reduce((a, x) => a + x.net, 0) / nets.length).toFixed(1)) : null,
+        examN: nets.length,
+        risky,
+        parentTgPct: p3Pct(parentTg, n)
+      };
+    }
+    function p3BranchSort(a, b) { return String(a).localeCompare(String(b), "tr", { numeric: true }); }
+
+    function renderSchoolDashboard() {
+      const box = document.getElementById("schoolDashBox");
+      if (!box || !(currentUser?.role === "teacher" && currentUser.superAdmin)) return;
+      const trackF = state.schoolDashTrack || "ALL";
+      const studs = state.students.filter(s => trackF === "ALL" || inferStudentTrack(s) === trackF);
+      const byBranch = {};
+      studs.forEach(s => { (byBranch[s.branch || "—"] = byBranch[s.branch || "—"] || []).push(s); });
+      const rows = Object.keys(byBranch).sort(p3BranchSort).map(b => p3ClassStats(b, byBranch[b]));
+      const all = p3ClassStats("Okul geneli", studs);
+      const sortKey = state.schoolDashSort || "branch";
+      if (sortKey !== "branch") rows.sort((a, b) => (sortKey === "risky" ? b.risky - a.risky : (a[sortKey] ?? 999) - (b[sortKey] ?? 999)));
+      const th = (k, label, title) => `<th class="p3-sort ${sortKey === k ? "on" : ""}" title="${escapeHtml(title)}" onclick="state.schoolDashSort='${k}'; renderSchoolDashboard();">${label}</th>`;
+      const tile = (label, val, sub, cls = "") => `<div class="p3-tile ${cls}"><small>${label}</small><b>${val}</b><span>${sub}</span></div>`;
+      const fmt = v => v === null ? "–" : `%${v}`;
+      box.innerHTML = `
+        <div class="row-actions" style="margin-bottom:8px;">
+          <select style="max-width:190px;" onchange="state.schoolDashTrack=this.value; renderSchoolDashboard();">
+            <option value="ALL">Tüm kademeler</option>
+            ${TRACKS.map(t => `<option value="${t}" ${t === trackF ? "selected" : ""}>${escapeHtml(TRACK_LABELS[t] || t)}</option>`).join("")}
+          </select>
+          <small style="color:var(--muted);">Son 7 gün • ödevler son 14 günde teslim tarihi gelenler • deneme: son 60 gündeki son deneme</small>
+        </div>
+        <div class="p3-tiles">
+          ${tile("Öğrenci", all.n, `${rows.length} sınıf`)}
+          ${tile("Aktif (7 gün)", fmt(all.activePct), "en az 1 gün kayıt", all.activePct >= 80 ? "good" : (all.activePct >= 50 ? "mid" : "bad"))}
+          ${tile("Hedef tutturma", fmt(all.goalPct), "öğrenci-gün oranı", all.goalPct >= 60 ? "good" : (all.goalPct >= 35 ? "mid" : "bad"))}
+          ${tile("Ödev yapılma", fmt(all.hwPct), `${all.hwTotal} öğrenci-ödev`, all.hwPct === null ? "" : (all.hwPct >= 80 ? "good" : (all.hwPct >= 60 ? "mid" : "bad")))}
+          ${tile("Riskli öğrenci", all.risky, "rehberlik puanı ≥ 25", all.risky ? "bad" : "good")}
+          ${tile("Veli Telegram", fmt(all.parentTgPct), "bildirim alan veli", all.parentTgPct >= 70 ? "good" : (all.parentTgPct >= 40 ? "mid" : "bad"))}
+        </div>
+        <div class="table-wrap"><table class="p3-table">
+          <thead><tr>
+            ${th("branch", "Sınıf", "Sınıfa göre sırala")}<th>Kademe</th><th>Öğr.</th>
+            ${th("activePct", "Aktif", "Son 7 günde en az bir gün kayıt giren öğrenci oranı")}
+            ${th("avgWeekQ", "Ort. soru/hafta", "Öğrenci başına son 7 gün soru")}
+            ${th("goalPct", "Hedef", "Günlük hedefin tutturulduğu öğrenci-gün oranı")}
+            ${th("hwPct", "Ödev", "Son 14 günde teslim tarihi gelen ödevlerin yapılma oranı")}
+            ${th("examAvg", "Son deneme ort. net", "Son 60 günde denemesi olan öğrencilerin son netleri")}
+            ${th("risky", "Riskli", "Rehberlik risk puanı 25 ve üzeri")}
+            ${th("parentTgPct", "Veli TG", "Telegram'a bağlı veli oranı")}
+          </tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr>
+              <td><b>${escapeHtml(r.branch)}</b></td>
+              <td>${r.tracks.map(t => `<span class="pill ${isYksFam(t) ? "pill-purple" : "pill-blue"}">${escapeHtml(trackShort(t))}</span>`).join(" ")}</td>
+              <td>${r.n}</td>
+              ${p3Cell(r.activePct, 80, 50)}
+              <td>${r.avgWeekQ}</td>
+              ${p3Cell(r.goalPct, 60, 35)}
+              ${p3Cell(r.hwPct, 80, 60)}
+              <td>${r.examAvg === null ? "–" : `${r.examAvg} <small style="color:var(--muted);">(${r.examN})</small>`}</td>
+              <td class="${r.risky ? "p3-bad" : "p3-good"}">${r.risky}</td>
+              ${p3Cell(r.parentTgPct, 70, 40)}
+            </tr>`).join("") || `<tr><td colspan="10" style="color:var(--muted);">Öğrenci yok.</td></tr>`}
+          </tbody>
+        </table></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Sütun başlığına tıklayarak sıralayabilirsiniz (en zayıf sınıf en üstte). Farklı kademelerin deneme netleri birbiriyle karşılaştırılamaz; kademe filtresini kullanın.</small>`;
+    }
+
+    // ---------- Öğretmen etkinlik raporu ----------
+    function p3TeacherActivity(t, days) {
+      const sinceIso = new Date(Date.now() - days * 864e5).toISOString();
+      const sinceDay = todayStr(-days), today = todayStr(0);
+      const me = lowerU(t.username);
+      const names = new Set([lowerU(t.username), lowerU(t.name)]);
+      const myHw = (state.bookHomeworks || []).filter(h => lowerU(h.created_by) === me);
+      const hwGiven = myHw.filter(h => String(h.created_at || "") >= sinceIso).length;
+      const checks = (state.homeworkStatus || []).filter(s => s.checked_at && String(s.checked_at) >= sinceIso && names.has(lowerU(s.checked_by))).length;
+      let pending = 0;
+      myHw.forEach(h => {
+        const due = String(h.due_date || "").slice(0, 10);
+        if (!due || due > today || due < todayStr(-30)) return;
+        hwAudience(h).forEach(s => { if (!hwStatusRow(h, s.username)?.teacher_status) pending++; });
+      });
+      const c = commState();
+      const ann = c.ann.filter(a => lowerU(a.created_by) === me && String(a.created_at) >= sinceIso).length;
+      const msgs = c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role === "teacher" && String(m.created_at) >= sinceIso).length;
+      const unread = c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role !== "teacher" && !m.read_at).length;
+      const slots = c.slots.filter(s => lowerU(s.teacher_username) === me && String(s.created_at || s.starts_at) >= sinceIso);
+      const mentees = state.students.filter(s => lowerU(s.mentorUsername) === me);
+      const riskyMentees = mentees.filter(s => computeStudentRiskProfile(s).score >= 25);
+      const stamps = [
+        ...myHw.map(h => h.created_at),
+        ...(state.homeworkStatus || []).filter(s => names.has(lowerU(s.checked_by))).map(s => s.checked_at),
+        ...c.ann.filter(a => lowerU(a.created_by) === me).map(a => a.created_at),
+        ...c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role === "teacher").map(m => m.created_at)
+      ].filter(Boolean).sort();
+      const last = stamps.length ? stamps[stamps.length - 1] : null;
+      return {
+        t, hwGiven, checks, pending, ann, msgs, unread,
+        slotsOpen: slots.length, slotsBooked: slots.filter(s => s.status === "booked").length,
+        mentees: mentees.length, riskyMentees, last,
+        idleDays: last ? Math.floor((Date.now() - new Date(last).getTime()) / 864e5) : null,
+        sinceDay
+      };
+    }
+
+    function renderTeacherActivity() {
+      const box = document.getElementById("teacherActivityBox");
+      if (!box || !(currentUser?.role === "teacher" && currentUser.superAdmin)) return;
+      const days = Number(state.taDays || 7);
+      const rows = (state.teachers || []).map(t => p3TeacherActivity(t, days))
+        .sort((a, b) => (b.pending - a.pending) || String(a.t.name).localeCompare(String(b.t.name), "tr"));
+      const idle = r => r.idleDays === null ? `<span class="pill pill-red">hiç</span>` : (r.idleDays === 0 ? `<span class="pill pill-green">bugün</span>` : `<span class="pill ${r.idleDays > 7 ? "pill-red" : (r.idleDays > 3 ? "pill-amber" : "pill-green")}">${r.idleDays} gün önce</span>`);
+      box.innerHTML = `
+        <div class="row-actions" style="margin-bottom:8px;">
+          ${[7, 30].map(d => `<button type="button" class="chip-btn ${d === days ? "active" : ""}" onclick="state.taDays=${d}; renderTeacherActivity();">Son ${d} gün</button>`).join("")}
+          <small style="color:var(--muted);">Bekleyen kontrol: son 30 günde teslim tarihi geçmiş, öğretmenin henüz işaretlemediği öğrenci-ödev sayısı.</small>
+        </div>
+        <div class="table-wrap"><table class="p3-table">
+          <thead><tr><th>Öğretmen</th><th>Verilen ödev</th><th>Yapılan kontrol</th><th>Bekleyen kontrol</th><th>Duyuru</th><th>Gönderilen mesaj</th><th>Okunmamış</th><th>Görüşme (açılan / dolu)</th><th>Mentör öğr.</th><th>Riskli mentör öğr.</th><th>Son etkinlik</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr>
+              <td><b>${escapeHtml(r.t.name || r.t.username)}</b>${r.t.superAdmin ? ` <span class="pill pill-purple">admin</span>` : ""}<div style="font-size:0.74rem; color:var(--muted);">${escapeHtml((r.t.subjects || []).join(", ") || r.t.username)}</div></td>
+              <td>${r.hwGiven}</td>
+              <td>${r.checks}</td>
+              <td class="${r.pending > 20 ? "p3-bad" : (r.pending > 0 ? "p3-mid" : "p3-good")}">${r.pending}</td>
+              <td>${r.ann}</td>
+              <td>${r.msgs}</td>
+              <td class="${r.unread > 0 ? "p3-mid" : ""}">${r.unread}</td>
+              <td>${r.slotsOpen} / ${r.slotsBooked}</td>
+              <td>${r.mentees}</td>
+              <td title="${escapeHtml(r.riskyMentees.map(s => s.name).join(", "))}" class="${r.riskyMentees.length ? "p3-bad" : ""}">${r.riskyMentees.length}</td>
+              <td>${idle(r)}</td>
+            </tr>`).join("") || `<tr><td colspan="11" style="color:var(--muted);">Öğretmen yok.</td></tr>`}
+          </tbody>
+        </table></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Bu tablo yalnızca Süper Admin'e görünür; amaç destek gereken yeri görmektir, öğretmenleri yarıştırmak değil.</small>`;
+    }
+
+    // ---------- Rozetler ----------
+    function computeStudentBadges(stu) {
+      if (!stu) return [];
+      const track = inferStudentTrack(stu);
+      const goal = getDailyTargetForTrack(track);
+      const streak = computeStudentStreak(stu.id);
+      const week = p3Logs(stu, 6, 0);
+      const goalDays = week.filter(l => sumCounts(l.counts) >= goal).length;
+      const pages30 = p3Logs(stu, 29, 0).reduce((a, l) => a + (Number(l.bookPages) || 0), 0);
+      const today = todayStr(0);
+      const dueHw = (state.bookHomeworks || [])
+        .filter(h => h.due_date && String(h.due_date).slice(0, 10) <= today && inAudience(stu, h))
+        .sort((a, b) => String(b.due_date).localeCompare(String(a.due_date))).slice(0, 10);
+      const hwDoneN = dueHw.filter(h => hwDone(h, stu.username)).length;
+      const hwPct = dueHw.length ? Math.round(hwDoneN / dueHw.length * 100) : 0;
+      const exams = state.exams.filter(e => e.studentId === stu.id || e.username === stu.username)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const lastType = exams.length ? (exams[exams.length - 1].examType || exams[exams.length - 1].track) : null;
+      const sameType = exams.filter(e => (e.examType || e.track) === lastType).slice(-3).map(e => Number(e.net) || 0);
+      let rising = 0;
+      for (let i = sameType.length - 1; i > 0; i--) { if (sameType[i] > sameType[i - 1]) rising++; else break; }
+      const reviewsFull = (stu.mistakeReviews || []).filter(m => m.d1 && m.d7 && m.d21).length;
+      const prog = (v, max) => Math.max(0, Math.min(100, Math.round(v / max * 100)));
+      return [
+        { id: "streak7", icon: "🔥", title: "İstikrar", desc: "7 gün üst üste soru kaydı", earned: streak >= 7, progress: prog(streak, 7), hint: `${Math.min(streak, 7)}/7 gün` },
+        { id: "streak30", icon: "☄️", title: "Durdurulamaz", desc: "30 gün üst üste soru kaydı", earned: streak >= 30, progress: prog(streak, 30), hint: `${Math.min(streak, 30)}/30 gün` },
+        { id: "goal", icon: "🎯", title: "Hedef Avcısı", desc: "Son 7 günün en az 5'inde günlük hedef", earned: goalDays >= 5, progress: prog(goalDays, 5), hint: `${goalDays}/5 gün` },
+        { id: "hw", icon: "📘", title: "Ödev Ustası", desc: "Son 10 ödevin en az %90'ı yapıldı (en az 5 ödev)", earned: dueHw.length >= 5 && hwPct >= 90, progress: dueHw.length ? prog(hwPct, 90) : 0, hint: dueHw.length ? `%${hwPct} (${hwDoneN}/${dueHw.length})` : "henüz ödev yok" },
+        { id: "rising", icon: "📈", title: "Yükselen Net", desc: "Aynı türde son 3 denemede net hep arttı", earned: rising >= 2, progress: prog(rising, 2), hint: `${rising}/2 artış` },
+        { id: "book", icon: "📚", title: "Kitap Kurdu", desc: "Son 30 günde 300 sayfa kitap", earned: pages30 >= 300, progress: prog(pages30, 300), hint: `${pages30}/300 sf` },
+        { id: "review", icon: "🔁", title: "Tekrar Ustası", desc: "5 yanlışın 1-7-21. gün tekrarını bitir", earned: reviewsFull >= 5, progress: prog(reviewsFull, 5), hint: `${reviewsFull}/5 soru` }
+      ];
+    }
+
+    function badgesHtml(stu, compact = false) {
+      const list = computeStudentBadges(stu);
+      const earned = list.filter(b => b.earned).length;
+      return `
+        <div class="p3-badge-head"><b>🏅 Rozetler</b> <span class="pill ${earned ? "pill-green" : "pill-blue"}">${earned}/${list.length} kazanıldı</span></div>
+        <div class="p3-badges ${compact ? "compact" : ""}">
+          ${list.map(b => `
+            <div class="p3-badge ${b.earned ? "on" : ""}" title="${escapeHtml(b.desc)}">
+              <div class="p3-badge-ic">${b.icon}</div>
+              <div class="p3-badge-body">
+                <div class="p3-badge-t">${escapeHtml(b.title)}${b.earned ? " ✓" : ""}</div>
+                <div class="p3-badge-d">${escapeHtml(b.desc)}</div>
+                ${b.earned ? "" : `<div class="p3-bar"><i style="width:${b.progress}%"></i></div><div class="p3-badge-d">${escapeHtml(b.hint)}</div>`}
+              </div>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    function renderBadgeBoxes() {
+      const sBox = document.getElementById("stuBadgesBox");
+      if (sBox) sBox.innerHTML = currentUser?.role === "student" ? badgesHtml(state.students.find(s => s.id === currentUser.id) || currentUser) : "";
+      const pBox = document.getElementById("parentBadgesBox");
+      if (pBox) pBox.innerHTML = currentUser?.role === "parent" && getLinkedStudentForParent() ? badgesHtml(getLinkedStudentForParent(), true) : "";
+    }
+
+    // ---------- Gizli sıralama (yalnızca kendi dilimin) ----------
+    function myCohortPercentile(stu, metric = "week") {
+      if (!stu) return null;
+      const track = inferStudentTrack(stu);
+      const cohort = state.students.filter(s => inferStudentTrack(s) === track);
+      let vals;
+      if (metric === "exam") {
+        vals = computeLastNStatsForStudents(cohort, Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3))
+          .filter(x => x.avgNet !== null).map(x => ({ id: x.studentId, v: x.avgNet }));
+      } else {
+        const logs = getLogsInRange(metric === "month" ? 29 : 6, 0);
+        vals = cohort.map(s => ({ id: s.id, v: logs.filter(l => l.studentId === s.id).reduce((a, l) => a + sumCounts(l.counts), 0) }));
+      }
+      const mine = vals.find(x => x.id === stu.id);
+      if (!mine || (metric !== "exam" && mine.v <= 0)) return { n: vals.length, pct: null, value: mine ? mine.v : 0, track };
+      const better = vals.filter(x => x.v > mine.v).length;
+      const pct = Math.max(1, Math.ceil(((better + 1) / vals.length) * 100));
+      return { n: vals.length, pct, value: mine.v, track };
+    }
+    function percentileText(p, what) {
+      if (!p) return "";
+      if (p.pct === null) return `${what}: henüz veri yok`;
+      if (p.n < 3) return `${what}: kademende ${p.n} öğrenci var, dilim hesaplanmıyor`;
+      return `${what}: ${escapeHtml(trackShort(p.track))} kademesinde ilk %${p.pct} içindesin`;
+    }
+    function percentileCardHtml(stu, forParent = false) {
+      const w = myCohortPercentile(stu, "week"), m = myCohortPercentile(stu, "month"), e = myCohortPercentile(stu, "exam");
+      const chip = (p, label) => {
+        const val = !p || p.pct === null ? "–" : (p.n < 3 ? "—" : `İlk %${p.pct}`);
+        const cls = !p || p.pct === null || p.n < 3 ? "" : (p.pct <= 25 ? "good" : (p.pct <= 50 ? "mid" : ""));
+        return `<div class="p3-tile ${cls}"><small>${label}</small><b>${val}</b><span>${p ? `${p.n} öğrenci içinde` : ""}</span></div>`;
+      };
+      return `
+        <div class="p3-tiles">${chip(w, "Son 7 gün soru")}${chip(m, "Son 30 gün soru")}${chip(e, "Deneme ortalaması")}</div>
+        <small style="color:var(--muted); display:block;">🔒 ${forParent ? "Gizlilik için diğer öğrencilerin adları ve sıraları gösterilmez; yalnızca öğrencinizin kademesindeki dilimi görünür." : "Diğer öğrencilerin adlarını ve sıralarını göremezsin; onlar da seninkini göremez. Yalnızca kendi dilimin görünür."}</small>`;
+    }
+    // =========================================================
+    // AŞAMA 4: TELEFON BİLDİRİMİ • MÜFREDAT TAKİBİ • SORU HAVUZU & BENZER SORU
+    // =========================================================
+    function isPushChatId(id) { return Number(id) <= -7.9e18; }
+    function p4LocalDemo() { return !usingCloudData() && !DEFAULT_SUPABASE_URL; }
+
+    // ---------- Excel kütüphanesi: yalnızca gerektiğinde yüklenir ----------
+    let xlsxLoading = null;
+    function ensureXLSX() {
+      if (window.XLSX) return Promise.resolve(window.XLSX);
+      if (!xlsxLoading) {
+        xlsxLoading = new Promise((resolve, reject) => {
+          const sc = document.createElement("script");
+          sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+          sc.onload = () => resolve(window.XLSX);
+          sc.onerror = () => { xlsxLoading = null; reject(new Error("Excel kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.")); };
+          document.head.appendChild(sc);
+        });
+      }
+      return xlsxLoading;
+    }
+    function withXLSX(fn) {
+      if (window.XLSX) return fn();
+      showNotice("📊 Excel hazırlanıyor…");
+      return ensureXLSX().then(() => fn()).catch(err => alert(err.message));
+    }
+
+    // ---------- Telefon bildirimi (Web Push) ----------
+    const pushState = { supported: false, permission: "default", endpoint: "", key: "", busy: false };
+    function pushEnvInfo() {
+      const ua = navigator.userAgent || "";
+      const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches || navigator.standalone === true;
+      const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+      return { ios, standalone, supported };
+    }
+    function b64uToBytes(s) {
+      const pad = "=".repeat((4 - (s.length % 4)) % 4);
+      const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from(raw, c => c.charCodeAt(0));
+    }
+    async function refreshPushState() {
+      const env = pushEnvInfo();
+      pushState.supported = env.supported;
+      pushState.permission = env.supported ? Notification.permission : "unsupported";
+      pushState.endpoint = "";
+      if (env.supported) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = reg ? await reg.pushManager.getSubscription() : null;
+          pushState.endpoint = sub?.endpoint || "";
+        } catch (_) {}
+      }
+    }
+    function myPushRoleOn(role) {
+      const on = (state.pushOn || {})[role];
+      return Boolean(on && pushState.endpoint && on === pushState.endpoint);
+    }
+    async function enablePush(role) {
+      if (!authState.active || !supaClient) return alert("Telefon bildirimleri güvenli giriş (Supabase) ile çalışır.");
+      const env = pushEnvInfo();
+      if (env.ios && !env.standalone) {
+        return hwDialog("📱 iPhone / iPad'de bildirim", `<ol style="margin:0; padding-left:18px; line-height:1.7;">
+          <li>Bu sayfayı <b>Safari</b> ile açın.</li>
+          <li>Alttaki <b>Paylaş</b> (□↑) düğmesine dokunun → <b>Ana Ekrana Ekle</b>.</li>
+          <li>Ana ekrandaki <b>simgeden</b> uygulamayı açıp giriş yapın.</li>
+          <li>Buraya dönüp <b>"Bu cihazda bildirimleri aç"</b> düğmesine yeniden dokunun.</li>
+        </ol><small style="color:var(--muted);">Apple, web bildirimlerine yalnızca ana ekrana eklenen uygulamalarda izin verir (iOS 16.4 ve üzeri).</small>`);
+      }
+      if (!env.supported) return alert("Bu tarayıcı telefon bildirimlerini desteklemiyor. Chrome, Edge, Firefox ya da (iPhone'da) ana ekrana eklenmiş Safari kullanın. Telegram bağlantısı her cihazda çalışır.");
+      if (pushState.busy) return;
+      pushState.busy = true;
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { pushState.permission = perm; renderPushBoxes(); return alert("Bildirim izni verilmedi. Tarayıcı ayarlarından bu site için bildirimlere izin verip tekrar deneyin."); }
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          if (!pushState.key) {
+            const { data, error } = await supaClient.functions.invoke("push-send", { body: { action: "key" } });
+            if (error || !data?.publicKey) throw new Error("Bildirim anahtarı alınamadı: " + (error?.message || ""));
+            pushState.key = data.publicKey;
+          }
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(pushState.key) });
+        }
+        const j = sub.toJSON();
+        const { error } = await supaClient.rpc("push_register", { p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh || "", p_auth: j.keys?.auth || "", p_role: role, p_ua: navigator.userAgent.slice(0, 200) });
+        if (error) throw new Error(error.message);
+        state.pushOn = { ...(state.pushOn || {}), [role]: j.endpoint };
+        saveState();
+        await refreshPushState();
+        await loadTelegramState();
+        showNotice("📱 Bu cihazda bildirimler açıldı. Deneme bildirimi gönderiliyor…");
+        supaClient.rpc("push_test").then(() => {}, () => {});
+      } catch (err) {
+        alert(err.message || String(err));
+      } finally {
+        pushState.busy = false;
+        renderPushBoxes();
+      }
+    }
+    async function disablePush(role) {
+      try {
+        if (pushState.endpoint && supaClient) await supaClient.rpc("push_unregister", { p_endpoint: pushState.endpoint, p_role: role });
+      } catch (_) {}
+      const on = { ...(state.pushOn || {}) }; delete on[role]; state.pushOn = on; saveState();
+      if (!Object.keys(on).length) {
+        try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (_) {}
+      }
+      await refreshPushState();
+      await loadTelegramState();
+      renderPushBoxes();
+      showNotice("🔕 Bu cihazın bildirimleri kapatıldı.");
+    }
+    async function testPush() {
+      if (!supaClient) return;
+      const { data, error } = await supaClient.rpc("push_test");
+      if (error) return alert(error.message);
+      showNotice(Number(data) ? "🔔 Deneme bildirimi gönderildi; birkaç saniye içinde gelir." : "Bu hesapta açık telefon bildirimi bulunamadı.");
+    }
+    function pushBoxHtml(role) {
+      if (!authState.active) return "";
+      const env = pushEnvInfo();
+      const on = myPushRoleOn(role);
+      const otherDevices = (tgState.links || []).filter(l => isPushChatId(l.chat_id) && l.role === role && l.active).length;
+      const head = `<div class="push-head"><b>📱 Telefon / bilgisayar bildirimi</b> <small>Telegram'sız, doğrudan bu cihaza</small></div>`;
+      if (on) {
+        return `<div class="push-box on">${head}
+          <div class="ws-line good"><span class="ws-ico">✅</span><span>Bu cihazda açık. Telegram'a giden tüm hatırlatma, ödev ve mesaj bildirimleri buraya da gelir.${otherDevices > 1 ? ` <small class="muted">(${otherDevices} cihaz)</small>` : ""}</span></div>
+          <div class="row-actions"><button type="button" class="chip-btn" onclick="testPush()">🔔 Deneme gönder</button><button type="button" onclick="disablePush('${role}')">🔕 Bu cihazda kapat</button></div></div>`;
+      }
+      const note = pushState.permission === "denied"
+        ? `<small class="muted" style="display:block; margin-top:4px;">⚠️ Bu tarayıcıda bildirimler engellenmiş. Adres çubuğundaki kilit simgesinden "Bildirimler: İzin ver" seçip tekrar deneyin.</small>`
+        : (env.ios && !env.standalone ? `<small class="muted" style="display:block; margin-top:4px;">iPhone'da önce "Ana Ekrana Ekle" gerekir; düğme adımları gösterir.</small>` : "");
+      return `<div class="push-box">${head}
+        <button type="button" class="primary" onclick="enablePush('${role}')">🔔 Bu cihazda bildirimleri aç</button>${otherDevices ? ` <small class="muted">Başka ${otherDevices} cihazda açık.</small>` : ""}${note}</div>`;
+    }
+    function renderPushBoxes() {
+      const map = { parent: "parentPushBox", student: "studentPushBox", teacher: "teacherPushBox" };
+      const role = currentUser?.role;
+      Object.entries(map).forEach(([r, id]) => { const el = document.getElementById(id); if (el) el.innerHTML = r === role ? pushBoxHtml(r) : ""; });
+    }
+
+    // ---------- Aşama 4 verileri ----------
+    function p4State() {
+      state.curriculum = state.curriculum || [];
+      state.practiceItems = state.practiceItems || [];
+      state.practiceAttempts = state.practiceAttempts || [];
+      return state;
+    }
+    async function loadPhase4FromCloud() {
+      p4State();
+      if (!usingCloudData() || !currentUser) { ensureLocalPhase4(); return; }
+      try {
+        const [c, i, a] = await Promise.all([
+          supaClient.from("curriculum_progress").select("*").limit(10000),
+          supaClient.from("practice_items").select("*").order("created_at", { ascending: false }).limit(3000),
+          supaClient.from("practice_attempts").select("*").limit(20000)
+        ]);
+        if (!c.error) state.curriculum = c.data || [];
+        if (!i.error) state.practiceItems = i.data || [];
+        if (!a.error) state.practiceAttempts = a.data || [];
+        saveState();
+      } catch (err) { console.error("phase4", err); }
+    }
+    function ensureLocalPhase4() {
+      if (!p4LocalDemo() || state.p4Seeded) return;
+      state.p4Seeded = true;
+      const d = n => todayStr(-n);
+      [["8-A", "Fen Bilimleri", ["Mevsimler ve İklim", "DNA ve Genetik Kod", "Basınç"], "ayse"], ["8-B", "Fen Bilimleri", ["Mevsimler ve İklim", "DNA ve Genetik Kod"], "ayse"],
+       ["8-A", "Matematik", ["Çarpanlar ve Katlar", "Üslü İfadeler", "Kareköklü İfadeler", "Veri Analizi"], "yakup"], ["8-B", "Matematik", ["Çarpanlar ve Katlar", "Üslü İfadeler"], "yakup"]]
+        .forEach(([branch, subject, topics, t]) => topics.forEach((topic, i) => state.curriculum.push({ id: newUuid(), branch, subject, topic, covered_on: d((topics.length - i) * 9), teacher_username: t, note: "", created_at: new Date().toISOString() })));
+      const add = (subject, topic, body, choices, answer, solution, level = 2) => state.practiceItems.push({ id: newUuid(), track: "LGS", grade: 8, subject, topic, title: "", body, choices, answer, solution, level, created_by: subject === "Matematik" ? "yakup" : "ayse", created_at: new Date().toISOString() });
+      add("Matematik", "Üslü İfadeler", "(−2)³ · 2⁻² işleminin sonucu kaçtır?", "A) −2\nB) −1/2\nC) 1/2\nD) 2", "A", "(−2)³ = −8, 2⁻² = 1/4 → −8 · 1/4 = −2");
+      add("Matematik", "Üslü İfadeler", "0,0005 sayısının bilimsel gösterimi hangisidir?", "A) 5 · 10⁻³\nB) 5 · 10⁻⁴\nC) 0,5 · 10⁻³\nD) 50 · 10⁻⁵", "B", "Virgül 4 basamak sağa kayar: 5 · 10⁻⁴");
+      add("Matematik", "Kareköklü İfadeler", "√48 + √27 işleminin sonucu kaçtır?", "A) 5√3\nB) 7√3\nC) 12√3\nD) 25√3", "B", "4√3 + 3√3 = 7√3");
+      add("Fen Bilimleri", "Basınç", "Aynı tuğla yere farklı yüzeyleri üzerine konuluyor. Hangisi doğrudur?", "A) En geniş yüzeyde basınç en büyüktür\nB) Ağırlık değişmez, dar yüzeyde basınç büyüktür\nC) Basınç yüzeyden bağımsızdır\nD) Dar yüzeyde ağırlık azalır", "B", "Basınç = Kuvvet / Yüzey alanı. Kuvvet (ağırlık) sabit, alan küçülünce basınç artar.");
+      add("Fen Bilimleri", "DNA ve Genetik Kod", "DNA'da Adenin nükleotidi hangi nükleotidle eşleşir?", "A) Guanin\nB) Sitozin\nC) Timin\nD) Urasil", "C", "A–T ve G–C eşleşir.", 1);
+    }
+
+    // ---------- Müfredat takibi ----------
+    function branchTrack(branch) {
+      const g = gradeFromBranch(branch);
+      const t = g ? trackForGrade(g) : null;
+      if (t) return t;
+      const s = state.students.find(x => x.branch === branch);
+      return s ? inferStudentTrack(s) : "LGS";
+    }
+    function curSubjectsFor(branch) {
+      const g = gradeFromBranch(branch);
+      const track = branchTrack(branch);
+      return getDailySubjectsForTrack(track).filter(sub => getTopicsForSubject(sub, g || (track === "LGS" ? 8 : 0)).length);
+    }
+    function curTopicsFor(branch, subject) {
+      const g = gradeFromBranch(branch);
+      const base = getTopicsForSubject(subject, g || (branchTrack(branch) === "LGS" ? 8 : 0)).slice();
+      (state.curriculum || []).filter(r => r.branch === branch && r.subject === subject && !base.includes(r.topic)).forEach(r => base.push(r.topic));
+      return base;
+    }
+    function curRow(branch, subject, topic) {
+      return (state.curriculum || []).find(r => r.branch === branch && r.subject === subject && r.topic === topic) || null;
+    }
+    function curProgress(branch, subject) {
+      const topics = curTopicsFor(branch, subject);
+      const done = topics.filter(t => curRow(branch, subject, t)).length;
+      return { topics, done, total: topics.length, pct: topics.length ? Math.round(done / topics.length * 100) : 0 };
+    }
+    function curPairs() {
+      if (currentUser?.superAdmin) {
+        const branches = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort(p3BranchSort);
+        return branches.flatMap(b => curSubjectsFor(b).map(subject => ({ branch: b, subject })));
+      }
+      return myClassPairs().filter(p => p.branch && getTopicsForSubject(p.subject, gradeFromBranch(p.branch) || 8).length);
+    }
+    function curBar(pct) { return `<div class="p4-bar"><i style="width:${pct}%"></i></div>`; }
+
+    function renderCurriculumPane() {
+      const wrap = document.getElementById("hwCurrWrap");
+      if (!wrap) return;
+      p4State();
+      const pairs = curPairs();
+      if (!pairs.length) { wrap.innerHTML = emptyStateHtml("📚", "Size atanmış sınıf/ders yok", "Süper Admin, Kullanıcı & Ayarlar › Sınıf Ders Öğretmenleri bölümünden ders atadığında müfredat takibi burada açılır."); return; }
+      const branches = Array.from(new Set(pairs.map(p => p.branch))).sort(p3BranchSort);
+      let br = state.curBranch && branches.includes(state.curBranch) ? state.curBranch : branches[0];
+      const subs = pairs.filter(p => p.branch === br).map(p => p.subject);
+      let sub = state.curSubject && subs.includes(state.curSubject) ? state.curSubject : subs[0];
+      state.curBranch = br; state.curSubject = sub;
+      const pr = curProgress(br, sub);
+      const canEdit = canTeachIn(sub, br);
+      const today = todayStr(0);
+      const nextIdx = pr.topics.findIndex(t => !curRow(br, sub, t));
+      const studs = state.students.filter(s => s.branch === br);
+      const weakCount = topic => studs.filter(s => computeTopicWeakness(s).slice(0, 5).some(w => w.subject === sub && normalizeTopicKey(w.topic) === normalizeTopicKey(topic))).length;
+      wrap.innerHTML = `
+        <div class="row-actions" style="margin-bottom:8px;">
+          <select style="max-width:150px;" onchange="state.curBranch=this.value; state.curSubject=''; renderCurriculumPane();">${branches.map(b => `<option ${b === br ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>
+          <select style="max-width:220px;" onchange="state.curSubject=this.value; renderCurriculumPane();">${subs.map(s => `<option ${s === sub ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select>
+          <span class="pill ${pr.pct >= 70 ? "pill-green" : "pill-blue"}">${pr.done}/${pr.total} konu işlendi • %${pr.pct}</span>
+        </div>
+        ${curBar(pr.pct)}
+        <small style="color:var(--muted); display:block; margin:6px 0 8px;">Konuyu sınıfta işlediğinizde işaretleyin. Öğrenciler ve veliler sınıfın nerede olduğunu görür; "Benzer soru" önerileri işlenen konulara göre gelir.${canEdit ? "" : " (Bu dersi düzenleme yetkiniz yok; yalnızca görüntüleme.)"}</small>
+        <div class="p4-topic-list">
+          ${pr.topics.map((t, i) => {
+            const r = curRow(br, sub, t);
+            const w = weakCount(t);
+            return `<div class="p4-topic ${r ? "on" : ""} ${i === nextIdx ? "next" : ""}">
+              <label style="display:flex; gap:8px; align-items:center; margin:0; flex:1; cursor:${canEdit ? "pointer" : "default"};">
+                <input type="checkbox" style="width:auto; min-height:0;" ${r ? "checked" : ""} ${canEdit ? "" : "disabled"} onchange="toggleCurriculumTopic(${escapeHtml(JSON.stringify(br))}, ${escapeHtml(JSON.stringify(sub))}, ${escapeHtml(JSON.stringify(t))})" />
+                <span><b>${i + 1}. ${escapeHtml(t)}</b>${i === nextIdx ? ` <span class="pill pill-amber">sıradaki</span>` : ""}</span>
+              </label>
+              ${w ? `<span class="pill pill-red" title="Bu konuyu en zayıf 5 konusu arasında sayan öğrenci">${w} öğrencide eksik</span>` : ""}
+              ${r ? (canEdit ? `<input type="date" value="${escapeHtml(String(r.covered_on).slice(0, 10))}" max="${today}" style="max-width:150px; margin:0;" onchange="setCurriculumDate('${escapeHtml(r.id)}', this.value)" />` : `<small>${escapeHtml(formatShortDate(String(r.covered_on).slice(0, 10)))}</small>`) : ""}
+            </div>`;
+          }).join("")}
+        </div>
+        ${canEdit ? `<div class="row-actions" style="margin-top:8px;"><input id="curCustomTopic" placeholder="Listede olmayan konu ekle (ör. Proje haftası)" style="max-width:320px; margin:0;" /><button type="button" class="chip-btn" onclick="addCustomCurriculumTopic()">+ İşlendi olarak ekle</button></div>` : ""}
+        ${currentUser.superAdmin ? curOverviewHtml() : ""}`;
+    }
+    function curOverviewHtml() {
+      const branches = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort(p3BranchSort);
+      if (!branches.length) return "";
+      const allSubs = Array.from(new Set(branches.flatMap(curSubjectsFor)));
+      return `<h4 style="margin:16px 0 6px;">🏫 Okul geneli müfredat ilerlemesi</h4>
+        <div class="table-wrap"><table class="p3-table"><thead><tr><th>Sınıf</th>${allSubs.map(s => `<th>${escapeHtml(SUBJECT_SHORT[s] || s)}</th>`).join("")}</tr></thead>
+        <tbody>${branches.map(b => `<tr><td><b>${escapeHtml(b)}</b></td>${allSubs.map(s => {
+          if (!curSubjectsFor(b).includes(s)) return `<td class="p3-na">·</td>`;
+          const p = curProgress(b, s);
+          return `<td class="${p.pct >= 60 ? "p3-good" : (p.pct >= 30 ? "p3-mid" : "p3-bad")}" style="cursor:pointer;" onclick="state.curBranch='${escapeHtml(b)}'; state.curSubject=${escapeHtml(JSON.stringify(s))}; renderCurriculumPane();">%${p.pct}</td>`;
+        }).join("")}</tr>`).join("")}</tbody></table></div>`;
+    }
+    async function toggleCurriculumTopic(branch, subject, topic) {
+      if (!canTeachIn(subject, branch)) return alert("Bu sınıfın bu dersine yetkiniz yok.");
+      const r = curRow(branch, subject, topic);
+      if (r) {
+        if (usingCloudData()) { const { error } = await supaClient.from("curriculum_progress").delete().eq("id", r.id); if (error) { alert(error.message); return renderCurriculumPane(); } }
+        state.curriculum = state.curriculum.filter(x => x.id !== r.id);
+      } else {
+        const row = { id: newUuid(), branch, subject, topic, covered_on: todayStr(0), teacher_username: currentUser.username || "", note: "" };
+        if (usingCloudData()) { const { error } = await supaClient.from("curriculum_progress").insert(row); if (error) { alert(error.message); return renderCurriculumPane(); } }
+        state.curriculum.push({ ...row, created_at: new Date().toISOString() });
+      }
+      saveState();
+      renderCurriculumPane();
+    }
+    async function setCurriculumDate(id, val) {
+      const r = (state.curriculum || []).find(x => x.id === id);
+      if (!r || !val) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("curriculum_progress").update({ covered_on: val }).eq("id", id); if (error) return alert(error.message); }
+      r.covered_on = val; saveState();
+      renderCurriculumPane();
+    }
+    async function addCustomCurriculumTopic() {
+      const t = document.getElementById("curCustomTopic")?.value.trim();
+      if (!t) return;
+      if (curRow(state.curBranch, state.curSubject, t)) return showNotice("Bu konu zaten işaretli.");
+      await toggleCurriculumTopic(state.curBranch, state.curSubject, t.slice(0, 120));
+    }
+    function curriculumStudentHtml(stu) {
+      if (!stu?.branch) return "";
+      const subs = curSubjectsFor(stu.branch);
+      const rows = subs.map(s => ({ s, p: curProgress(stu.branch, s) }));
+      if (!rows.some(r => r.p.done)) return `<small style="color:var(--muted);">Öğretmenler işledikleri konuları işaretledikçe ${escapeHtml(stu.branch)} sınıfının müfredat ilerlemesi burada görünür.</small>`;
+      return `<div class="p4-cur-grid">${rows.map(({ s, p }) => {
+        const covered = (state.curriculum || []).filter(r => r.branch === stu.branch && r.subject === s).sort((a, b) => String(b.covered_on).localeCompare(String(a.covered_on)));
+        const next = p.topics.find(t => !curRow(stu.branch, s, t));
+        return `<div class="p4-cur-card">
+          <div style="display:flex; justify-content:space-between; gap:6px;"><b>${escapeHtml(s)}</b><span class="pill ${p.pct >= 60 ? "pill-green" : "pill-blue"}">%${p.pct}</span></div>
+          ${curBar(p.pct)}
+          <div class="p4-cur-meta">${covered[0] ? `Son işlenen: <b>${escapeHtml(covered[0].topic)}</b> (${escapeHtml(formatShortDate(String(covered[0].covered_on).slice(0, 10)))})` : "Henüz işaretlenmedi"}</div>
+          ${next ? `<div class="p4-cur-meta">Sıradaki: ${escapeHtml(next)}</div>` : `<div class="p4-cur-meta">✅ Tüm konular işlendi</div>`}
+        </div>`;
+      }).join("")}</div>`;
+    }
+
+    // ---------- Soru havuzu ----------
+    function topicMatches(a, b) {
+      const x = normalizeTopicKey(String(a).replace(/^(Fizik|Kimya|Biyoloji|Tarih|Coğrafya|Felsefe): /, "")), y = normalizeTopicKey(String(b).replace(/^(Fizik|Kimya|Biyoloji|Tarih|Coğrafya|Felsefe): /, ""));
+      return Boolean(x && y && (x === y || x.includes(y) || y.includes(x)));
+    }
+    function practiceStats(itemId) {
+      const at = (state.practiceAttempts || []).filter(a => a.item_id === itemId);
+      return { n: at.length, ok: at.filter(a => a.correct).length };
+    }
+    function practiceTracksForMe() {
+      if (currentUser?.superAdmin) return TRACKS.slice();
+      const set = new Set(myClassPairs().map(p => branchTrack(p.branch)));
+      return set.size ? Array.from(set) : TRACKS.slice();
+    }
+    function renderPracticePane() {
+      const wrap = document.getElementById("hwPoolWrap");
+      if (!wrap) return;
+      p4State();
+      const tracks = practiceTracksForMe();
+      const track = tracks.includes(state.piTrack) ? state.piTrack : tracks[0];
+      const subs = getDailySubjectsForTrack(track).filter(s => mySubjectsList().includes(s));
+      const sub = subs.includes(state.piSubject) ? state.piSubject : subs[0] || "";
+      state.piTrack = track; state.piSubject = sub;
+      const grades = track === "ORTA" ? [5, 6, 7] : (track === "LISE" ? [9, 10, 11] : (track === "LGS" ? [8] : [12]));
+      const grade = grades.includes(Number(state.piGrade)) ? Number(state.piGrade) : grades[grades.length - 1];
+      state.piGrade = grade;
+      const topics = sub ? getTopicsForSubject(sub, grade) : [];
+      const items = (state.practiceItems || []).filter(i => i.track === track && (!sub || i.subject === sub));
+      const byTopic = {};
+      items.forEach(i => { (byTopic[i.topic] = byTopic[i.topic] || []).push(i); });
+      const me = lowerU(currentUser.username);
+      wrap.innerHTML = `
+        <div class="info-box" style="margin-top:0;">🧩 Eklediğiniz sorular, o konuda eksiği olan ya da konusu sınıfta yeni işlenen öğrencilere <b>"Sana önerilen benzer sorular"</b> kartında otomatik önerilir. Öğrenci çözünce doğru/yanlış sonucu burada görünür.</div>
+        <div class="row-actions">
+          <select style="max-width:170px;" onchange="state.piTrack=this.value; state.piSubject=''; renderPracticePane();">${tracks.map(t => `<option value="${t}" ${t === track ? "selected" : ""}>${escapeHtml(TRACK_LABELS[t] || t)}</option>`).join("")}</select>
+          ${grades.length > 1 ? `<select style="max-width:110px;" onchange="state.piGrade=this.value; renderPracticePane();">${grades.map(g => `<option value="${g}" ${g === grade ? "selected" : ""}>${g}. sınıf</option>`).join("")}</select>` : ""}
+          <select style="max-width:220px;" onchange="state.piSubject=this.value; renderPracticePane();">${subs.map(s => `<option ${s === sub ? "selected" : ""}>${escapeHtml(s)}</option>`).join("") || `<option value="">Ders yok</option>`}</select>
+        </div>
+        ${sub ? `<div class="sub-panel">
+          <h4 style="margin:0 0 6px;">+ Yeni soru</h4>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+            <div><label>Konu</label><select id="piTopic">${topics.map(t => `<option>${escapeHtml(t)}</option>`).join("")}<option value="__other">Diğer…</option></select></div>
+            <div><label>Zorluk</label><select id="piLevel"><option value="1">Kolay</option><option value="2" selected>Orta</option><option value="3">Zor</option></select></div>
+            <div><label>Doğru cevap</label><input id="piAnswer" placeholder="ör. B" maxlength="40" /></div>
+          </div>
+          <label>Soru metni</label><textarea id="piBody" rows="3" placeholder="Soruyu yazın"></textarea>
+          <label>Şıklar (her satıra bir şık, boş bırakılırsa açık uçlu)</label><textarea id="piChoices" rows="4" placeholder="A) ...&#10;B) ...&#10;C) ...&#10;D) ..."></textarea>
+          <label>Çözüm / ipucu (isteğe bağlı)</label><textarea id="piSolution" rows="2"></textarea>
+          <div class="row-actions"><button type="button" class="primary" onclick="savePracticeItem()">Soruyu havuza ekle</button></div>
+        </div>` : ""}
+        <h4 style="margin:12px 0 6px;">Havuzdaki sorular (${items.length})</h4>
+        ${Object.keys(byTopic).length ? Object.entries(byTopic).sort((a, b) => a[0].localeCompare(b[0], "tr")).map(([t, list]) => `
+          <details class="panel" style="margin-bottom:6px;"><summary>${escapeHtml(t)} <small>${list.length} soru</small></summary><div class="panel-body">
+            ${list.map(i => { const st = practiceStats(i.id); return `<div class="p4-item">
+              <div style="white-space:pre-wrap;">${escapeHtml(i.body)}</div>
+              ${i.choices ? `<div class="p4-choices-view">${escapeHtml(i.choices)}</div>` : ""}
+              <div class="p4-item-meta">Cevap: <b>${escapeHtml(i.answer || "-")}</b> • ${["", "Kolay", "Orta", "Zor"][i.level] || ""} • ${st.n ? `${st.n} öğrenci çözdü, %${Math.round(st.ok / st.n * 100)} doğru` : "henüz çözülmedi"} • ${escapeHtml(i.created_by)}
+                ${currentUser.superAdmin || lowerU(i.created_by) === me ? ` <button type="button" class="link-btn" style="color:#b91c1c;" onclick="deletePracticeItem('${escapeHtml(i.id)}')">Sil</button>` : ""}</div>
+            </div>`; }).join("")}
+          </div></details>`).join("") : `<small style="color:var(--muted);">Bu derste henüz soru yok.</small>`}`;
+    }
+    async function savePracticeItem() {
+      const v = id => document.getElementById(id)?.value.trim() || "";
+      let topic = v("piTopic");
+      if (topic === "__other") { topic = (prompt("Konu adı:") || "").trim(); if (!topic) return; }
+      const body = v("piBody");
+      if (body.length < 5) return alert("Soru metnini yazın.");
+      const row = { id: newUuid(), track: state.piTrack, grade: Number(state.piGrade) || null, subject: state.piSubject, topic, title: "", body: body.slice(0, 4000), choices: v("piChoices").slice(0, 2000), answer: v("piAnswer").slice(0, 40), solution: v("piSolution").slice(0, 3000), level: Number(v("piLevel")) || 2, created_by: currentUser.username || "" };
+      if (usingCloudData()) { const { error } = await supaClient.from("practice_items").insert(row); if (error) return alert(error.message); }
+      state.practiceItems = [{ ...row, created_at: new Date().toISOString() }, ...(state.practiceItems || [])];
+      saveState();
+      showNotice("🧩 Soru havuza eklendi.");
+      renderPracticePane();
+    }
+    async function deletePracticeItem(id) {
+      if (!confirm("Bu soru havuzdan silinsin mi?")) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("practice_items").delete().eq("id", id); if (error) return alert(error.message); }
+      state.practiceItems = state.practiceItems.filter(i => i.id !== id);
+      saveState(); renderPracticePane();
+    }
+
+    // ---------- Öğrenci: benzer soru önerisi ----------
+    function practiceFocusTopics(stu) {
+      const out = [];
+      const seen = new Set();
+      const push = (subject, topic, why) => { const k = subject + "|" + normalizeTopicKey(topic); if (!topic || seen.has(k)) return; seen.add(k); out.push({ subject, topic, why }); };
+      computeTopicWeakness(stu).slice(0, 5).forEach(w => push(w.subject, w.topic, `${w.wrong} soru kaçtı`));
+      (state.curriculum || []).filter(r => r.branch === stu.branch && daysBetween(String(r.covered_on).slice(0, 10), todayStr(0)) <= 14)
+        .sort((a, b) => String(b.covered_on).localeCompare(String(a.covered_on))).slice(0, 4)
+        .forEach(r => push(r.subject, r.topic, "sınıfta yeni işlendi"));
+      return out;
+    }
+    function practiceSuggestions(stu) {
+      const track = inferStudentTrack(stu);
+      const done = new Set((state.practiceAttempts || []).filter(a => a.student_username === stu.username && a.correct).map(a => a.item_id));
+      return practiceFocusTopics(stu).map(f => {
+        const items = (state.practiceItems || []).filter(i => i.track === track && i.subject === f.subject && topicMatches(i.topic, f.topic) && !done.has(i.id))
+          .sort((a, b) => (a.level - b.level));
+        const units = [];
+        (state.books || []).filter(b => b.subject === f.subject && (!b.track || b.track === track)).forEach(b => {
+          (b.units || []).forEach((u, idx) => { const name = u?.name || u; if (topicMatches(name, f.topic)) units.push(`${b.title} • ${b.unit_label || "Ünite"} ${idx + 1}: ${name}`); });
+        });
+        return { ...f, items: items.slice(0, 3), more: Math.max(0, items.length - 3), units: units.slice(0, 3) };
+      }).filter(x => x.items.length || x.units.length);
+    }
+    function practiceItemCardHtml(i) {
+      const opts = String(i.choices || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+      const at = (state.practiceAttempts || []).find(a => a.item_id === i.id && a.student_username === (currentUser?.username || ""));
+      const reveal = practiceReveal[i.id];
+      const letters = opts.map(o => (o.match(/^([A-Ea-e])[\)\.\-:]/) || [])[1]?.toUpperCase() || "");
+      return `<div class="p4-item" id="pi_${escapeHtml(i.id)}">
+        <div style="white-space:pre-wrap; font-weight:600;">${escapeHtml(i.body)}</div>
+        ${opts.length ? `<div class="p4-choice-row">${opts.map((o, k) => {
+          const L = letters[k] || String.fromCharCode(65 + k);
+          const cls = reveal ? (L === String(i.answer).trim().toUpperCase() ? "ok" : (reveal.pick === L ? "bad" : "")) : "";
+          return `<button type="button" class="p4-choice ${cls}" ${reveal ? "disabled" : ""} onclick="answerPractice('${escapeHtml(i.id)}', '${L}')">${escapeHtml(o)}</button>`;
+        }).join("")}</div>` : (reveal ? "" : `<div class="row-actions"><button type="button" class="chip-btn" onclick="answerPractice('${escapeHtml(i.id)}', '?')">Cevabı göster</button></div>`)}
+        ${reveal ? `<div class="p4-reveal ${reveal.ok === true ? "ok" : (reveal.ok === false ? "bad" : "")}">${reveal.ok === true ? "✅ Doğru!" : (reveal.ok === false ? `❌ Doğru cevap: <b>${escapeHtml(i.answer)}</b>` : `Cevap: <b>${escapeHtml(i.answer || "-")}</b>`)}${i.solution ? `<div style="margin-top:4px; white-space:pre-wrap;">💡 ${escapeHtml(i.solution)}</div>` : ""}
+          ${reveal.ok === null ? `<div class="row-actions"><button type="button" class="chip-btn" onclick="selfGradePractice('${escapeHtml(i.id)}', true)">Doğru yaptım</button><button type="button" class="chip-btn" onclick="selfGradePractice('${escapeHtml(i.id)}', false)">Yanlış yaptım</button></div>` : ""}</div>`
+          : (at ? `<small style="color:var(--muted);">Daha önce ${at.correct ? "doğru" : "yanlış"} yaptın — tekrar dene.</small>` : "")}
+      </div>`;
+    }
+    const practiceReveal = {};
+    async function recordPracticeAttempt(item, correct) {
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const row = { item_id: item.id, student_username: stu.username, correct, created_at: new Date().toISOString() };
+      if (usingCloudData()) { const { error } = await supaClient.from("practice_attempts").upsert(row, { onConflict: "item_id,student_username" }); if (error) console.warn(error.message); }
+      state.practiceAttempts = (state.practiceAttempts || []).filter(a => !(a.item_id === item.id && a.student_username === stu.username));
+      state.practiceAttempts.push(row);
+      if (correct === false) {
+        stu.mistakeReviews = stu.mistakeReviews || [];
+        const exists = stu.mistakeReviews.some(m => m.source === "Soru havuzu" && m.subject === item.subject && normalizeTopicKey(m.topic) === normalizeTopicKey(item.topic) && m.addedAt === todayStr(0));
+        if (!exists) {
+          stu.mistakeReviews.unshift({ id: "mr_" + Date.now(), subject: item.subject, reason: "Konu Eksikliği", topic: item.topic, wrongCount: 1, source: "Soru havuzu", addedAt: todayStr(0), d1: false, d7: false, d21: false });
+          upsertCoachingToCloud(stu, ["studentGrowth"]);
+        }
+      }
+      saveState();
+    }
+    async function answerPractice(id, pick) {
+      if (currentUser?.role !== "student") return;
+      const item = (state.practiceItems || []).find(i => i.id === id);
+      if (!item) return;
+      if (pick === "?") { practiceReveal[id] = { pick, ok: null }; return renderPracticeSuggestions(); }
+      const ok = String(item.answer).trim().toUpperCase().startsWith(pick);
+      practiceReveal[id] = { pick, ok };
+      await recordPracticeAttempt(item, ok);
+      renderPracticeSuggestions();
+      if (!ok) showNotice("Bu konu yanlış tekrar listene eklendi 🔁");
+    }
+    async function selfGradePractice(id, ok) {
+      const item = (state.practiceItems || []).find(i => i.id === id);
+      if (!item) return;
+      practiceReveal[id] = { pick: "?", ok };
+      await recordPracticeAttempt(item, ok);
+      renderPracticeSuggestions();
+    }
+    function renderPracticeSuggestions() {
+      const box = document.getElementById("stuPracticeBox");
+      if (!box) return;
+      if (currentUser?.role !== "student") { box.innerHTML = ""; return; }
+      const stu = state.students.find(s => s.id === currentUser.id) || currentUser;
+      const list = practiceSuggestions(stu);
+      const focus = practiceFocusTopics(stu);
+      box.innerHTML = `
+        <h4 class="step-title" style="margin-top:0;"><span class="step-num">🧩</span> Sana Önerilen Benzer Sorular</h4>
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">En çok kaybettiğin konulara ve sınıfta yeni işlenen konulara göre seçilir. Yanlış yaptığın soru, konusuyla birlikte tekrar listene eklenir.</small>
+        ${list.length ? list.map(x => `
+          <div class="p4-sugg">
+            <div class="p4-sugg-head"><b>${escapeHtml(x.topic)}</b> <span style="color:var(--muted);">• ${escapeHtml(x.subject)}</span> <span class="pill pill-amber">${escapeHtml(x.why)}</span></div>
+            ${x.items.map(practiceItemCardHtml).join("")}
+            ${x.more ? `<small style="color:var(--muted);">Bu konuda ${x.more} soru daha var; bunları bitirince sıradakiler gelir.</small>` : ""}
+            ${x.units.length ? `<div class="p4-units">📗 Kitaplarından bu konu: ${x.units.map(u => `<span class="pill pill-blue">${escapeHtml(u)}</span>`).join(" ")}</div>` : ""}
+          </div>`).join("")
+          : `<small style="color:var(--muted);">${focus.length ? `Şu an odaklanman gereken konular: ${focus.map(f => escapeHtml(f.topic)).join(", ")}. Öğretmenlerin bu konulara soru ekledikçe burada görünecek.` : "Yanlış yaptığın konuları tekrar listene ekledikçe ve öğretmenlerin konu işledikçe sana özel sorular burada çıkar."}</small>`}`;
+    }
+    function renderPhase4Student() {
+      const cb = document.getElementById("stuCurriculumBox");
+      if (cb) cb.innerHTML = currentUser?.role === "student" ? `<h4 class="step-title" style="margin-top:0;"><span class="step-num">📚</span> Sınıfımda İşlenen Konular</h4>${curriculumStudentHtml(state.students.find(s => s.id === currentUser.id) || currentUser)}` : "";
+      renderPracticeSuggestions();
+      const pc = document.getElementById("parentCurriculumBox");
+      if (pc) pc.innerHTML = currentUser?.role === "parent" ? curriculumStudentHtml(getLinkedStudentForParent()) : "";
+    }
+
+    let p4Timer = null;
+    function debouncedP4() {
+      clearTimeout(p4Timer);
+      p4Timer = setTimeout(async () => {
+        await loadPhase4FromCloud();
+        renderPhase4Student();
+        if (currentUser?.role === "teacher" && state.hwSubTab === "curr" && !(document.activeElement && document.activeElement.id === "curCustomTopic")) renderCurriculumPane();
+      }, 900);
+    }
+    function renderStudentTopicWeakness(stu) {
+      const box = document.getElementById("stuTopicWeaknessBox");
+      if (!box) return;
+      const list = computeTopicWeakness(stu);
+      if (!list.length) {
+        box.innerHTML = `<strong>🎯 En Çok Kaybettiğin Konular:</strong> <span style="color:var(--muted);">Yanlış yaptığın konuları ekledikçe burada öncelik listen oluşur.</span>`;
+        return;
+      }
+      box.innerHTML = `<strong>🎯 En Çok Kaybettiğin ${Math.min(5, list.length)} Konu</strong>
+        <div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">Bu hafta önce 1 numaradan başla. Tekrarlarını işaretledikçe konu listede aşağı iner.</div>
+        ${topicWeaknessListHtml(list)}`;
+    }
+
+    function getDailyTargetForTrack(track) {
+      if (track === "YKS") return Math.max(1, Number(state.yksDailyTarget) || 150);
+      if (track === "LISE") return Math.max(1, Number(state.liseDailyTarget) || 100);
+      if (track === "ORTA") return Math.max(1, Number(state.ortaDailyTarget) || 50);
+      return Math.max(1, Number(state.dailyTarget) || 80);
+    }
+
+    function getExamSubjectsForConfig(track, examType = "LGS", fieldType = "SAY") {
+      if (track === "ORTA") return ORTA_EXAM_SUBJECTS;
+      if (isYksFam(track)) {
+        if (examType === "AYT") {
+          const filtered = AYT_EXAM_SUBJECTS.filter(s => !s.fields || s.fields.includes(fieldType));
+          return filtered.length ? filtered : AYT_EXAM_SUBJECTS;
+        }
+        return TYT_EXAM_SUBJECTS;
+      }
+      return LGS_EXAM_SUBJECTS;
+    }
+
+    function toggleNewStudentFieldSelector() {
+      const trk = document.getElementById("newStuTrack")?.value || "LGS";
+      document.getElementById("newStuFieldWrap")?.classList.toggle("hidden", trk !== "YKS");
+    }
+
+    // =========================================================
+    // YARDIMCI FONKSİYONLAR
+    // =========================================================
+
+    /** Bir günlük kaydın ders ders soru sayılarının toplamı */
+    function sumCounts(counts) {
+      return Object.values(counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+    }
+
+    /** Öğrencinin BUGÜNKÜ odak dakikası (gün değişince otomatik sıfırlanır) */
+    function getFocusMinutesToday(stu) {
+      if (!stu) return 0;
+      return stu.focusDate === todayStr(0) ? (Number(stu.focusMinutesToday) || 0) : 0;
+    }
+
+    /** Metni panoya kopyalar; başarılıysa bildirim, değilse metni pencerede gösterir */
+    function copyTextWithFeedback(text, successMsg) {
+      const fallback = () => alert("Otomatik kopyalanamadı; aşağıdaki metni seçip elle kopyalayabilirsiniz:\n\n" + text);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(() => showNotice(successMsg), fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // =========================================================
+    // TARİH & SAAT (Türkiye Saati)
+    // =========================================================
+    function todayStr(offsetDays = 0) {
+      const now = new Date();
+      const trNow = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Istanbul" }));
+      trNow.setDate(trNow.getDate() + offsetDays);
+      const y = trNow.getFullYear();
+      const m = String(trNow.getMonth() + 1).padStart(2, "0");
+      const d = String(trNow.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function diffDaysFromTodayTr(targetIsoDate) {
+      if (!targetIsoDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetIsoDate)) return null;
+      const [ty, tm, td] = targetIsoDate.split("-").map(Number);
+      const [oy, om, od] = todayStr(0).split("-").map(Number);
+      const tUtc = Date.UTC(ty, tm - 1, td);
+      const oUtc = Date.UTC(oy, om - 1, od);
+      return Math.round((tUtc - oUtc) / (1000 * 60 * 60 * 24));
+    }
+
+    function getLiveCountdownPartsTr(targetIsoDate) {
+      if (!targetIsoDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetIsoDate)) return null;
+      const [ty, tm, td] = targetIsoDate.split("-").map(Number);
+      const targetUtcMs = Date.UTC(ty, tm - 1, td, 9, 30, 0) - 3 * 60 * 60 * 1000;
+      const diffMs = targetUtcMs - Date.now();
+      const isPast = diffMs < 0;
+      const absSec = Math.floor(Math.abs(diffMs) / 1000);
+      const days = Math.floor(absSec / 86400);
+      const hours = String(Math.floor((absSec % 86400) / 3600)).padStart(2, "0");
+      const minutes = String(Math.floor((absSec % 3600) / 60)).padStart(2, "0");
+      const seconds = String(absSec % 60).padStart(2, "0");
+      return { days, hours, minutes, seconds, isPast };
+    }
+
+    function formatTurkishLongDate(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return "";
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString("tr-TR", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        weekday: "long"
+      });
+    }
+
+    async function updateExamDatesFromAdmin() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) return alert("Sınav tarihlerini yalnızca Süper Admin değiştirebilir.");
+      const lgs = document.getElementById("cfgLgsExamDate")?.value || "";
+      const yks = document.getElementById("cfgYksExamDate")?.value || "";
+      const today = todayStr(0);
+      if ((lgs && lgs < today) || (yks && yks < today)) {
+        if (!confirm("Seçtiğiniz tarihlerden biri geçmişte kalıyor. Yine de kaydedilsin mi?")) return;
+      }
+      state.examDates = { LGS: lgs, YKS: yks, updatedBy: currentUser.name || currentUser.username || "", updatedAt: nowTrTimestamp() };
+      saveState();
+      renderExamDatesStatus();
+      renderStudentExamCountdownBanner();
+      if (supaClient && authState.active) {
+        try {
+          const { error } = await supaClient.from("app_settings").upsert({
+            key: "exam_dates",
+            value: { LGS: lgs, YKS: yks, updatedBy: state.examDates.updatedBy, updatedAt: state.examDates.updatedAt },
+            updated_by: currentUser.username || "",
+            updated_at: new Date().toISOString()
+          }, { onConflict: "key" });
+          if (error) throw error;
+          showNotice("Sınav tarihleri kaydedildi; tüm öğrenci ve velilerin sayacı bu tarihe göre işleyecek.");
+        } catch (err) {
+          console.error(err);
+          showNotice("Tarihler bu cihazda kaydedildi ama buluta yazılamadı: " + (err.message || "bağlantı hatası"));
+        }
+      } else {
+        showNotice("Sınav tarihleri güncellendi.");
+      }
+    }
+
+    function renderExamDatesStatus() {
+      const el = document.getElementById("examDatesStatus");
+      if (!el) return;
+      const row = (label, date) => {
+        if (!date) return `<div><strong>${label}:</strong> <span style="color:var(--muted);">Tarih girilmedi — sayaç gösterilmez.</span></div>`;
+        const diff = diffDaysFromTodayTr(date);
+        const txt = diff > 0 ? `<strong>${diff} gün</strong> kaldı` : (diff === 0 ? "<strong>bugün!</strong>" : `${Math.abs(diff)} gün önceydi`);
+        return `<div><strong>${label}:</strong> ${escapeHtml(formatTurkishLongDate(date))} — ${txt}</div>`;
+      };
+      el.innerHTML = row("LGS", state.examDates?.LGS) + row("YKS", state.examDates?.YKS) +
+        (state.examDates?.updatedBy ? `<div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Son güncelleyen: ${escapeHtml(state.examDates.updatedBy)} • ${escapeHtml(state.examDates.updatedAt || "")}</div>` : "");
+    }
+
+    async function loadExamDatesFromCloud() {
+      if (!supaClient) return;
+      try {
+        const { data, error } = await supaClient.from("app_settings").select("key, value").in("key", ["exam_dates", "next_exams"]);
+        if (error || !data) return;
+        data.forEach(row => {
+          const v = row.value || {};
+          if (row.key === "exam_dates") {
+            state.examDates = { LGS: v.LGS || "", YKS: v.YKS || "", updatedBy: v.updatedBy || "", updatedAt: v.updatedAt || "" };
+          } else if (row.key === "next_exams") {
+            state.nextExams = normalizeNextExams(v);
+          }
+        });
+        saveState();
+      } catch (err) { console.error("app_settings", err); }
+    }
+
+    // ---------------------------------------------------------
+    // SIRADAKİ DENEME SAYACI (isteğe bağlı, kademe bazında)
+    // ---------------------------------------------------------
+    function normalizeNextExams(v) {
+      const one = x => ({ enabled: Boolean(x?.enabled), name: String(x?.name || ""), date: String(x?.date || ""), time: String(x?.time || "10:00") });
+      return { LGS: one(v?.LGS), YKS: one(v?.YKS), updatedBy: v?.updatedBy || "", updatedAt: v?.updatedAt || "" };
+    }
+
+    function nextExamTargetMs(ne) {
+      if (!ne?.date || !/^\d{4}-\d{2}-\d{2}$/.test(ne.date)) return null;
+      const [y, m, d] = ne.date.split("-").map(Number);
+      const [hh, mm] = (ne.time && /^\d{1,2}:\d{2}$/.test(ne.time) ? ne.time : "10:00").split(":").map(Number);
+      return Date.UTC(y, m - 1, d, hh, mm, 0) - 3 * 60 * 60 * 1000; // TSİ
+    }
+
+    function renderNextExamEditor() {
+      const box = document.getElementById("nextExamEditor");
+      if (!box) return;
+      const ne = normalizeNextExams(state.nextExams);
+      box.innerHTML = ["LGS", "YKS"].map(tr => `
+        <div class="ne-editor-row">
+          <label style="display:flex; gap:6px; align-items:center; margin:0;"><input type="checkbox" id="ne${tr}On" ${ne[tr].enabled ? "checked" : ""} /> <strong>${tr}</strong></label>
+          <div><label for="ne${tr}Name">Deneme adı</label><input id="ne${tr}Name" value="${escapeHtml(ne[tr].name)}" placeholder="${tr === "LGS" ? "Örn: Özdebir LGS-4" : "Örn: 3D TYT-5"}" /></div>
+          <div><label for="ne${tr}Date">Tarih</label><input id="ne${tr}Date" type="date" value="${escapeHtml(ne[tr].date)}" /></div>
+          <div><label for="ne${tr}Time">Saat</label><input id="ne${tr}Time" type="time" value="${escapeHtml(ne[tr].time)}" /></div>
+          <button type="button" class="chip-btn" onclick="clearNextExam('${tr}')">Temizle</button>
+        </div>`).join("") +
+        (ne.updatedBy ? `<div style="font-size:0.78rem; color:var(--muted);">Son güncelleyen: ${escapeHtml(ne.updatedBy)} • ${escapeHtml(ne.updatedAt)}</div>` : "");
+    }
+
+    function clearNextExam(tr) {
+      ["On", "Name", "Date"].forEach(k => {
+        const el = document.getElementById(`ne${tr}${k}`);
+        if (!el) return;
+        if (k === "On") el.checked = false; else el.value = "";
+      });
+    }
+
+    async function saveNextExams() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) return alert("Deneme sayaçlarını yalnızca Süper Admin değiştirebilir.");
+      const read = tr => ({
+        enabled: Boolean(document.getElementById(`ne${tr}On`)?.checked),
+        name: (document.getElementById(`ne${tr}Name`)?.value || "").trim(),
+        date: document.getElementById(`ne${tr}Date`)?.value || "",
+        time: document.getElementById(`ne${tr}Time`)?.value || "10:00"
+      });
+      const val = { LGS: read("LGS"), YKS: read("YKS"), updatedBy: currentUser.name || currentUser.username || "", updatedAt: nowTrTimestamp() };
+      for (const tr of ["LGS", "YKS"]) {
+        if (val[tr].enabled && (!val[tr].name || !val[tr].date)) {
+          return alert(`${tr} deneme sayacını açmak için deneme adı ve tarihi girin.`);
+        }
+      }
+      state.nextExams = normalizeNextExams(val);
+      saveState();
+      renderNextExamEditor();
+      renderNextExamStrips();
+      if (supaClient && authState.active) {
+        try {
+          const { error } = await supaClient.from("app_settings").upsert({ key: "next_exams", value: val, updated_by: currentUser.username || "", updated_at: new Date().toISOString() }, { onConflict: "key" });
+          if (error) throw error;
+          showNotice("Deneme sayaçları kaydedildi; öğrenci ve veliler bir sonraki açılışta görecek.");
+        } catch (err) {
+          showNotice("Bu cihazda kaydedildi ama buluta yazılamadı: " + (err.message || "bağlantı hatası"));
+        }
+      } else {
+        showNotice("Deneme sayaçları kaydedildi.");
+      }
+    }
+
+    function nextExamStripHtml(track) {
+      const ne = normalizeNextExams(state.nextExams)[track];
+      if (!ne || !ne.enabled || !ne.name) return "";
+      const target = nextExamTargetMs(ne);
+      if (!target) return "";
+      const diff = target - Date.now();
+      if (diff < -3 * 3600 * 1000) return ""; // denemeden 3 saat sonra gizle
+      const s = Math.max(0, Math.floor(diff / 1000));
+      const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+      const started = diff <= 0;
+      return `
+        <div>
+          <div class="ne-title">📝 Sıradaki deneme: ${escapeHtml(ne.name)}</div>
+          <div class="ne-sub">${escapeHtml(formatTurkishLongDate(ne.date))} • saat ${escapeHtml(ne.time || "10:00")}${started ? " • <strong>Deneme başladı, başarılar!</strong>" : ""}</div>
+        </div>
+        ${started ? "" : `<div class="ne-clock" aria-label="Denemeye kalan süre">
+          <div class="ne-box"><div class="ne-num">${d}</div><div class="ne-lbl">Gün</div></div>
+          <div class="ne-box"><div class="ne-num">${String(h).padStart(2, "0")}</div><div class="ne-lbl">Saat</div></div>
+          <div class="ne-box"><div class="ne-num">${String(m).padStart(2, "0")}</div><div class="ne-lbl">Dakika</div></div>
+        </div>`}`;
+    }
+
+    function renderNextExamStrips() {
+      const put = (id, track) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const html = track ? nextExamStripHtml(track) : "";
+        el.innerHTML = html;
+        el.classList.toggle("hidden", !html);
+      };
+      if (currentUser?.role === "student") put("studentNextExamStrip", inferStudentTrack(currentUser));
+      else put("studentNextExamStrip", null);
+      if (currentUser?.role === "parent") {
+        const stu = getLinkedStudentForParent();
+        put("parentNextExamStrip", stu ? inferStudentTrack(stu) : null);
+      } else put("parentNextExamStrip", null);
+    }
+    setInterval(renderNextExamStrips, 30000);
+
+    function renderStudentExamCountdownBanner() {
+      const banner = document.getElementById("studentExamCountdownBanner");
+      if (!banner) return;
+      if (!currentUser || currentUser.role !== "student") {
+        banner.classList.add("hidden");
+        banner.innerHTML = "";
+        return;
+      }
+
+      const track = inferStudentTrack(currentUser);
+      if (track !== "LGS" && track !== "YKS") { banner.classList.add("hidden"); banner.innerHTML = ""; return; } // 5–7 ve 9–11: merkezi sınav sayacı yok
+      const targetDate = state.examDates?.[track] || "";
+      const examTitle = track === "YKS" ? "YKS Sınav Tarihi (TYT & AYT)" : "LGS Sınav Tarihi";
+
+      banner.classList.remove("hidden");
+      if (!targetDate) {
+        banner.innerHTML = `
+          <div>
+            <div class="exam-countdown-title">🗓️ ${escapeHtml(track)} Sınav Takvimi</div>
+            <div class="exam-countdown-main">${escapeHtml(examTitle)}</div>
+            <div class="exam-countdown-sub">Öğretmeniniz henüz ${escapeHtml(track)} sınav tarihini girmedi.</div>
+          </div>
+          <div class="exam-countdown-pill">
+            <div class="exam-countdown-days">—</div>
+            <div class="exam-countdown-days-lbl">BEKLENİYOR</div>
+          </div>
+        `;
+        return;
+      }
+
+      const diff = diffDaysFromTodayTr(targetDate);
+      const parts = getLiveCountdownPartsTr(targetDate);
+      const formattedDate = formatTurkishLongDate(targetDate);
+
+      let bigNumberText = "";
+      let bigLabelText = "";
+      let motivateText = "";
+
+      if (diff > 0) {
+        bigNumberText = `${diff}`;
+        bigLabelText = "GÜN KALDI";
+        motivateText = `Hedefin için her gün attığın düzenli adım seni ${escapeHtml(track)} gününe daha güçlü taşıyor.`;
+      } else if (diff === 0) {
+        bigNumberText = "BUGÜN";
+        bigLabelText = "SINAV GÜNÜ";
+        motivateText = `Bugün ${escapeHtml(track)} günü! Sakin ol, nefes al ve emeğinin karşılığını ortaya koy.`;
+      } else {
+        bigNumberText = `${Math.abs(diff)}`;
+        bigLabelText = "GÜN GEÇTİ";
+        motivateText = `${escapeHtml(track)} sınav tarihi geride kaldı (${escapeHtml(formattedDate)}).`;
+      }
+
+      const liveClockHtml = parts && !parts.isPast ? `
+        <div class="exam-countdown-clock-row" aria-label="Canlı kalan süre">
+          <div class="exam-clock-box"><div class="exam-clock-num">${parts.days}</div><div class="exam-clock-lbl">Gün</div></div>
+          <div class="exam-clock-box"><div class="exam-clock-num">${parts.hours}</div><div class="exam-clock-lbl">Saat</div></div>
+          <div class="exam-clock-box"><div class="exam-clock-num">${parts.minutes}</div><div class="exam-clock-lbl">Dakika</div></div>
+          <div class="exam-clock-box"><div class="exam-clock-num">${parts.seconds}</div><div class="exam-clock-lbl">Saniye</div></div>
+        </div>
+      ` : "";
+
+      banner.innerHTML = `
+        <div>
+          <div class="exam-countdown-title">⏳ SINAVA KALAN SÜRE • ${escapeHtml(track)} GERİ SAYIM</div>
+          <div class="exam-countdown-main">${escapeHtml(examTitle)} • ${escapeHtml(formattedDate)} (${escapeHtml(targetDate)})</div>
+          <div class="exam-countdown-sub">${motivateText}</div>
+        </div>
+        ${liveClockHtml}
+        <div class="exam-countdown-pill">
+          <div class="exam-countdown-days">${escapeHtml(bigNumberText)}</div>
+          <div class="exam-countdown-days-lbl">${escapeHtml(bigLabelText)}</div>
+        </div>
+      `;
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr || isoStr.length < 10) return isoStr || "";
+      return `${isoStr.slice(8, 10)}.${isoStr.slice(5, 7)}`;
+    }
+
+    function getWeekdayShortTr(isoStr) {
+      if (!isoStr || isoStr.length < 10) return "";
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+      const names = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+      return names[dt.getUTCDay()] || "";
+    }
+
+    function isWeekendIsoDate(isoStr) {
+      if (!isoStr || isoStr.length < 10) return false;
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+      const day = dt.getUTCDay();
+      return day === 0 || day === 6;
+    }
+
+    function nowTrTimestamp() {
+      return new Date().toLocaleString("tr-TR", {
+        timeZone: "Europe/Istanbul",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function nowTrClockOnly() {
+      return new Date().toLocaleTimeString("tr-TR", {
+        timeZone: "Europe/Istanbul",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function updateLastSyncClock(labelPrefix = "Son Eşitleme") {
+      const el = document.getElementById("lastSyncBadge");
+      if (el) el.textContent = `${labelPrefix}: ${nowTrClockOnly()}`;
+    }
+
+    // =========================================================
+    // NET / PUAN HESAPLAMA
+    // =========================================================
+    function calcNet(correct, wrong, track = "LGS") {
+      const c = Math.max(0, Number(correct) || 0);
+      const w = Math.max(0, Number(wrong) || 0);
+      const divisor = isYksFam(track) ? 4 : 3;
+      return Number(Math.max(0, c - w / divisor).toFixed(2));
+    }
+
+    function calcEstimatedScoreFromNet(totalNet, track = "LGS", examType = "LGS", maxQuestionsOverride = null) {
+      const net = Math.max(0, Number(totalNet) || 0);
+      if (isYksFam(track)) {
+        const maxQ = maxQuestionsOverride || (examType === "AYT" ? 80 : 120);
+        const clamped = Math.min(maxQ, net);
+        return Number(Math.min(500, Math.max(100, 150 + (clamped / maxQ) * 350)).toFixed(2));
+      }
+      const clampedNet = Math.min(90, net);
+      return Number(Math.min(500, Math.max(100, 200 + (clampedNet / 90) * 300)).toFixed(2));
+    }
+
+    function buildExamPayload(student, examName, examDate, subjectMap, explicitScore = null, errorTag = "Genel Değerlendirme", topicNote = "", examType = null, fieldType = null) {
+      const track = inferStudentTrack(student);
+      const resolvedField = track === "YKS" ? (fieldType || inferStudentFieldType(student)) : "LGS";
+      const resolvedExamType = isYksFam(track) ? (examType === "AYT" ? "AYT" : "TYT") : "LGS";
+      const subDefs = getExamSubjectsForConfig(track, resolvedExamType, resolvedField);
+
+      const details = {};
+      let totalCorrect = 0;
+      let totalWrong = 0;
+      let totalNet = 0;
+      let maxQuestionsSum = 0;
+
+      subDefs.forEach(s => {
+        maxQuestionsSum += s.max;
+        const raw = subjectMap[s.key] || { correct: 0, wrong: 0 };
+        const correct = Math.max(0, Math.min(s.max, parseInt(raw.correct, 10) || 0));
+        const wrong = Math.max(0, Math.min(s.max, parseInt(raw.wrong, 10) || 0));
+        const net = calcNet(correct, wrong, track);
+        details[s.key] = { correct, wrong, net };
+        totalCorrect += correct;
+        totalWrong += wrong;
+        totalNet = Number((totalNet + net).toFixed(2));
+      });
+
+      const score = explicitScore !== null && !Number.isNaN(Number(explicitScore))
+        ? Number(Number(explicitScore).toFixed(3))
+        : calcEstimatedScoreFromNet(totalNet, track, resolvedExamType, maxQuestionsSum);
+
+      return {
+        studentId: student.id,
+        studentNo: String(student.studentNo),
+        username: student.username,
+        studentName: student.name,
+        branch: student.branch,
+        track,
+        fieldType: resolvedField,
+        examType: resolvedExamType,
+        name: examName,
+        date: examDate,
+        errorTag: errorTag || "Genel Değerlendirme",
+        topicNote: topicNote || "",
+        subjects: details,
+        correct: totalCorrect,
+        wrong: totalWrong,
+        net: totalNet,
+        score
+      };
+    }
+
+    function recomputeInstitutionRanks() {
+      const groups = new Map();
+      state.exams.forEach(ex => {
+        const stu = state.students.find(s => s.id === ex.studentId || s.username === ex.username);
+        const track = ex.track || inferStudentTrack(stu);
+        ex.track = track;
+        ex.fieldType = ex.fieldType || inferStudentFieldType(stu);
+        ex.examType = ex.examType || (isYksFam(track) ? "TYT" : "LGS");
+        const groupScope = ex.examType === "AYT" ? `${track}__AYT__${ex.fieldType}` : `${track}__${ex.examType}`;
+        const key = `${groupScope}__${ex.name}__${ex.date}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(ex);
+      });
+
+      groups.forEach(list => {
+        const sorted = [...list].sort((a, b) => b.net - a.net || b.score - a.score);
+        const totalInInstitution = sorted.length;
+        sorted.forEach((item, idx) => {
+          item.institutionRank = `${idx + 1} / ${totalInInstitution}`;
+          item.rankNum = idx + 1;
+          item.totalParticipants = totalInInstitution;
+        });
+      });
+    }
+
+    // =========================================================
+    // VARSAYILAN (ÖRNEK) VERİ & YEREL DEPOLAMA
+    // =========================================================
+    function defaultState() {
+      const d0 = todayStr(0);
+      const d1 = todayStr(-1);
+      const d2 = todayStr(-2);
+      const d3 = todayStr(-3);
+      const d4 = todayStr(-4);
+      const d5 = todayStr(-5);
+      const d6 = todayStr(-6);
+      const d10 = todayStr(-10);
+
+      const s1 = {
+        id: "s1", track: "LGS", fieldType: "LGS", studentNo: "101", username: "ahmet", password: "123",
+        name: "Ahmet Yılmaz", branch: "8-A", mentorUsername: "yakup",
+        specialNote: "Matematik ve paragraf düzenin çok iyi gidiyor. Bugünkü hedefini tamamlayarak sıralamadaki yerini koruyabilirsin.",
+        actionTask: "Her gün 25 paragraf + deneme yanlışlarının çözümü",
+        actionDueDate: todayStr(4),
+        actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        parentNoteToStudent: "Bugünkü emeğin için gurur duyuyoruz, yanındayız! 💙",
+        parentNoteToStudentAt: d1,
+        parentNoteToTeacher: "Evdeki çalışma düzeni gayet iyi, yeni nesil sorularda süre takibi yapıyor.",
+        parentNoteToTeacherAt: d1,
+        parentNotesHistory: [
+          { id: "pn1", date: d1, target: "student", text: "Bugünkü emeğin için gurur duyuyoruz, yanındayız! 💙" },
+          { id: "pn2", date: d1, target: "teacher", text: "Evdeki çalışma düzeni gayet iyi, yeni nesil sorularda süre takibi yapıyor." }
+        ],
+        targetGoalLabel: "Ankara Fen Lisesi",
+        targetNet: 83,
+        habitContract: "Her sabah 20 paragraf + 15 dk kitap",
+        habitDays: [true, true, true, true, false, false, false],
+        focusMinutesToday: 25,
+        focusDate: d0,
+        weeklyCheckin: { best: "Paragraf rutinini hiç aksatmadım", hard: "Matematik çarpanlar yeni nesil", updatedAt: d1 },
+        mistakeReviews: [
+          { id: "mr1", subject: "Matematik", reason: "Konu Eksikliği", topic: "Üslü İfadeler", wrongCount: 4, source: "Özdebir LGS-3", addedAt: d3, d1: true, d7: false, d21: false },
+          { id: "mr1b", subject: "Matematik", reason: "Dikkat / İşlem Hatası", topic: "Üslü İfadeler", wrongCount: 2, source: "Ödev testi", addedAt: d1, d1: false, d7: false, d21: false },
+          { id: "mr1c", subject: "Fen Bilimleri", reason: "Yorum / Yeni Nesil", topic: "Basınç", wrongCount: 3, source: "Özdebir LGS-3", addedAt: d3, d1: true, d7: false, d21: false },
+          { id: "mr1d", subject: "Paragraf", reason: "Süre Yetmedi", topic: "Ana Düşünce", wrongCount: 2, source: "Günlük paragraf", addedAt: d2, d1: false, d7: false, d21: false },
+          { id: "mr1e", subject: "Türkçe", reason: "Konu Eksikliği", topic: "Fiilde Çatı", wrongCount: 2, source: "Özdebir LGS-3", addedAt: d3, d1: true, d7: true, d21: true }
+        ],
+        weeklyPlan: { items: (() => {
+          const m = weekMonday(0);
+          return [
+            [0, "Matematik", "Üslü İfadeler", 30], [0, "Paragraf", "Ana Düşünce", 25],
+            [1, "Fen Bilimleri", "Basınç", 25], [2, "Matematik", "Kareköklü İfadeler", 30],
+            [3, "Türkçe", "Fiilimsiler", 20], [4, "Matematik", "Üslü İfadeler", 20], [5, "Fen Bilimleri", "Basınç", 20]
+          ].map(([i, subject, topic, target], k) => ({ id: "wpseed" + k, date: todayStrFrom(m, i), subject, topic, target, done: false, by: k % 2 ? "teacher" : "student" }));
+        })() },
+        coachingMeetings: [
+          { id: "cm1", date: d3, action: "Günlük 25 paragraf + yanlış analizi rutini", followup: d0, baselineAvg: 92, currentAvg: 108 }
+        ],
+        noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
+      };
+      const s2 = {
+        id: "s2", track: "LGS", fieldType: "LGS", studentNo: "102", username: "zeynep", password: "123",
+        name: "Zeynep Kaya", branch: "8-A", mentorUsername: "yakup",
+        specialNote: "Fen bilimleri netlerin gayet istikrarlı. Deneme sonrası yanlışlarını analiz etmeyi unutma.",
+        actionTask: "Matematik yeni nesil 20 soru/gün",
+        actionDueDate: todayStr(5),
+        actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        parentNoteToStudent: "", parentNoteToStudentAt: "",
+        parentNoteToTeacher: "", parentNoteToTeacherAt: "",
+        parentNotesHistory: [],
+        targetGoalLabel: "Atatürk Anadolu Lisesi",
+        targetNet: 78,
+        habitContract: "Her gün 15 dk kitap okuma",
+        habitDays: [true, true, false, false, false, false, false],
+        focusMinutesToday: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+        mistakeReviews: [
+          { id: "mr3", subject: "Matematik", reason: "Konu Eksikliği", topic: "Üslü İfadeler", wrongCount: 3, source: "Özdebir LGS-3", addedAt: d2, d1: true, d7: false, d21: false },
+          { id: "mr3b", subject: "Fen Bilimleri", reason: "Konu Eksikliği", topic: "Basınç", wrongCount: 2, source: "Özdebir LGS-3", addedAt: d2, d1: false, d7: false, d21: false }
+        ],
+        coachingMeetings: [],
+        noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
+      };
+      const s3 = {
+        id: "s3", track: "LGS", fieldType: "LGS", studentNo: "103", username: "kerem", password: "123",
+        name: "Kerem Demir", branch: "8-B", mentorUsername: "ayse",
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, actionCompletedAt: "",
+        noteReadAt: "", studentFeedback: "",
+        parentNoteToStudent: "", parentNoteToStudentAt: "",
+        parentNoteToTeacher: "", parentNoteToTeacherAt: "",
+        parentNotesHistory: [],
+        targetGoalLabel: "", targetNet: 0,
+        habitContract: "Günlük düzenli tekrar", habitDays: [false, false, false, false, false, false, false],
+        focusMinutesToday: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" }, mistakeReviews: [], coachingMeetings: [],
+        noteUpdatedAt: "", noteAuthor: ""
+      };
+      const s4 = {
+        id: "s4", track: "LGS", fieldType: "LGS", studentNo: "104", username: "elif", password: "123",
+        name: "Elif Şahin", branch: "8-B", mentorUsername: "ayse",
+        specialNote: "", actionTask: "", actionDueDate: "", actionCompleted: false, actionCompletedAt: "",
+        noteReadAt: "", studentFeedback: "",
+        parentNoteToStudent: "", parentNoteToStudentAt: "",
+        parentNoteToTeacher: "", parentNoteToTeacherAt: "",
+        parentNotesHistory: [],
+        targetGoalLabel: "", targetNet: 0,
+        habitContract: "Günlük düzenli tekrar", habitDays: [false, false, false, false, false, false, false],
+        focusMinutesToday: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" }, mistakeReviews: [], coachingMeetings: [],
+        noteUpdatedAt: "", noteAuthor: ""
+      };
+      const y1 = {
+        id: "y1", track: "YKS", fieldType: "SAY", studentNo: "201", username: "mert", password: "123",
+        name: "Mert Arslan", branch: "YKS-12A", mentorUsername: "yakup",
+        specialNote: "TYT Matematik problem hızın yükseliyor. AYT Fizik ve Kimya tekrarlarını aksatma.",
+        actionTask: "Her gün 30 paragraf + 40 AYT Matematik",
+        actionDueDate: todayStr(5),
+        actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        parentNoteToStudent: "", parentNoteToStudentAt: "",
+        parentNoteToTeacher: "", parentNoteToTeacherAt: "",
+        parentNotesHistory: [],
+        targetGoalLabel: "ODTÜ Bilgisayar Mühendisliği",
+        targetNet: 105,
+        habitContract: "Her sabah 30 paragraf + AYT formül tekrarı",
+        habitDays: [true, true, true, false, false, false, false],
+        focusMinutesToday: 50,
+        focusDate: d0,
+        weeklyCheckin: { best: "AYT Matematik türev tekrarını bitirdim", hard: "TYT Geometri süre yönetimi", updatedAt: d1 },
+        mistakeReviews: [
+          { id: "mr2", subject: "TYT Matematik", reason: "Süre Yetmedi", topic: "Hareket Problemleri", wrongCount: 3, source: "3D TYT-4", addedAt: d2, d1: true, d7: false, d21: false },
+          { id: "mr2b", subject: "AYT Fizik", reason: "Konu Eksikliği", topic: "Vektörler", wrongCount: 2, source: "3D AYT-2", addedAt: d2, d1: false, d7: false, d21: false },
+          { id: "mr2c", subject: "AYT Matematik", reason: "Konu Eksikliği", topic: "Logaritma", wrongCount: 3, source: "3D AYT-2", addedAt: d1, d1: false, d7: false, d21: false }
+        ],
+        coachingMeetings: [],
+        noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
+      };
+      const y2 = {
+        id: "y2", track: "YKS", fieldType: "EA", studentNo: "202", username: "selin", password: "123",
+        name: "Selin Yıldız", branch: "YKS-Mezun", mentorUsername: "yakup",
+        specialNote: "TYT net istikrarın çok iyi; AYT Matematik ve Edebiyat-Sosyal denemelerine ağırlık verelim.",
+        actionTask: "Haftada 2 TYT Türkçe + 2 AYT EA denemesi",
+        actionDueDate: todayStr(6),
+        actionCompleted: false,
+        actionCompletedAt: "",
+        noteReadAt: "",
+        studentFeedback: "",
+        parentNoteToStudent: "", parentNoteToStudentAt: "",
+        parentNoteToTeacher: "", parentNoteToTeacherAt: "",
+        parentNotesHistory: [],
+        targetGoalLabel: "Ankara Hukuk Fakültesi",
+        targetNet: 108,
+        habitContract: "Haftada 4 branş denemesi analizi",
+        habitDays: [true, false, true, false, false, false, false],
+        focusMinutesToday: 0,
+        weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+        mistakeReviews: [],
+        coachingMeetings: [],
+        noteUpdatedAt: d0, noteAuthor: "Yakup Gürpınar"
+      };
+
+      const sampleLogs = [
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d6, bookTitle: "Çalıkuşu", bookPages: 20, counts: { Matematik: 30, "Fen Bilimleri": 25, "Türkçe": 20, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d5, bookTitle: "Çalıkuşu", bookPages: 22, counts: { Matematik: 35, "Fen Bilimleri": 30, "Türkçe": 20, Paragraf: 25, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d4, bookTitle: "Çalıkuşu", bookPages: 18, counts: { Matematik: 25, "Fen Bilimleri": 25, "Türkçe": 15, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 5, "İngilizce": 10 } },
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d3, bookTitle: "Çalıkuşu", bookPages: 25, counts: { Matematik: 40, "Fen Bilimleri": 30, "Türkçe": 20, Paragraf: 25, "İnkılap Tarihi": 15, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d2, bookTitle: "Çalıkuşu", bookPages: 20, counts: { Matematik: 35, "Fen Bilimleri": 30, "Türkçe": 20, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s1", track: "LGS", studentNo: "101", username: "ahmet", studentName: "Ahmet Yılmaz", branch: "8-A", date: d1, bookTitle: "Çalıkuşu", bookPages: 25, counts: { Matematik: 45, "Fen Bilimleri": 35, "Türkçe": 25, Paragraf: 30, "İnkılap Tarihi": 15, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s2", track: "LGS", studentNo: "102", username: "zeynep", studentName: "Zeynep Kaya", branch: "8-A", date: d3, bookTitle: "Kürk Mantolu Madonna", bookPages: 18, counts: { Matematik: 30, "Fen Bilimleri": 25, "Türkçe": 20, Paragraf: 20, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s2", track: "LGS", studentNo: "102", username: "zeynep", studentName: "Zeynep Kaya", branch: "8-A", date: d2, bookTitle: "Kürk Mantolu Madonna", bookPages: 20, counts: { Matematik: 30, "Fen Bilimleri": 30, "Türkçe": 20, Paragraf: 25, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s2", track: "LGS", studentNo: "102", username: "zeynep", studentName: "Zeynep Kaya", branch: "8-A", date: d1, bookTitle: "Kürk Mantolu Madonna", bookPages: 20, counts: { Matematik: 35, "Fen Bilimleri": 30, "Türkçe": 25, Paragraf: 25, "İnkılap Tarihi": 10, "Din Kültürü": 10, "İngilizce": 10 } },
+        { studentId: "s3", track: "LGS", studentNo: "103", username: "kerem", studentName: "Kerem Demir", branch: "8-B", date: d3, bookTitle: "Sefiller", bookPages: 12, counts: { Matematik: 15, "Fen Bilimleri": 15, "Türkçe": 10, Paragraf: 10, "İnkılap Tarihi": 5, "Din Kültürü": 5, "İngilizce": 5 } },
+        { studentId: "s4", track: "LGS", studentNo: "104", username: "elif", studentName: "Elif Şahin", branch: "8-B", date: d4, bookTitle: "Beyaz Zambaklar Ülkesinde", bookPages: 10, counts: { Matematik: 10, "Fen Bilimleri": 10, "Türkçe": 10, Paragraf: 10, "İnkılap Tarihi": 5, "Din Kültürü": 5, "İngilizce": 0 } },
+        { studentId: "y1", track: "YKS", studentNo: "201", username: "mert", studentName: "Mert Arslan", branch: "YKS-12A", date: d3, bookTitle: "Suç ve Ceza", bookPages: 20, counts: { "TYT Türkçe": 25, Paragraf: 30, "TYT Matematik": 40, "TYT Fen": 25, "TYT Sosyal": 15, "AYT Matematik": 35, "AYT Fizik": 20, "AYT Kimya": 15, "AYT Biyoloji": 15, "AYT Edebiyat-Sosyal": 0 } },
+        { studentId: "y1", track: "YKS", studentNo: "201", username: "mert", studentName: "Mert Arslan", branch: "YKS-12A", date: d2, bookTitle: "Suç ve Ceza", bookPages: 25, counts: { "TYT Türkçe": 20, Paragraf: 30, "TYT Matematik": 45, "TYT Fen": 30, "TYT Sosyal": 15, "AYT Matematik": 40, "AYT Fizik": 25, "AYT Kimya": 20, "AYT Biyoloji": 15, "AYT Edebiyat-Sosyal": 0 } },
+        { studentId: "y1", track: "YKS", studentNo: "201", username: "mert", studentName: "Mert Arslan", branch: "YKS-12A", date: d1, bookTitle: "Suç ve Ceza", bookPages: 20, counts: { "TYT Türkçe": 30, Paragraf: 35, "TYT Matematik": 50, "TYT Fen": 25, "TYT Sosyal": 20, "AYT Matematik": 45, "AYT Fizik": 20, "AYT Kimya": 20, "AYT Biyoloji": 20, "AYT Edebiyat-Sosyal": 0 } },
+        { studentId: "y2", track: "YKS", studentNo: "202", username: "selin", studentName: "Selin Yıldız", branch: "YKS-Mezun", date: d2, bookTitle: "Simyacı", bookPages: 30, counts: { "TYT Türkçe": 35, Paragraf: 35, "TYT Matematik": 45, "TYT Fen": 30, "TYT Sosyal": 20, "AYT Matematik": 45, "AYT Fizik": 20, "AYT Kimya": 25, "AYT Biyoloji": 20, "AYT Edebiyat-Sosyal": 0 } },
+        { studentId: "y2", track: "YKS", studentNo: "202", username: "selin", studentName: "Selin Yıldız", branch: "YKS-Mezun", date: d1, bookTitle: "Simyacı", bookPages: 25, counts: { "TYT Türkçe": 30, Paragraf: 40, "TYT Matematik": 50, "TYT Fen": 35, "TYT Sosyal": 20, "AYT Matematik": 50, "AYT Fizik": 25, "AYT Kimya": 25, "AYT Biyoloji": 20, "AYT Edebiyat-Sosyal": 0 } }
+      ];
+
+      const e0 = {
+        id: "e0",
+        ...buildExamPayload(s1, "TÖDER LGS PROVA DENEMESİ", d10, {
+          "Türkçe": { correct: 16, wrong: 3 },
+          "İnkılap Tarihi": { correct: 8, wrong: 2 },
+          "Din Kültürü": { correct: 9, wrong: 1 },
+          "İngilizce": { correct: 8, wrong: 2 },
+          "Matematik": { correct: 14, wrong: 3 },
+          "Fen Bilimleri": { correct: 17, wrong: 2 }
+        }, null, "Dikkat / İşlem Hatası", "Çarpanlar ve katlar işlem kontrolü", "LGS", "LGS")
+      };
+      const e1 = {
+        id: "e1",
+        ...buildExamPayload(s1, "ÖZDEBİR LGS GENEL DENEME SINAVI 1", d3, {
+          "Türkçe": { correct: 17, wrong: 2 },
+          "İnkılap Tarihi": { correct: 9, wrong: 1 },
+          "Din Kültürü": { correct: 9, wrong: 0 },
+          "İngilizce": { correct: 8, wrong: 1 },
+          "Matematik": { correct: 16, wrong: 2 },
+          "Fen Bilimleri": { correct: 18, wrong: 1 }
+        }, null, "Genel Değerlendirme", "İstikrarlı yükseliş", "LGS", "LGS")
+      };
+      const e2 = {
+        id: "e2",
+        ...buildExamPayload(s2, "ÖZDEBİR LGS GENEL DENEME SINAVI 1", d3, {
+          "Türkçe": { correct: 16, wrong: 3 },
+          "İnkılap Tarihi": { correct: 8, wrong: 1 },
+          "Din Kültürü": { correct: 9, wrong: 1 },
+          "İngilizce": { correct: 8, wrong: 2 },
+          "Matematik": { correct: 14, wrong: 3 },
+          "Fen Bilimleri": { correct: 16, wrong: 2 }
+        }, null, "Süre Yetmedi", "Son 5 soruda zaman sıkışıklığı", "LGS", "LGS")
+      };
+      const ye1 = {
+        id: "ye1",
+        ...buildExamPayload(y1, "3D TYT TÜRKİYE GENELİ 1", d3, {
+          "TYT Türkçe": { correct: 32, wrong: 6 },
+          "TYT Sosyal": { correct: 15, wrong: 4 },
+          "TYT Matematik": { correct: 30, wrong: 5 },
+          "TYT Fen": { correct: 16, wrong: 3 }
+        }, null, "Süre Yetmedi", "TYT Matematik son 6 geometri sorusu", "TYT", "SAY")
+      };
+      const ye2 = {
+        id: "ye2",
+        ...buildExamPayload(y2, "3D TYT TÜRKİYE GENELİ 1", d3, {
+          "TYT Türkçe": { correct: 35, wrong: 4 },
+          "TYT Sosyal": { correct: 17, wrong: 2 },
+          "TYT Matematik": { correct: 33, wrong: 4 },
+          "TYT Fen": { correct: 18, wrong: 2 }
+        }, null, "Genel Değerlendirme", "Güçlü TYT başlangıcı", "TYT", "EA")
+      };
+
+      // Varsayılan sınav tarihleri: bu yılın tarihi geçtiyse bir sonraki yıl
+      const curYear = Number(todayStr(0).slice(0, 4)) || 2026;
+      const nextExamDate = (mmdd) => {
+        const d = `${curYear}-${mmdd}`;
+        return d < todayStr(0) ? `${curYear + 1}-${mmdd}` : d;
+      };
+      return {
+        theme: "light",
+        dailyTarget: 80,
+        yksDailyTarget: 150,
+        examDates: {
+          LGS: nextExamDate("06-06"),
+          YKS: nextExamDate("06-20")
+        },
+        assignments: !DEFAULT_SUPABASE_URL ? [
+          { id: "asg_demo1", title: "Üslü İfadeler Tarama-1", track: "LGS", branch: "", subject: "Matematik", topic: "Üslü İfadeler", question_count: 10, answer_key: "ABCDABCDAB", due_date: todayStr(2), active: true, created_by: "yakup", created_at: new Date().toISOString() },
+          { id: "asg_demo2", title: "TYT Paragraf Hız Testi", track: "YKS", branch: "", subject: "Paragraf", topic: "Ana Düşünce", question_count: 12, answer_key: "ABCDEABCDEAB", due_date: todayStr(3), active: true, created_by: "yakup", created_at: new Date().toISOString() }
+        ] : [],
+        submissions: !DEFAULT_SUPABASE_URL ? [
+          { id: "sub_demo1", assignment_id: "asg_demo1", student_username: "zeynep", answers: "ABCDABCDBB", correct: 9, wrong: 1, blank: 0, net: 8.67, submitted_at: new Date().toISOString() }
+        ] : [],
+        books: !DEFAULT_SUPABASE_URL ? [
+          { id: "bk_demo1", title: "Fen Bilimleri Soru Bankası", publisher: "Örnek Yayınları", subject: "Fen Bilimleri", track: "LGS", branch: "", student_username: "", total_units: 48, unit_label: "Test", units: ["Mevsimler ve İklim", "DNA ve Genetik Kod", "Basınç", "Madde ve Endüstri", "Basit Makineler", "Enerji Dönüşümleri ve Çevre Bilimi", "Elektrik Yükleri ve Elektrik Enerjisi"].map(name => ({ name })), created_by: "ayse", created_at: new Date().toISOString() },
+          { id: "bk_demo2", title: "Matematik Yeni Nesil", publisher: "Örnek Yayınları", subject: "Matematik", track: "LGS", branch: "8-A", student_username: "", total_units: 60, unit_label: "Test", units: ["Çarpanlar ve Katlar", "Üslü İfadeler", "Kareköklü İfadeler", "Veri Analizi", "Basit Olayların Olma Olasılığı", "Cebirsel İfadeler ve Özdeşlikler", "Doğrusal Denklemler", "Eşitsizlikler", "Üçgenler", "Eşlik ve Benzerlik", "Dönüşüm Geometrisi", "Geometrik Cisimler"].map(name => ({ name })), created_by: "yakup", created_at: new Date().toISOString() }
+        ] : [],
+        bookHomeworks: !DEFAULT_SUPABASE_URL ? [
+          { id: "hw_demo0", book_id: "bk_demo1", subject: "Fen Bilimleri", title: "DNA ve Genetik Kod • Test 1–4", unit: "DNA ve Genetik Kod", track: "LGS", branch: "", student_username: "", due_date: todayStr(-4), note: "", assignment_id: null, created_by: "ayse", created_at: new Date(Date.now() - 6 * 864e5).toISOString() },
+          { id: "hw_demo1", book_id: "bk_demo1", subject: "Fen Bilimleri", title: "Basınç • Test 5–8", unit: "Basınç", track: "LGS", branch: "", student_username: "", due_date: todayStr(-1), note: "Basınç testleri", assignment_id: null, created_by: "ayse", created_at: new Date().toISOString() },
+          { id: "hw_demo2", book_id: "bk_demo1", subject: "Fen Bilimleri", title: "Madde ve Endüstri • Test 9–10", unit: "Madde ve Endüstri", track: "LGS", branch: "", student_username: "", due_date: todayStr(1), note: "", assignment_id: null, created_by: "ayse", created_at: new Date().toISOString() },
+          { id: "hw_demo3", book_id: "bk_demo2", subject: "Matematik", title: "Üslü İfadeler • Test 12–15", unit: "Üslü İfadeler", track: "LGS", branch: "8-A", student_username: "", due_date: todayStr(1), note: "Üslü ifadeler", assignment_id: "asg_demo1", created_by: "yakup", created_at: new Date().toISOString() }
+        ] : [],
+        homeworkStatus: !DEFAULT_SUPABASE_URL ? [
+          { homework_id: "hw_demo0", student_username: "zeynep", done: true, done_at: new Date().toISOString(), teacher_status: "complete", checked_by: "Ayşe Demir", checked_at: new Date().toISOString(), correct_n: 14, wrong_n: 2, blank_n: 0, parent_checked: true, parent_checked_at: new Date().toISOString() },
+          { homework_id: "hw_demo0", student_username: "kerem", done: false, teacher_status: "missing", checked_by: "Ayşe Demir", checked_at: new Date().toISOString() },
+          { homework_id: "hw_demo1", student_username: "zeynep", done: true, done_at: new Date().toISOString(), teacher_status: "complete", checked_by: "Ayşe Demir", checked_at: new Date().toISOString(), correct_n: 13, wrong_n: 3, blank_n: 0 },
+          { homework_id: "hw_demo1", student_username: "kerem", done: true, done_at: new Date().toISOString(), correct_n: 10, wrong_n: 4, blank_n: 2 }
+        ] : [],
+        helpRequests: !DEFAULT_SUPABASE_URL ? [
+          { id: "h_demo1", student_username: "zeynep", subject: "Fen Bilimleri", topic: "Basınç", note: "Sıvı basıncında kabın şekli neden önemli değil, anlamadım.", photo_path: null, status: "open", created_at: new Date().toISOString() },
+          { id: "h_demo2", student_username: "ahmet", subject: "Matematik", topic: "Üslü İfadeler", note: "Negatif üslü ifadeyi kesre çevirirken işaret karışıyor.", photo_path: null, status: "answered", answer_text: "a⁻ⁿ = 1/aⁿ — üssün işareti değişir, tabanın işareti değişmez. Örnek: (−2)⁻² = 1/4.", answered_by: "Yakup Gürpınar", answered_at: new Date().toISOString(), created_at: new Date(Date.now() - 86400000).toISOString() }
+        ] : [],
+        nextExams: !DEFAULT_SUPABASE_URL ? {
+          LGS: { enabled: true, name: "Özdebir LGS Deneme-4", date: todayStr(3), time: "10:00" },
+          YKS: { enabled: true, name: "3D TYT Deneme-5", date: todayStr(4), time: "10:15" },
+          updatedBy: "", updatedAt: ""
+        } : { LGS: { enabled: false, name: "", date: "", time: "10:00" }, YKS: { enabled: false, name: "", date: "", time: "10:00" } },
+        activeTrackFilter: "ALL",
+        guidanceQuickFilter: "ALL",
+        studentSearchQuery: "",
+        activeExamTab: 1,
+        activeTeacherTab: "guidance",
+        activeStudentTab: "stu_entry",
+        branches: ["8-A", "8-B", "YKS-12A", "YKS-Mezun"],
+        students: [s1, s2, s3, s4, y1, y2],
+        teachers: [
+          { id: "t1", username: "yakup", password: "1q2w3e", name: "Yakup Gürpınar", superAdmin: true },
+          { id: "t2", username: "ayse", password: "123", name: "Ayşe Demir", superAdmin: false, subjects: ["Fen Bilimleri"], teachBranches: ["8-A", "8-B"] }
+        ],
+        supabase: { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_KEY },
+        telegram: { teacherChatId: "", history: [] },
+        logs: sampleLogs,
+        exams: [e0, e1, e2, ye1, ye2]
+      };
+    }
+

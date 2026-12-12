@@ -2,9 +2,11 @@
  * - Uygulama kabuğu (index.html, simgeler) ve CDN kütüphaneleri önbelleğe alınır.
  * - Sayfa: önce ağ, ağ yoksa önbellek (güncellemeler hemen gelir).
  * - Supabase istekleri ASLA önbelleğe alınmaz (veri ve oturum güvenliği).
+ * - app.css / app-*.js dosyaları ?v=NN ile sürümlenir; her sürüm yeni adres olduğundan önbellekten hızlı gelir.
+ * - Telefon bildirimleri (Web Push) burada gösterilir.
  * Yeni sürüm yayınlarken CACHE_VERSION değerini artırın.
  */
-const CACHE_VERSION = "v1-2026-12-09";
+const CACHE_VERSION = "v2-2026-12-12";
 const SHELL_CACHE = "lgs-shell-" + CACHE_VERSION;
 const CDN_CACHE = "lgs-cdn-" + CACHE_VERSION;
 const SHELL_FILES = [
@@ -63,8 +65,41 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Aynı sitedeki diğer dosyalar (simgeler, manifest): önbellek, yoksa ağ.
+  // Aynı sitedeki diğer dosyalar (uygulama kodu, simgeler, manifest): önbellek, yoksa ağ (ve önbelleğe yaz).
   if (url.origin === self.location.origin) {
-    event.respondWith(caches.match(req).then(r => r || fetch(req)));
+    event.respondWith(
+      caches.match(req).then(r => r || fetch(req).then(res => {
+        if (res.ok && (url.search.includes("v=") || /\.(png|webmanifest)$/.test(url.pathname))) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }))
+    );
   }
+});
+
+// ---------- Telefon bildirimleri ----------
+self.addEventListener("push", event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { title: "Öğrenci Takip", body: event.data ? event.data.text() : "" }; }
+  const title = d.title || "Öğrenci Takip";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "",
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: d.tag || undefined,
+    data: { url: d.url || "./" }
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "./";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      for (const c of list) { if ("focus" in c) return c.focus(); }
+      return self.clients.openWindow(target);
+    })
+  );
 });

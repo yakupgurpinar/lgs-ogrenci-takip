@@ -1,0 +1,3112 @@
+    function loadInitialState() {
+      const base = defaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("lgs_yks_yakup_live_v7");
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.teachers)) {
+          return base;
+        }
+        const mergedStudents = parsed.students.map(s => ({
+          actionCompletedAt: "",
+          noteReadAt: "",
+          studentFeedback: "",
+          parentNoteToStudent: "",
+          parentNoteToStudentAt: "",
+          parentNoteToTeacher: "",
+          parentNoteToTeacherAt: "",
+          parentNotesHistory: [],
+          targetGoalLabel: "",
+          targetNet: 0,
+          habitContract: "Günlük düzenli tekrar",
+          habitDays: [false, false, false, false, false, false, false],
+          focusMinutesToday: 0,
+          weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+          mistakeReviews: [],
+          coachingMeetings: [],
+          ...s,
+          parentNotesHistory: Array.isArray(s.parentNotesHistory) ? s.parentNotesHistory : [],
+          habitDays: Array.isArray(s.habitDays) && s.habitDays.length === 7
+            ? s.habitDays.map(Boolean)
+            : [false, false, false, false, false, false, false],
+          mistakeReviews: Array.isArray(s.mistakeReviews)
+            ? s.mistakeReviews.map(m => ({ reason: "Konu Eksikliği", wrongCount: 1, ...m }))
+            : [],
+          coachingMeetings: Array.isArray(s.coachingMeetings) ? s.coachingMeetings : [],
+          track: inferStudentTrack(s),
+          fieldType: inferStudentFieldType(s)
+        }));
+        const mergedBranches = Array.from(new Set([...base.branches, ...(parsed.branches || [])]));
+        return {
+          ...base,
+          ...parsed,
+          theme: parsed.theme || "light",
+          examDates: {
+            ...(parsed.examDates || {}),
+            LGS: parsed.examDates?.LGS || base.examDates.LGS,
+            YKS: parsed.examDates?.YKS || base.examDates.YKS
+          },
+          branches: mergedBranches,
+          students: mergedStudents,
+          yksDailyTarget: parsed.yksDailyTarget || 150,
+          activeTrackFilter: parsed.activeTrackFilter || "ALL",
+          guidanceQuickFilter: parsed.guidanceQuickFilter || "ALL",
+          studentSearchQuery: parsed.studentSearchQuery || "",
+          activeTeacherTab: parsed.activeTeacherTab || "guidance",
+          activeStudentTab: parsed.activeStudentTab || "stu_entry",
+          supabase: {
+            url: parsed.supabase?.url || DEFAULT_SUPABASE_URL,
+            anonKey: parsed.supabase?.anonKey || DEFAULT_SUPABASE_KEY
+          }
+        };
+      } catch (_) {
+        return base;
+      }
+    }
+
+    let state = loadInitialState();
+    recomputeInstitutionRanks();
+    let currentUser = null;
+    let supaClient = null;
+    let realtimeChannel = null;
+    let detailTargetStudentId = null;
+
+    let focusPresetMinutes = 25;
+    let focusRemainingSeconds = 25 * 60;
+    let focusTimerInterval = null;
+
+    // =========================================================
+    // TEMA, FİLTRELER & SEKME YÖNETİMİ
+    // =========================================================
+    function applyThemeMode(themeName) {
+      const isDark = themeName === "dark";
+      document.body.classList.toggle("dark-theme", isDark);
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) btn.textContent = isDark ? "☀️ Açık Tema" : "🌙 Koyu Tema";
+    }
+
+    function toggleThemeMode() {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      applyThemeMode(state.theme);
+      saveState();
+    }
+
+    function saveState() {
+      recomputeInstitutionRanks();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateLastSyncClock("Son Kayıt");
+      } catch (err) {
+        console.error("localStorage save error:", err);
+        if (err && (err.name === "QuotaExceededError" || /quota/i.test(String(err.message || "")))) {
+          showNotice("Tarayıcı hafızası doldu; son değişiklik kaydedilemedi. Bazı yanlış fotoğraflarını silin.");
+        }
+      }
+    }
+
+    function syncStudentSearch(q) {
+      state.studentSearchQuery = String(q || "");
+      ["guidanceSearchInput", "analyticsSearchInput"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.value !== state.studentSearchQuery) el.value = state.studentSearchQuery;
+      });
+      renderDashboard();
+    }
+
+    function setGuidanceQuickFilter(filterKey) {
+      state.guidanceQuickFilter = filterKey || "ALL";
+      ["ALL", "MISSING", "RISK", "PENDING_TASK", "HAS_FEEDBACK"].forEach(k => {
+        document.getElementById(`qFilter_${k}`)?.classList.toggle("active", k === state.guidanceQuickFilter);
+      });
+      saveState();
+      renderDashboard();
+    }
+
+    function syncTrackFilter(trackVal) {
+      state.activeTrackFilter = trackVal || "ALL";
+      ["guidanceTrackFilter", "trackFilterSelect", "analyticsTrackSelect", "telegramTrackSelect"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = state.activeTrackFilter;
+      });
+      saveState();
+      populateTeacherSelectors();
+      renderDashboard();
+    }
+
+    function applyActiveSectionTabs() {
+      const isTeacher = currentUser?.role === "teacher";
+      const isStudent = currentUser?.role === "student";
+      const isParent = currentUser?.role === "parent";
+
+      document.getElementById("parentDashboardSection")?.classList.toggle("hidden", !isParent);
+      document.getElementById("roleSectionTabsCard")?.classList.toggle("hidden", isParent);
+      document.getElementById("appLayout")?.classList.toggle("hidden", isParent);
+      document.getElementById("teacherSectionTabs")?.classList.toggle("hidden", !isTeacher);
+      document.getElementById("studentSectionTabs")?.classList.toggle("hidden", !isStudent);
+
+      if (isParent) {
+        document.getElementById("studentControls")?.classList.add("hidden");
+        document.getElementById("studentCoachCard")?.classList.add("hidden");
+        document.getElementById("teacherGuidanceCard")?.classList.add("hidden");
+        document.getElementById("teacherEntryCard")?.classList.add("hidden");
+        document.getElementById("teacherReportsWrapper")?.classList.add("hidden");
+        document.getElementById("teacherAdminCard")?.classList.add("hidden");
+        document.getElementById("analyticsChartCard")?.classList.add("hidden");
+        document.getElementById("analyticsRankingCard")?.classList.add("hidden");
+        document.getElementById("analyticsExamsCard")?.classList.add("hidden");
+        document.getElementById("teacherHomeworkCard")?.classList.add("hidden");
+        document.getElementById("studentHomeworkCard")?.classList.add("hidden");
+        document.getElementById("commCard")?.classList.add("hidden");
+        return;
+      }
+
+      if (isTeacher) {
+        const tTab = state.activeTeacherTab || "guidance";
+        const tMap = {
+          guidance: "secTab_guidance",
+          homework: "secTab_homework",
+          entry: "secTab_entry",
+          reports: "secTab_reports",
+          analytics: "secTab_analytics",
+          admin: "secTab_admin",
+          comm: "secTab_comm"
+        };
+        Object.entries(tMap).forEach(([key, btnId]) => {
+          document.getElementById(btnId)?.classList.toggle("active", key === tTab);
+        });
+
+        document.getElementById("studentControls")?.classList.add("hidden");
+        document.getElementById("studentCoachCard")?.classList.add("hidden");
+        document.getElementById("teacherGuidanceCard")?.classList.toggle("hidden", tTab !== "guidance");
+        document.getElementById("teacherEntryCard")?.classList.toggle("hidden", tTab !== "entry");
+        document.getElementById("teacherHomeworkCard")?.classList.toggle("hidden", tTab !== "homework");
+        document.getElementById("studentHomeworkCard")?.classList.add("hidden");
+        document.getElementById("teacherReportsWrapper")?.classList.toggle("hidden", tTab !== "reports");
+        document.getElementById("teacherAdminCard")?.classList.toggle("hidden", tTab !== "admin");
+        document.getElementById("commCard")?.classList.toggle("hidden", tTab !== "comm");
+
+        const showAnalytics = tTab === "analytics";
+        document.getElementById("analyticsChartCard")?.classList.toggle("hidden", !showAnalytics);
+        document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", !showAnalytics);
+        document.getElementById("analyticsExamsCard")?.classList.toggle("hidden", !showAnalytics);
+      } else if (isStudent) {
+        const sTab = state.activeStudentTab || "stu_entry";
+        const sMap = {
+          stu_entry: "stuTab_entry",
+          stu_coach: "stuTab_coach",
+          stu_homework: "stuTab_homework",
+          stu_analytics: "stuTab_analytics",
+          stu_exams: "stuTab_exams",
+          stu_comm: "stuTab_comm"
+        };
+        Object.entries(sMap).forEach(([key, btnId]) => {
+          document.getElementById(btnId)?.classList.toggle("active", key === sTab);
+        });
+
+        document.getElementById("teacherGuidanceCard")?.classList.add("hidden");
+        document.getElementById("teacherEntryCard")?.classList.add("hidden");
+        document.getElementById("teacherReportsWrapper")?.classList.add("hidden");
+        document.getElementById("teacherAdminCard")?.classList.add("hidden");
+
+        document.getElementById("studentControls")?.classList.toggle("hidden", sTab !== "stu_entry");
+        document.getElementById("studentCoachCard")?.classList.toggle("hidden", sTab !== "stu_coach");
+        document.getElementById("studentHomeworkCard")?.classList.toggle("hidden", sTab !== "stu_homework");
+        document.getElementById("commCard")?.classList.toggle("hidden", sTab !== "stu_comm");
+        document.getElementById("teacherHomeworkCard")?.classList.add("hidden");
+        document.getElementById("analyticsChartCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
+        document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
+        document.getElementById("analyticsExamsCard")?.classList.toggle("hidden", sTab !== "stu_exams");
+      }
+    }
+
+    function switchSectionTab(tabKey) {
+      if (!currentUser) return;
+      if (currentUser.role === "teacher") {
+        state.activeTeacherTab = tabKey;
+      } else if (currentUser.role === "student") {
+        state.activeStudentTab = tabKey;
+        if (tabKey === "stu_coach") loadStudentCoachTab();
+      }
+      saveState();
+      applyActiveSectionTabs();
+      renderDashboard();
+      if (tabKey === "homework") renderTeacherHomework();
+      if (tabKey === "stu_homework") renderStudentHomework();
+      if (tabKey === "comm" || tabKey === "stu_comm") renderCommAll();
+      const layout = document.getElementById("appLayout");
+      if (layout && layout.getBoundingClientRect().top < 0) {
+        layout.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    function isAnyModalOpen() {
+      return !document.getElementById("studentDetailModal")?.classList.contains("hidden")
+        || !document.getElementById("credentialsModal")?.classList.contains("hidden")
+        || !document.getElementById("studentLoginNoteModal")?.classList.contains("hidden")
+        || !document.getElementById("top3Modal")?.classList.contains("hidden");
+    }
+
+    // =========================================================
+    // SUPABASE BULUT SENKRONİZASYONU
+    // =========================================================
+    function updateDbBadge(connected, labelText) {
+      const badge = document.getElementById("dbStatusBadge");
+      if (!badge) return;
+      badge.textContent = labelText || (connected ? "Supabase: Bağlı (Canlı)" : "Supabase: Yerel Mod");
+      badge.style.background = connected ? "rgba(22, 163, 74, 0.35)" : "rgba(255, 255, 255, 0.18)";
+    }
+
+    function handlePassiveRealtimeEvent(messageText) {
+      if (!currentUser) return;
+      if (isAnyModalOpen()) {
+        showNotice(`${messageText} (Açık pencereniz korunuyor; kapatınca veya 'Verileri Yenile' ile güncellenir.)`);
+        return;
+      }
+      syncFromSupabase(false, messageText);
+    }
+
+    // ---------------------------------------------------------
+    // CANLI GÜNCELLEME: öğrenci kaydı kaydeder kaydetmez öğretmen/veli ekranına düşer
+    // ---------------------------------------------------------
+    function mapCloudLogRow(r) {
+      const stu = state.students.find(s => s.username === r.student_username);
+      return {
+        studentId: stu ? stu.id : r.student_username,
+        track: stu ? inferStudentTrack(stu) : inferStudentTrack({ branch: r.branch }),
+        studentNo: stu?.studentNo || "",
+        username: r.student_username,
+        studentName: r.student_name,
+        branch: r.branch,
+        date: String(r.log_date || "").slice(0, 10),
+        bookTitle: r.book_title || "",
+        bookPages: r.book_pages || 0,
+        counts: r.counts || {}
+      };
+    }
+
+    let liveRenderTimer = null;
+    let liveNames = new Set();
+    function isUserTyping() {
+      const el = document.activeElement;
+      return el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) && !el.closest("#loginSection");
+    }
+    function scheduleLiveRender() {
+      clearTimeout(liveRenderTimer);
+      liveRenderTimer = setTimeout(() => {
+        if (!currentUser) return;
+        if (isUserTyping() || isAnyModalOpen()) return scheduleLiveRender(); // yazarken ekranı bozmayalım
+        const tTab = state.activeTeacherTab || "guidance";
+        if (currentUser.role !== "teacher" || ["guidance", "analytics", "reports"].includes(tTab)) renderDashboard();
+        if (currentUser.role === "teacher" && tTab === "homework") renderTeacherHomework();
+        if (liveNames.size && currentUser.role === "teacher") {
+          const names = [...liveNames];
+          showNotice(`🟢 Canlı: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` ve ${names.length - 3} öğrenci daha` : ""} soru kaydını güncelledi.`);
+        }
+        liveNames = new Set();
+        updateLastSyncClock("Canlı");
+      }, 700);
+    }
+
+    function applyRealtimeLog(payload) {
+      if (!currentUser) return;
+      const row = payload?.new;
+      if (!row || !row.student_username || payload.eventType === "DELETE") {
+        return debouncedFullSync("Günlük kayıt silindi / değişti.");
+      }
+      const log = mapCloudLogRow(row);
+      const i = state.logs.findIndex(l => (l.username === log.username || l.studentId === log.studentId) && l.date === log.date);
+      if (i >= 0) state.logs[i] = { ...state.logs[i], ...log }; else state.logs.push(log);
+      saveState();
+      if (row.student_username !== currentUser.username) {
+        const total = Object.values(log.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+        liveNames.add(`${log.studentName || log.username} (${total})`);
+      }
+      scheduleLiveRender();
+    }
+
+    let fullSyncTimer = null;
+    function debouncedFullSync(msg) {
+      clearTimeout(fullSyncTimer);
+      fullSyncTimer = setTimeout(() => handlePassiveRealtimeEvent(msg), 1500);
+    }
+    let extrasTimer = null;
+    function debouncedExtras() {
+      clearTimeout(extrasTimer);
+      extrasTimer = setTimeout(async () => {
+        await loadExtrasFromCloud();
+        await loadHomeworkFromCloud();
+        scheduleLiveRender();
+      }, 1200);
+    }
+
+    async function setupRealtimeSubscription() {
+      if (realtimeChannel && supaClient?.removeChannel) {
+        supaClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      if (!supaClient || typeof supaClient.channel !== "function") return;
+      try {
+        const { data } = await supaClient.auth.getSession();
+        if (data?.session?.access_token) supaClient.realtime?.setAuth?.(data.session.access_token);
+      } catch (_) { /* yoksay */ }
+
+      realtimeChannel = supaClient
+        .channel("lgs-yks-live-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "daily_logs" }, payload => {
+          applyRealtimeLog(payload);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "homework_status" }, () => debouncedExtras())
+        .on("postgres_changes", { event: "*", schema: "public", table: "book_homeworks" }, () => debouncedExtras())
+        .on("postgres_changes", { event: "*", schema: "public", table: "help_requests" }, () => debouncedExtras())
+        .on("postgres_changes", { event: "*", schema: "public", table: "assignment_submissions" }, () => debouncedExtras())
+        .on("postgres_changes", { event: "*", schema: "public", table: "exam_results" }, () => {
+          debouncedFullSync("Yeni deneme kaydı algılandı.");
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "student_coaching" }, () => {
+          debouncedFullSync("Koçluk notu / geri bildirimi güncellendi.");
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "password_requests" }, () => {
+          if (currentUser?.superAdmin) {
+            loadPasswordRequests();
+            showNotice("Yeni bir şifre talebi geldi.");
+          }
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => debouncedComm())
+        .on("postgres_changes", { event: "*", schema: "public", table: "curriculum_progress" }, () => debouncedP4())
+        .on("postgres_changes", { event: "*", schema: "public", table: "practice_items" }, () => debouncedP4())
+        .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, () => debouncedComm())
+        .on("postgres_changes", { event: "*", schema: "public", table: "meeting_slots" }, () => debouncedComm())
+        .subscribe();
+    }
+
+    function initSupabaseClient() {
+      applyThemeMode(state.theme || "light");
+      updateLastSyncClock("Hazır");
+      const url = (state.supabase?.url || DEFAULT_SUPABASE_URL).trim();
+      const key = (state.supabase?.anonKey || DEFAULT_SUPABASE_KEY).trim();
+      if (url && key && window.supabase?.createClient) {
+        supaClient = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+        updateDbBadge(true, "Supabase: Bağlı (Canlı)");
+        setupRealtimeSubscription();
+        return true;
+      }
+      supaClient = null;
+      updateDbBadge(false, "Supabase: Yerel Mod");
+      return false;
+    }
+
+    async function activateSupabaseConnection() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Supabase ve Telegram ayarları yalnızca Süper Admin ayarlar sekmesinden değiştirilebilir.");
+      }
+      state.supabase.url = (document.getElementById("cfgSupaUrl").value || DEFAULT_SUPABASE_URL).trim();
+      state.supabase.anonKey = (document.getElementById("cfgSupaKey").value || DEFAULT_SUPABASE_KEY).trim();
+      state.telegram.teacherChatId = document.getElementById("cfgChatId").value.trim();
+      saveState();
+
+      if (!initSupabaseClient()) {
+        return showNotice("Ayarlar yerel olarak kaydedildi.");
+      }
+      await syncFromSupabase(true, "Sınav tarihleri ve Supabase bağlantısı kaydedildi.");
+    }
+
+    function downloadFullSystemBackupJson() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Tam sistem yedeği alma yetkisi Süper Admin'e aittir.");
+      }
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        todayTr: todayStr(0),
+        state
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `LGS_YKS_Sistem_Yedegi_${todayStr(0)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showNotice("Tam sistem yedeği (.json) indirildi.");
+    }
+
+    // =========================================================
+    // ÇEVRİMDIŞI ÇALIŞMA: GÖNDERİM KUYRUĞU (OUTBOX)
+    // İnternet yokken buluta yazılamayan kayıtlar bu cihazda sıraya alınır,
+    // bağlantı gelince otomatik gönderilir. Aynı kayıt için yalnızca son hâl tutulur.
+    // =========================================================
+    const OUTBOX_KEY = STORAGE_KEY + "_outbox";
+    let outboxFlushing = false;
+
+    function loadOutbox() {
+      try { const v = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+      catch (_) { return []; }
+    }
+    function saveOutbox(list) {
+      try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (err) { console.error("outbox save", err); }
+      renderNetStatus();
+    }
+
+    function isNetworkError(err) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+      const msg = String(err?.message || err || "");
+      return /failed to fetch|networkerror|load failed|fetch failed|network request failed|internet/i.test(msg);
+    }
+
+    /** item: { k: benzersiz anahtar, type, ... } — aynı anahtar varsa birleştirir. */
+    function queueCloudWrite(item) {
+      const list = loadOutbox();
+      const i = list.findIndex(x => x.k === item.k);
+      if (i >= 0) {
+        if (item.type === "coach") {
+          item.groups = Array.from(new Set([...(list[i].groups || []), ...(item.groups || [])]));
+        }
+        if (item.type === "examDel" && list[i].type === "exam") { list.splice(i, 1); saveOutbox(list); return; }
+        list[i] = { ...item, at: Date.now() };
+      } else {
+        list.push({ ...item, at: Date.now() });
+      }
+      saveOutbox(list);
+    }
+
+    async function flushOutbox() {
+      if (outboxFlushing || !supaClient || navigator.onLine === false) return;
+      let list = loadOutbox();
+      if (!list.length) return;
+      outboxFlushing = true;
+      let sent = 0;
+      try {
+        for (const item of list.slice()) {
+          let ok = false;
+          try {
+            if (item.type === "log") ok = await upsertLogToCloud(item.student, item.date, item.counts, item.bookTitle, item.bookPages, true);
+            else if (item.type === "exam") ok = await upsertExamToCloud(item.exam, true);
+            else if (item.type === "examDel") ok = await deleteExamFromCloud(item.id, true);
+            else if (item.type === "photos") ok = await uploadPendingPhotos(item.studentId);
+            else if (item.type === "coach") {
+              const stu = state.students.find(s => s.id === item.studentId || s.username === item.username);
+              ok = stu ? await upsertCoachingToCloud(stu, item.groups || ["studentGrowth"], true) : true;
+            } else ok = true;
+          } catch (err) {
+            ok = false;
+            if (isNetworkError(err)) break;
+          }
+          if (ok) {
+            sent++;
+            list = loadOutbox().filter(x => !(x.k === item.k && x.at === item.at));
+            saveOutbox(list);
+          } else if (navigator.onLine === false) {
+            break;
+          }
+        }
+      } finally {
+        outboxFlushing = false;
+        renderNetStatus();
+      }
+      if (sent) {
+        updateLastSyncClock("Bekleyenler Gönderildi");
+        showNotice(`İnternet geldi: bekleyen ${sent} kayıt buluta gönderildi.`);
+      }
+    }
+
+    function renderNetStatus() {
+      const badge = document.getElementById("netStatusBadge");
+      const bar = document.getElementById("offlineBar");
+      const pending = loadOutbox().length;
+      const offline = navigator.onLine === false;
+      if (badge) {
+        badge.classList.toggle("hidden", !offline && !pending);
+        badge.classList.toggle("net-badge-off", offline);
+        badge.classList.toggle("net-badge-pending", !offline && pending > 0);
+        badge.textContent = offline
+          ? `📴 Çevrimdışı${pending ? ` • ${pending} bekleyen` : ""}`
+          : `⏳ ${pending} kayıt gönderiliyor`;
+      }
+      if (bar) {
+        bar.classList.toggle("hidden", !offline || !currentUser);
+        bar.textContent = pending
+          ? `📴 İnternet yok. ${pending} kayıt bu cihazda güvende; bağlantı gelince otomatik gönderilecek.`
+          : "📴 İnternet yok. Girişlerin bu cihazda saklanır, bağlantı gelince otomatik gönderilir.";
+      }
+    }
+
+    window.addEventListener("online", () => {
+      if (supaClient) updateDbBadge(true);
+      renderNetStatus();
+      flushOutbox();
+    });
+    window.addEventListener("offline", () => {
+      if (supaClient) updateDbBadge(false, "Supabase: Çevrimdışı");
+      renderNetStatus();
+    });
+    setInterval(() => { if (loadOutbox().length) flushOutbox(); }, 60000);
+
+    // Çevrimdışıyken çekilen yanlış fotoğraflarını bağlantı gelince depoya yükler.
+    async function uploadPendingPhotos(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu || !useCloudPhotos()) return true;
+      let changed = false;
+      for (const m of (stu.mistakeReviews || [])) {
+        if (!m.photoData) continue;
+        const blob = await (await fetch(m.photoData)).blob();
+        const path = `${stu.username || stu.studentNo}/${m.id}_${Date.now()}.jpg`;
+        const { error } = await supaClient.storage.from(MISTAKE_PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) { if (isNetworkError(error)) return false; console.error("photo upload", error); continue; }
+        m.photoPath = path;
+        delete m.photoData;
+        changed = true;
+      }
+      if (changed) {
+        saveState();
+        await upsertCoachingToCloud(stu, ["studentGrowth"]);
+      }
+      return true;
+    }
+
+    // =========================================================
+    // OTURUMU HATIRLAMA (uygulama her açılışta şifre istemez)
+    // =========================================================
+    function hasStoredSupabaseSession() {
+      try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch (_) { return false; }
+    }
+
+    const REMEMBER_KEY = "lgs_yks_last_login_v1";
+    function readRememberedLogin() {
+      try { const v = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null"); return v && v.username ? v : null; } catch (_) { return null; }
+    }
+    function rememberLogin() {
+      if (!currentUser) return;
+      const linked = currentUser.role === "parent" ? state.students.find(s => s.id === currentUser.linkedStudentId) : null;
+      const rec = { role: currentUser.role, username: linked ? linked.username : currentUser.username, mode: authState.active ? "cloud" : "local", at: Date.now() };
+      if (!rec.username) return;
+      try { localStorage.setItem(REMEMBER_KEY, JSON.stringify(rec)); } catch (_) { /* depolama kapalı olabilir */ }
+      if (rec.mode === "cloud") { state.lastSecureLogin = { role: rec.role, username: rec.username }; saveState(); }
+    }
+    function forgetLogin() {
+      try { localStorage.removeItem(REMEMBER_KEY); } catch (_) { /* yoksay */ }
+      state.lastSecureLogin = null;
+      saveState();
+    }
+
+    /** Hatırlanan kullanıcıdan oturum nesnesini kurar (öğretmen / öğrenci / veli). */
+    function userFromRemembered(last) {
+      if (last.role === "teacher") {
+        const tch = state.teachers.find(t => t.username === last.username);
+        return tch ? { role: "teacher", ...tch } : null;
+      }
+      const stu = state.students.find(s => s.username === last.username);
+      if (!stu) return null;
+      if (last.role === "parent") {
+        return {
+          role: "parent", linkedStudentId: stu.id, linkedStudentNo: stu.studentNo,
+          name: `${stu.name} Velisi`, branch: stu.branch,
+          track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu)
+        };
+      }
+      state.activeStudentTab = state.activeStudentTab || "stu_entry";
+      return { role: "student", ...stu, track: inferStudentTrack(stu), fieldType: inferStudentFieldType(stu) };
+    }
+
+    async function resumeSecureSession() {
+      if (currentUser) return false;
+      const last = readRememberedLogin() || (state.lastSecureLogin ? { ...state.lastSecureLogin, mode: "cloud" } : null);
+      if (!last || !last.username) return false;
+
+      // Yerel (bulutsuz) mod: yalnızca bu cihazdaki kayıtla devam et
+      if (last.mode === "local" || !supaClient?.auth) {
+        const u = userFromRemembered(last);
+        if (!u) { forgetLogin(); return false; }
+        currentUser = u;
+        await afterLogin(true);
+        showNotice("Tekrar hoş geldiniz! Oturumunuz hatırlandı.");
+        return true;
+      }
+
+      // Bulut: Supabase oturumu cihazda saklanır ve süresi dolunca kendiliğinden yenilenir
+      let session = null;
+      try { ({ data: { session } } = await supaClient.auth.getSession()); } catch (_) { /* ağ sorunu olabilir */ }
+      if (!session && hasStoredSupabaseSession() && navigator.onLine !== false) {
+        try { const r = await supaClient.auth.refreshSession(); session = r?.data?.session || null; } catch (_) { /* ağ sorunu */ }
+      }
+      if (!session && !hasStoredSupabaseSession()) {
+        // Oturum gerçekten sona ermiş (ör. şifre değişti ya da başka yerden çıkış yapıldı)
+        forgetLogin();
+        return false;
+      }
+      const offlineLike = !session; // jeton duruyor ama şu an doğrulanamadı → son eşitlenen verilerle aç
+      authState.active = true;
+      authState.available = true;
+      authState.checked = true;
+      if (!offlineLike && navigator.onLine !== false) {
+        try { await syncFromSupabase(false); } catch (err) { console.error(err); }
+      }
+      if (currentUser) return true;
+      const u = userFromRemembered(last);
+      if (!u) return false;
+      currentUser = u;
+      await afterLogin(true);
+      renderNetStatus();
+      showNotice(offlineLike || navigator.onLine === false
+        ? "Bağlantı yok: son eşitlenen veriler gösteriliyor. İnternet gelince kendiliğinden güncellenir."
+        : "Tekrar hoş geldiniz! Oturumunuz hatırlandı.");
+      return true;
+    }
+
+    // Uygulama arka plandan dönünce oturumu tazele (telefon / tablet)
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible" || !currentUser || !authState.active || !supaClient?.auth) return;
+      try {
+        const { data } = await supaClient.auth.getSession();
+        if (data?.session?.access_token) supaClient.realtime?.setAuth?.(data.session.access_token);
+      } catch (_) { /* yoksay */ }
+    });
+
+    // =========================================================
+    // TELEFONA KURULUM (PWA)
+    // =========================================================
+    let deferredInstallPrompt = null;
+    function isStandaloneApp() {
+      return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+    function isIosSafari() {
+      const ua = navigator.userAgent || "";
+      return /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+    function renderInstallHint() {
+      const hint = document.getElementById("installHint");
+      const btn = document.getElementById("installAppBtn");
+      if (isStandaloneApp()) { hint?.classList.add("hidden"); btn?.classList.add("hidden"); return; }
+      btn?.classList.toggle("hidden", !deferredInstallPrompt);
+      if (!hint) return;
+      if (deferredInstallPrompt) {
+        hint.innerHTML = `<div class="install-hint"><img src="icons/icon-192.png" alt="" onerror="this.remove()" /><div><strong>📲 Telefonuna uygulama olarak ekle</strong><div style="font-size:0.82rem; margin-top:2px;">Ana ekrandan tek dokunuşla açılır, internet yokken de kayıt girebilirsin.</div><button type="button" class="primary" style="margin-top:8px;" onclick="installApp()">Uygulamayı Yükle</button></div></div>`;
+        hint.classList.remove("hidden");
+      } else if (isIosSafari()) {
+        hint.innerHTML = `<div class="install-hint"><img src="icons/apple-touch-icon.png" alt="" onerror="this.remove()" /><div><strong>📲 iPhone / iPad'e uygulama olarak ekle</strong><div style="font-size:0.82rem; margin-top:2px;">Safari'de alttaki <strong>Paylaş</strong> (kare ve yukarı ok) düğmesine dokun › <strong>Ana Ekrana Ekle</strong> › <strong>Ekle</strong>.</div></div></div>`;
+        hint.classList.remove("hidden");
+      } else {
+        hint.classList.add("hidden");
+      }
+    }
+    async function installApp() {
+      if (!deferredInstallPrompt) return renderInstallHint();
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch (_) { /* yoksay */ }
+      deferredInstallPrompt = null;
+      renderInstallHint();
+    }
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      renderInstallHint();
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      renderInstallHint();
+      showNotice("Uygulama ana ekrana eklendi.");
+    });
+    function registerServiceWorker() {
+      if (!("serviceWorker" in navigator)) return;
+      if (!/^https:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+      if (window.self !== window.top) return; // gömülü önizlemelerde kurma
+      navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker kurulamadı:", err?.message || err));
+    }
+
+    async function syncFromSupabase(showAlert = false, customNotice = "") {
+      if (!supaClient) {
+        if (showAlert) alert("Supabase istemcisi başlatılamadı; yerel veriler gösteriliyor.");
+        renderDashboard();
+        return;
+      }
+      document.getElementById("syncProgressBar")?.classList.remove("hidden");
+      if (navigator.onLine !== false && loadOutbox().length) {
+        try { await flushOutbox(); } catch (err) { console.error(err); }
+      }
+      try {
+        const [brRes, profRes, coachRes, logRes, exRes] = await Promise.all([
+          supaClient.from("branches").select("name").order("name"),
+          supaClient.from("profiles").select("*"),
+          supaClient.from("student_coaching").select("*"),
+          supaClient.from("daily_logs").select("*").order("log_date", { ascending: false }),
+          supaClient.from("exam_results").select("*").order("exam_date", { ascending: false })
+        ]);
+
+        if (brRes.error || profRes.error || logRes.error || exRes.error) {
+          throw new Error((brRes.error || profRes.error || logRes.error || exRes.error).message);
+        }
+
+        updateDbBadge(true, "Supabase: Bağlı (Canlı)");
+        updateLastSyncClock("Bulut Eşitlendi");
+        await loadExamDatesFromCloud();
+        await loadExtrasFromCloud();
+        await loadHomeworkFromCloud();
+
+        if (brRes.data?.length) {
+          state.branches = Array.from(new Set([...state.branches, ...brRes.data.map(b => b.name)]));
+        }
+
+        if (profRes.data?.length && authState.active) {
+          // Güvenli modda kişi listesi tamamen buluttaki (yetkili olunan) profillerden gelir.
+          const cloudNames = new Set(profRes.data.map(p => p.username));
+          state.students = state.students.filter(s => cloudNames.has(s.username));
+          state.teachers = state.teachers.filter(t => cloudNames.has(t.username));
+        }
+
+        if (profRes.data?.length) {
+          profRes.data.forEach(p => {
+            if (p.role === "teacher") {
+              const existingT = state.teachers.find(t => t.username === p.username);
+              if (existingT) {
+                existingT.name = p.full_name || existingT.name;
+                existingT.superAdmin = authState.active ? Boolean(p.is_super_admin) : Boolean(p.is_super_admin || existingT.superAdmin);
+                existingT.hasAuth = Boolean(p.auth_id);
+                existingT.subjects = Array.isArray(p.subjects) ? p.subjects : (existingT.subjects || []);
+                existingT.teachBranches = Array.isArray(p.teach_branches) ? p.teach_branches : (existingT.teachBranches || []);
+                if (authState.active) existingT.password = null;
+              } else {
+                state.teachers.push({
+                  id: p.id || ("t_" + p.username),
+                  username: p.username,
+                  password: authState.active ? null : "123",
+                  name: p.full_name || p.username,
+                  superAdmin: Boolean(p.is_super_admin),
+                  hasAuth: Boolean(p.auth_id),
+                  subjects: Array.isArray(p.subjects) ? p.subjects : [],
+                  teachBranches: Array.isArray(p.teach_branches) ? p.teach_branches : []
+                });
+              }
+            } else if (p.role === "student") {
+              const existingS = state.students.find(s => s.username === p.username);
+              const inferredTrack = p.track || inferStudentTrack({ branch: p.branch, grade: p.grade });
+              const inferredField = p.field_type || inferStudentFieldType({ track: inferredTrack, branch: p.branch });
+              if (existingS) {
+                existingS.studentNo = p.student_no || existingS.studentNo;
+                existingS.name = p.full_name || existingS.name;
+                existingS.branch = p.branch || existingS.branch;
+                existingS.track = inferredTrack;
+                existingS.grade = p.grade || existingS.grade || null;
+                existingS.fieldType = inferredField;
+                existingS.mentorUsername = p.mentor_username || existingS.mentorUsername;
+                existingS.hasAuth = Boolean(p.auth_id);
+                if (authState.active) existingS.password = null;
+              } else {
+                state.students.push({
+                  id: p.id || ("s_" + p.username),
+                  track: inferredTrack,
+                  grade: p.grade || null,
+                  fieldType: inferredField,
+                  studentNo: p.student_no || "",
+                  username: p.username,
+                  password: authState.active ? null : "123",
+                  hasAuth: Boolean(p.auth_id),
+                  name: p.full_name || p.username,
+                  branch: p.branch || "8-A",
+                  mentorUsername: p.mentor_username || "yakup",
+                  specialNote: "",
+                  actionTask: "",
+                  actionDueDate: "",
+                  actionCompleted: false,
+                  actionCompletedAt: "",
+                  noteReadAt: "",
+                  studentFeedback: "",
+                  parentNoteToStudent: "",
+                  parentNoteToStudentAt: "",
+                  parentNoteToTeacher: "",
+                  parentNoteToTeacherAt: "",
+                  parentNotesHistory: [],
+                  targetGoalLabel: "",
+                  targetNet: 0,
+                  habitContract: "Günlük düzenli tekrar",
+                  habitDays: [false, false, false, false, false, false, false],
+                  focusMinutesToday: 0,
+                  weeklyCheckin: { best: "", hard: "", updatedAt: "" },
+                  mistakeReviews: [],
+                  coachingMeetings: [],
+                  noteUpdatedAt: "",
+                  noteAuthor: ""
+                });
+              }
+            }
+          });
+        }
+
+        if (coachRes.data?.length) {
+          coachRes.data.forEach(c => {
+            const stu = state.students.find(s => s.username === c.student_username);
+            if (stu) {
+              stu.specialNote = c.special_note || "";
+              stu.actionTask = c.action_task || "";
+              stu.actionDueDate = c.action_due_date || "";
+              stu.actionCompleted = Boolean(c.action_completed);
+              stu.noteUpdatedAt = c.note_updated_at || "";
+              stu.noteAuthor = c.note_author || "";
+
+              // Yeni sütunlar: yalnızca bulutta değer varsa (null değilse) yereli günceller.
+              // Böylece SQL eklenmeden önce bu tarayıcıda yazılmış notlar silinmez.
+              const take = (col, setter) => {
+                if (Object.prototype.hasOwnProperty.call(c, col) && c[col] !== null && c[col] !== undefined) setter(c[col]);
+              };
+              take("action_completed_at", v => { stu.actionCompletedAt = v; });
+              take("note_read_at", v => { stu.noteReadAt = v; });
+              take("student_feedback", v => { stu.studentFeedback = v; });
+              take("parent_note_to_student", v => { stu.parentNoteToStudent = v; });
+              take("parent_note_to_student_at", v => { stu.parentNoteToStudentAt = v; });
+              take("parent_note_to_teacher", v => { stu.parentNoteToTeacher = v; });
+              take("parent_note_to_teacher_at", v => { stu.parentNoteToTeacherAt = v; });
+              take("parent_notes_history", v => { if (Array.isArray(v)) stu.parentNotesHistory = v; });
+              take("parent_note_read_at", v => { stu.parentNoteReadAt = v; });
+              take("parent_note_reaction", v => { stu.parentNoteReaction = v; });
+              take("parent_note_reaction_at", v => { stu.parentNoteReactionAt = v; });
+              take("target_goal_label", v => { stu.targetGoalLabel = v; });
+              take("target_net", v => { stu.targetNet = Number(v) || 0; });
+              take("habit_contract", v => { stu.habitContract = v; });
+              take("habit_days", v => { if (Array.isArray(v) && v.length === 7) stu.habitDays = v.map(Boolean); });
+              take("weekly_checkin", v => { if (v && typeof v === "object") stu.weeklyCheckin = { best: "", hard: "", updatedAt: "", ...v }; });
+              take("mistake_reviews", v => { if (Array.isArray(v)) stu.mistakeReviews = v.map(m => ({ reason: "Konu Eksikliği", ...m })); });
+              take("focus_minutes_today", v => { stu.focusMinutesToday = Number(v) || 0; });
+              take("focus_date", v => { stu.focusDate = v; });
+              take("coaching_meetings", v => { if (Array.isArray(v)) stu.coachingMeetings = v; });
+              take("weekly_plan", v => { if (v && Array.isArray(v.items)) stu.weeklyPlan = v; });
+              take("exam_reflections", v => { if (v && typeof v === "object" && !Array.isArray(v)) stu.examReflections = v; });
+            }
+          });
+          if (coachRes.data[0]) {
+            knownCoachingColumns = Object.keys(coachRes.data[0]);
+            coachingExtraColumnsMissing = ALL_EXTRA_COACHING_COLUMNS.some(c => !knownCoachingColumns.includes(c));
+          }
+          renderCoachingSyncStatus();
+        }
+
+        if (logRes.data) {
+          state.logs = logRes.data.map(r => {
+            const stu = state.students.find(s => s.username === r.student_username);
+            return {
+              studentId: stu ? stu.id : r.student_username,
+              track: stu ? inferStudentTrack(stu) : inferStudentTrack({ branch: r.branch }),
+              studentNo: stu?.studentNo || "",
+              username: r.student_username,
+              studentName: r.student_name,
+              branch: r.branch,
+              date: r.log_date,
+              bookTitle: r.book_title || "",
+              bookPages: r.book_pages || 0,
+              counts: r.counts || {}
+            };
+          });
+        }
+        if (exRes.data) {
+          state.exams = exRes.data.map(e => {
+            const stu = state.students.find(s => s.username === e.student_username);
+            const track = stu ? inferStudentTrack(stu) : inferStudentTrack({ branch: e.branch });
+            return {
+              id: e.id,
+              studentId: stu ? stu.id : e.student_username,
+              track,
+              fieldType: stu ? inferStudentFieldType(stu) : (track === "YKS" ? "SAY" : "LGS"),
+              examType: e.exam_type || (isYksFam(track) ? "TYT" : "LGS"),
+              studentNo: stu?.studentNo || "",
+              username: e.student_username,
+              studentName: e.student_name || stu?.name || e.student_username,
+              branch: e.branch || stu?.branch || "8-A",
+              name: e.exam_name,
+              date: e.exam_date,
+              errorTag: e.error_tag || "Genel Değerlendirme",
+              topicNote: e.topic_note || "",
+              subjects: e.subject_details || {},
+              correct: e.correct_count,
+              wrong: e.wrong_count,
+              net: Number(e.net_total),
+              score: Number(e.estimated_score)
+            };
+          });
+        }
+
+        saveState();
+        populateTeacherSelectors();
+        if (currentUser?.role === "student") {
+          loadStudentTodayForm();
+          loadStudentCoachTab();
+        } else if (currentUser?.role === "teacher") {
+          loadTeacherDateEditor();
+        }
+        renderDashboard();
+        if (customNotice) showNotice(customNotice);
+        else if (showAlert) showNotice("Supabase veritabanı ile senkronizasyon tamamlandı.");
+      } catch (err) {
+        console.error(err);
+        updateDbBadge(false, "Supabase: Bağlantı Hatası");
+        if (showAlert) alert("Supabase senkronizasyonunda hata oluştu: " + (err.message || ""));
+      } finally {
+        document.getElementById("syncProgressBar")?.classList.add("hidden");
+      }
+    }
+
+    async function upsertLogToCloud(student, dateStr, counts, bookTitle, bookPages, fromOutbox = false) {
+      if (!supaClient) return true;
+      const queue = () => {
+        if (!fromOutbox) queueCloudWrite({
+          k: `log:${student.username}:${dateStr}`, type: "log", date: dateStr, counts, bookTitle, bookPages,
+          student: { username: student.username, name: student.name, branch: student.branch }
+        });
+        return false;
+      };
+      if (navigator.onLine === false) return queue();
+      let error;
+      try {
+       ({ error } = await supaClient.from("daily_logs").upsert({
+        student_username: student.username,
+        student_name: student.name,
+        branch: student.branch,
+        log_date: dateStr,
+        book_title: bookTitle,
+        book_pages: bookPages,
+        counts,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "student_username,log_date" }));
+      } catch (err) { error = err; }
+      if (error) {
+        console.error("daily_logs upsert error:", error);
+        if (isNetworkError(error)) return queue();
+        return fromOutbox; // kalıcı hata: kuyrukta sonsuza dek bekletme
+      }
+      updateLastSyncClock("Buluta Yazıldı");
+      return true;
+    }
+
+    async function upsertExamToCloud(examObj, fromOutbox = false) {
+      if (!supaClient) return true;
+      const queue = () => { if (!fromOutbox) queueCloudWrite({ k: `exam:${examObj.id}`, type: "exam", exam: examObj }); return false; };
+      if (navigator.onLine === false) return queue();
+      let error;
+      try {
+       ({ error } = await supaClient.from("exam_results").upsert({
+        id: examObj.id,
+        student_username: examObj.username,
+        student_name: examObj.studentName,
+        branch: examObj.branch,
+        exam_name: examObj.name,
+        exam_date: examObj.date,
+        error_tag: examObj.errorTag || "Genel Değerlendirme",
+        topic_note: examObj.topicNote || "",
+        subject_details: examObj.subjects || {},
+        correct_count: examObj.correct,
+        wrong_count: examObj.wrong,
+        net_total: examObj.net,
+        estimated_score: examObj.score
+      }, { onConflict: "student_username,exam_name,exam_date" }));
+      } catch (err) { error = err; }
+      if (error) {
+        console.error("exam_results upsert error:", error);
+        if (isNetworkError(error)) return queue();
+        return fromOutbox;
+      }
+      updateLastSyncClock("Buluta Yazıldı");
+      return true;
+    }
+
+    async function deleteExamFromCloud(examId, fromOutbox = false) {
+      if (!supaClient) return true;
+      const queue = () => { if (!fromOutbox) queueCloudWrite({ k: `exam:${examId}`, type: "examDel", id: examId }); return false; };
+      if (navigator.onLine === false) return queue();
+      let error;
+      try { ({ error } = await supaClient.from("exam_results").delete().eq("id", examId)); } catch (err) { error = err; }
+      if (error) {
+        console.error("exam_results delete error:", error);
+        if (isNetworkError(error)) return queue();
+        return fromOutbox;
+      }
+      return true;
+    }
+
+    /*
+     * student_coaching tablosu alan grupları.
+     * Her işlem yalnızca KENDİ alanlarını buluta yazar; böylece örneğin öğrencinin
+     * "okudum" işareti, velinin az önce gönderdiği notun üzerine eski veri yazmaz.
+     *   teacher       → öğretmen notu & haftalık görev
+     *   studentAction → öğrencinin görev tamamlama, okundu, geri bildirim
+     *   parentNotes   → velinin öğrenciye / öğretmene notları + geçmiş
+     *   parentReaction→ öğrencinin veli notunu okuması & tepkisi
+     *   studentGrowth → hedef net, alışkanlık sözü, öz-değerlendirme, yanlış tekrar listesi, odak süresi
+     *   meetings      → öğretmenin görüşme & aksiyon defteri
+     */
+    const LEGACY_COACHING_COLUMNS = ["student_username", "special_note", "action_task", "action_due_date", "action_completed", "note_updated_at", "note_author", "updated_at"];
+    let coachingExtraColumnsMissing = false;
+    let knownCoachingColumns = null; // Buluttan okunan satırdaki gerçek sütunlar (eksik sütun durumunda yedek)
+    const ALL_EXTRA_COACHING_COLUMNS = [
+      "action_completed_at", "note_read_at", "student_feedback",
+      "parent_note_to_student", "parent_note_to_student_at", "parent_note_to_teacher", "parent_note_to_teacher_at",
+      "parent_notes_history", "parent_note_read_at", "parent_note_reaction", "parent_note_reaction_at",
+      "target_goal_label", "target_net", "habit_contract", "habit_days", "weekly_checkin",
+      "mistake_reviews", "focus_minutes_today", "focus_date", "coaching_meetings",
+      "weekly_plan", "exam_reflections"
+    ];
+
+    function buildCoachingPayload(stu, groups) {
+      const p = { student_username: stu.username, updated_at: new Date().toISOString() };
+      if (groups.includes("teacher")) {
+        Object.assign(p, {
+          special_note: stu.specialNote || "",
+          action_task: stu.actionTask || "",
+          action_due_date: stu.actionDueDate || "",
+          action_completed: Boolean(stu.actionCompleted),
+          action_completed_at: stu.actionCompletedAt || "",
+          note_updated_at: stu.noteUpdatedAt || "",
+          note_author: stu.noteAuthor || ""
+        });
+      }
+      if (groups.includes("studentAction")) {
+        Object.assign(p, {
+          action_completed: Boolean(stu.actionCompleted),
+          action_completed_at: stu.actionCompletedAt || "",
+          note_read_at: stu.noteReadAt || "",
+          student_feedback: stu.studentFeedback || ""
+        });
+      }
+      if (groups.includes("parentNotes")) {
+        Object.assign(p, {
+          parent_note_to_student: stu.parentNoteToStudent || "",
+          parent_note_to_student_at: stu.parentNoteToStudentAt || "",
+          parent_note_to_teacher: stu.parentNoteToTeacher || "",
+          parent_note_to_teacher_at: stu.parentNoteToTeacherAt || "",
+          parent_notes_history: Array.isArray(stu.parentNotesHistory) ? stu.parentNotesHistory.slice(0, 20) : [],
+          parent_note_read_at: stu.parentNoteReadAt || "",
+          parent_note_reaction: stu.parentNoteReaction || "",
+          parent_note_reaction_at: stu.parentNoteReactionAt || ""
+        });
+      }
+      if (groups.includes("studentGrowth")) {
+        Object.assign(p, {
+          target_goal_label: stu.targetGoalLabel || "",
+          target_net: Number(stu.targetNet) || 0,
+          habit_contract: stu.habitContract || "",
+          habit_days: Array.isArray(stu.habitDays) ? stu.habitDays.map(Boolean) : [false, false, false, false, false, false, false],
+          weekly_checkin: stu.weeklyCheckin || { best: "", hard: "", updatedAt: "" },
+          mistake_reviews: Array.isArray(stu.mistakeReviews) ? stu.mistakeReviews.map(({ photoData, ...rest }) => rest) : [],
+          focus_minutes_today: getFocusMinutesToday(stu),
+          focus_date: stu.focusDate || ""
+        });
+      }
+      if (groups.includes("reflections")) {
+        Object.assign(p, { exam_reflections: stu.examReflections && typeof stu.examReflections === "object" ? stu.examReflections : {} });
+      }
+      if (groups.includes("plan")) {
+        Object.assign(p, { weekly_plan: stu.weeklyPlan && Array.isArray(stu.weeklyPlan.items) ? stu.weeklyPlan : { items: [] } });
+      }
+      if (groups.includes("meetings")) {
+        Object.assign(p, {
+          coaching_meetings: Array.isArray(stu.coachingMeetings) ? stu.coachingMeetings.slice(0, 50) : []
+        });
+      }
+      if (groups.includes("parentReaction")) {
+        Object.assign(p, {
+          parent_note_read_at: stu.parentNoteReadAt || "",
+          parent_note_reaction: stu.parentNoteReaction || "",
+          parent_note_reaction_at: stu.parentNoteReactionAt || ""
+        });
+      }
+      return p;
+    }
+
+    async function upsertCoachingToCloud(stu, groups = ["teacher"], fromOutbox = false) {
+      if (!supaClient || !stu) return true;
+      const queue = () => {
+        if (!fromOutbox) queueCloudWrite({ k: `coach:${stu.username}`, type: "coach", studentId: stu.id, username: stu.username, groups });
+        renderCoachingSyncStatus();
+        return false;
+      };
+      if (navigator.onLine === false) return queue();
+      const payload = buildCoachingPayload(stu, groups);
+      let error;
+      try {
+        ({ error } = await supaClient.from("student_coaching").upsert(payload, { onConflict: "student_username" }));
+      } catch (err) { error = err; }
+      if (error && isNetworkError(error)) return queue();
+
+      // Yeni sütunlar henüz eklenmediyse: eski sütunlarla tekrar dene ve yöneticiyi uyar.
+      const isMissingColumn = error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""));
+      if (isMissingColumn) {
+        coachingExtraColumnsMissing = true;
+        const allowed = new Set([...LEGACY_COACHING_COLUMNS, ...(knownCoachingColumns || [])]);
+        const legacy = {};
+        Object.keys(payload).forEach(k => { if (allowed.has(k)) legacy[k] = payload[k]; });
+        if (Object.keys(legacy).length > 2) {
+          ({ error } = await supaClient.from("student_coaching").upsert(legacy, { onConflict: "student_username" }));
+        } else {
+          error = null;
+        }
+        if (currentUser?.role === "teacher" && currentUser.superAdmin) {
+          showNotice("Supabase'deki student_coaching tablosunda bazı yeni sütunlar eksik. Ayarlar › Süper Admin bölümündeki güncel SQL'i çalıştırın.");
+        }
+      }
+      // Satır ilk kez oluşturuluyorsa ve tabloda zorunlu (NOT NULL) öğretmen alanları varsa: onlarla birlikte tekrar dene.
+      if (error && error.code === "23502") {
+        const full = { ...buildCoachingPayload(stu, ["teacher"]), ...payload };
+        if (coachingExtraColumnsMissing) Object.keys(full).forEach(k => { if (!LEGACY_COACHING_COLUMNS.includes(k) && !(knownCoachingColumns || []).includes(k)) delete full[k]; });
+        ({ error } = await supaClient.from("student_coaching").upsert(full, { onConflict: "student_username" }));
+      }
+      if (error) console.error("student_coaching upsert error:", error);
+      else updateLastSyncClock("Buluta Yazıldı");
+      renderCoachingSyncStatus();
+      return error ? fromOutbox : true;
+    }
+
+    function renderCoachingSyncStatus() {
+      const el = document.getElementById("coachingSyncStatus");
+      if (!el) return;
+      if (!supaClient) {
+        el.innerHTML = `<span class="pill pill-amber">Yerel mod</span> Supabase bağlı değil; notlar yalnızca bu tarayıcıda tutuluyor.`;
+      } else if (coachingExtraColumnsMissing) {
+        const missing = knownCoachingColumns ? ALL_EXTRA_COACHING_COLUMNS.filter(c => !knownCoachingColumns.includes(c)) : [];
+        el.innerHTML = `<span class="pill pill-red">Sütunlar eksik</span> Bazı veriler buluta yazılamıyor${missing.length ? ` (${missing.length} sütun eksik: ${escapeHtml(missing.slice(0, 4).join(", "))}${missing.length > 4 ? "…" : ""})` : ""}. Aşağıdaki güncel SQL'i Supabase'de bir kez çalıştırın.`;
+      } else {
+        el.innerHTML = `<span class="pill pill-green">Hazır</span> Öğretmen notları, veli notları, okundu bilgisi, tepkiler, hedef net, tekrar listesi, alışkanlık sözü, odak süresi ve görüşme defteri Supabase ile eşitleniyor.`;
+      }
+    }
+
+    const COACHING_MIGRATION_SQL = `-- LGS & YKS Takip: veli notları, öğrenci etkileşimleri, hedef/tekrar/alışkanlık verileri
+-- ve öğretmen görüşme defterini buluta taşır.
+-- Supabase > SQL Editor'de bir kez çalıştırın. Tekrar çalıştırmak zararsızdır.
+alter table public.student_coaching
+  add column if not exists action_completed_at      text,
+  add column if not exists note_read_at             text,
+  add column if not exists student_feedback         text,
+  add column if not exists parent_note_to_student    text,
+  add column if not exists parent_note_to_student_at text,
+  add column if not exists parent_note_to_teacher    text,
+  add column if not exists parent_note_to_teacher_at text,
+  add column if not exists parent_notes_history      jsonb,
+  add column if not exists parent_note_read_at       text,
+  add column if not exists parent_note_reaction      text,
+  add column if not exists parent_note_reaction_at   text,
+  -- Öğrencinin hedef, alışkanlık, tekrar ve odak verileri
+  add column if not exists target_goal_label        text,
+  add column if not exists target_net               numeric,
+  add column if not exists habit_contract           text,
+  add column if not exists habit_days               jsonb,
+  add column if not exists weekly_checkin           jsonb,
+  add column if not exists mistake_reviews          jsonb,
+  add column if not exists focus_minutes_today      integer,
+  add column if not exists focus_date               text,
+  -- Öğretmenin görüşme & aksiyon defteri
+  add column if not exists coaching_meetings        jsonb,
+  -- Haftalık plan & deneme sonrası öz-analiz
+  add column if not exists weekly_plan              jsonb,
+  add column if not exists exam_reflections         jsonb;
+
+-- Sütun listesini PostgREST önbelleğine hemen tanıt:
+notify pgrst, 'reload schema';`;
+
+    function copyCoachingMigrationSql() {
+      copyTextWithFeedback(COACHING_MIGRATION_SQL, "Supabase SQL komutu panoya kopyalandı");
+    }
+
+    /** Bu tarayıcıdaki tüm koçluk / veli notu verilerini tek seferde buluta yazar */
+    async function pushAllCoachingToCloud() {
+      if (!currentUser || currentUser.role !== "teacher" || !currentUser.superAdmin) {
+        return alert("Bu işlem yalnızca Süper Admin tarafından yapılabilir.");
+      }
+      if (!supaClient) return alert("Supabase bağlantısı yok.");
+      if (!confirm(`Bu tarayıcıdaki ${state.students.length} öğrencinin koçluk notları, veli notları, öğrenci geri bildirimleri, hedef/tekrar/alışkanlık verileri ve görüşme defteri buluta yazılacak. Buluttaki aynı alanların üzerine yazılır. Devam edilsin mi?`)) return;
+      document.getElementById("syncProgressBar")?.classList.remove("hidden");
+      for (const stu of state.students) {
+        await upsertCoachingToCloud(stu, ["teacher", "studentAction", "parentNotes", "studentGrowth", "meetings", "plan", "reflections"]);
+      }
+      document.getElementById("syncProgressBar")?.classList.add("hidden");
+      showNotice(coachingExtraColumnsMissing
+        ? "Yalnızca tabloda bulunan sütunlar aktarıldı; tamamı için önce güncel SQL'i çalıştırın."
+        : `${state.students.length} öğrencinin tüm koçluk, veli ve gelişim verileri buluta aktarıldı.`);
+    }
+
+    // =========================================================
+    // GÜVENLİ GİRİŞ (Supabase Auth) & HESAP YÖNETİMİ
+    // ---------------------------------------------------------
+    // Supabase'de "supabase_guvenlik_kurulum.sql" çalıştırıldıysa giriş
+    // Supabase Auth ile yapılır; şifreler tarayıcıda değil sunucuda doğrulanır
+    // ve her kullanıcı yalnızca yetkili olduğu verileri görür (RLS).
+    // Kurulum yapılmadıysa eski yerel giriş çalışmaya devam eder.
+    // =========================================================
+    const authState = { checked: false, available: false, active: false, lastError: "" };
+
+    /** Sunucuda resolve_login() kurulu mu? (kurulum yapıldı mı) */
+    async function detectAuthAvailability() {
+      authState.checked = true;
+      if (!supaClient?.rpc) {
+        authState.available = false;
+        return false;
+      }
+      try {
+        const { error } = await supaClient.rpc("resolve_login", { p_key: "__kontrol__", p_role: "student" });
+        authState.available = !error;
+        authState.lastError = error ? (error.message || "") : "";
+        if (!error && !state.authEnforced) {
+          state.authEnforced = true;
+          saveState();
+        }
+      } catch (err) {
+        authState.available = false;
+        authState.lastError = err?.message || "";
+      }
+      renderSecurityStatus();
+      return authState.available;
+    }
+
+    /** Bu girişte güvenli (Auth) mod mu kullanılacak? */
+    async function useSecureAuth() {
+      if (!authState.available) await detectAuthAvailability();
+      if (authState.available) return true;
+      if (state.authEnforced) {
+        throw new Error("Güvenli giriş sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.");
+      }
+      return false;
+    }
+
+    function setLoginBusy(busy) {
+      document.querySelectorAll("#loginSection button").forEach(b => { b.disabled = busy; });
+      document.getElementById("loginSection")?.classList.toggle("is-busy", busy);
+    }
+
+    /**
+     * Supabase Auth ile giriş. roleKey: "student" (öğrenci & veli) | "teacher".
+     * Başarılıysa buluttaki verileri çeker ve kullanıcının profilini döndürür.
+     */
+    async function authLogin(roleKey, key, password) {
+      const genericErr = roleKey === "teacher"
+        ? "Kullanıcı adı veya şifre hatalı."
+        : "Öğrenci numarası veya şifre hatalı.";
+      const { data: email, error } = await supaClient.rpc("resolve_login", { p_key: key, p_role: roleKey });
+      if (error) throw new Error("Giriş servisine ulaşılamadı. Lütfen tekrar deneyin.");
+      if (!email) throw new Error(genericErr);
+
+      const { data, error: signErr } = await supaClient.auth.signInWithPassword({ email, password });
+      if (signErr || !data?.user) throw new Error(genericErr);
+
+      const { data: prof } = await supaClient.from("profiles").select("*").eq("auth_id", data.user.id).maybeSingle();
+      if (!prof || prof.role !== roleKey) {
+        await supaClient.auth.signOut();
+        throw new Error("Bu hesap bu giriş türü için yetkili değil.");
+      }
+      authState.active = true;
+      if (prof.role === "teacher" && prof.is_super_admin) {
+        await offerLocalDataMigration(prof.username);
+      }
+      await syncFromSupabase(false);
+      return prof;
+    }
+
+    /**
+     * İlk güvenli Süper Admin girişinde: bu cihazda olup bulutta olmayan öğrenci, öğretmen,
+     * günlük kayıt, deneme ve koçluk verilerini buluta aktarmayı teklif eder.
+     * (Güvenli moddan önce bulut erişimi kapalıydı; tüm veriler tarayıcıda tutuluyordu.)
+     */
+    async function offerLocalDataMigration(myUsername) {
+      if (state.localMigrationDone) return;
+      const { data: cloudProfiles, error } = await supaClient.from("profiles").select("username");
+      if (error) return;
+      const cloudSet = new Set((cloudProfiles || []).map(p => p.username));
+      const stuOnly = state.students.filter(s => s.username && !cloudSet.has(s.username));
+      const tchOnly = state.teachers.filter(t => t.username && t.username !== myUsername && !cloudSet.has(t.username));
+      const names = new Set(stuOnly.map(s => s.username));
+      const logs = state.logs.filter(l => names.has(l.username));
+      const exams = state.exams.filter(e => names.has(e.username));
+      if (!stuOnly.length && !tchOnly.length) {
+        state.localMigrationDone = true;
+        saveState();
+        return;
+      }
+
+      // Her durumda önce bu cihaza otomatik yedek
+      try { localStorage.setItem(`${STORAGE_KEY}_yedek_${todayStr(0)}`, JSON.stringify(state)); } catch (_) { /* yoksay */ }
+
+      const sample = stuOnly.slice(0, 5).map(s => s.name).join(", ");
+      const ok = confirm(
+        `Bu cihazda bulutta olmayan veriler bulundu:\n\n` +
+        `• ${stuOnly.length} öğrenci (${sample}${stuOnly.length > 5 ? "…" : ""})\n` +
+        `• ${tchOnly.length} öğretmen\n• ${logs.length} günlük soru kaydı\n• ${exams.length} deneme\n\n` +
+        `Bunlar buluta aktarılsın mı?\n\n` +
+        `Not: Bunlar uygulamanın örnek/deneme verileriyse "İptal"e basın. Her iki durumda da bu cihaza otomatik yedek alındı.`
+      );
+      if (!ok) {
+        state.localMigrationDone = true;
+        saveState();
+        return;
+      }
+
+      document.getElementById("syncProgressBar")?.classList.remove("hidden");
+      const fail = [];
+      const run = async (label, promise) => {
+        const { error: e } = await promise;
+        if (e) fail.push(`${label}: ${e.message}`);
+      };
+      try {
+        await run("Şubeler", supaClient.from("branches").upsert(state.branches.map(name => ({ name })), { onConflict: "name" }));
+        if (tchOnly.length) {
+          await run("Öğretmenler", supaClient.from("profiles").upsert(tchOnly.map(t => ({
+            username: t.username, role: "teacher", full_name: t.name, is_super_admin: false
+          })), { onConflict: "username" }));
+        }
+        await run("Öğrenciler", supaClient.from("profiles").upsert(stuOnly.map(s => ({
+          username: s.username,
+          role: "student",
+          full_name: s.name,
+          student_no: s.studentNo || "",
+          branch: s.branch || "8-A",
+          track: inferStudentTrack(s),
+          field_type: inferStudentFieldType(s),
+          mentor_username: s.mentorUsername || myUsername,
+          is_super_admin: false
+        })), { onConflict: "username" }));
+        for (let i = 0; i < logs.length; i += 200) {
+          await run("Günlük kayıtlar", supaClient.from("daily_logs").upsert(logs.slice(i, i + 200).map(l => ({
+            student_username: l.username, student_name: l.studentName, branch: l.branch, log_date: l.date,
+            book_title: l.bookTitle || "", book_pages: Number(l.bookPages) || 0, counts: l.counts || {},
+            updated_at: new Date().toISOString()
+          })), { onConflict: "student_username,log_date" }));
+        }
+        for (let i = 0; i < exams.length; i += 200) {
+          await run("Denemeler", supaClient.from("exam_results").upsert(exams.slice(i, i + 200).map(e => ({
+            id: String(e.id), student_username: e.username, student_name: e.studentName, branch: e.branch,
+            exam_name: e.name, exam_date: e.date, error_tag: e.errorTag || "Genel Değerlendirme",
+            topic_note: e.topicNote || "", subject_details: e.subjects || {}, correct_count: e.correct,
+            wrong_count: e.wrong, net_total: e.net, estimated_score: e.score
+          })), { onConflict: "student_username,exam_name,exam_date" }));
+        }
+        await run("Koçluk notları", supaClient.from("student_coaching").upsert(
+          stuOnly.map(s => buildCoachingPayload(s, ["teacher", "studentAction", "parentNotes", "studentGrowth", "meetings", "plan", "reflections"])),
+          { onConflict: "student_username" }
+        ));
+      } finally {
+        document.getElementById("syncProgressBar")?.classList.add("hidden");
+      }
+      if (fail.length) {
+        alert("Aktarımın bir kısmı tamamlanamadı (yerel yedek duruyor):\n\n" + fail.join("\n"));
+      } else {
+        state.localMigrationDone = true;
+        saveState();
+        showNotice(`${stuOnly.length} öğrenci, ${logs.length} günlük kayıt ve ${exams.length} deneme buluta aktarıldı. Şimdi Ayarlar › Süper Admin › "Hesabı Olmayanlara Hesap Aç" ile giriş bilgilerini oluşturun.`);
+      }
+    }
+
+    /** Çıkışta: oturumu kapat ve bu cihazdaki bulut verisi önbelleğini temizle */
+    async function endSecureSession() {
+      if (!authState.active) return;
+      authState.active = false;
+      state.students = [];
+      state.teachers = [];
+      state.logs = [];
+      state.exams = [];
+      if (state.telegram) state.telegram.history = [];
+      saveState();
+      try { await supaClient?.auth?.signOut(); } catch (_) { /* yoksay */ }
+    }
+
+    /** admin-users Edge Function çağrısı (öğretmen / Süper Admin) */
+    async function callAdminUsers(action, payload = {}) {
+      if (!supaClient?.functions) throw new Error("Supabase bağlantısı yok.");
+      const { data, error } = await supaClient.functions.invoke("admin-users", { body: { action, ...payload } });
+      if (error) {
+        let msg = error.message || "İşlem başarısız.";
+        try {
+          const ctx = await error.context?.json?.();
+          if (ctx?.error) msg = ctx.error;
+        } catch (_) { /* yoksay */ }
+        if (/Failed to send|not found|404/i.test(msg)) msg = "admin-users Edge Function bulunamadı. Kurulum adımlarını kontrol edin.";
+        throw new Error(msg);
+      }
+      if (data?.error) throw new Error(data.error);
+      return data || {};
+    }
+
+    // ----- Giriş bilgileri penceresi (şifreler yalnızca bir kez gösterilir) -----
+    let lastCredentials = [];
+
+    function showCredentialsModal(list, title = "🔑 Giriş Bilgileri") {
+      lastCredentials = Array.isArray(list) ? list : [];
+      if (!lastCredentials.length) return;
+      document.getElementById("credentialsTitle").textContent = title;
+      document.getElementById("credentialsTableBox").innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Ad Soyad</th><th>Rol</th><th>Kullanıcı Adı (Öğretmen)</th><th>Öğrenci No (Giriş)</th><th>Geçici Şifre</th></tr></thead>
+            <tbody>
+              ${lastCredentials.map(c => `
+                <tr>
+                  <td><strong>${escapeHtml(c.full_name || c.username)}</strong></td>
+                  <td>${c.role === "teacher" ? "Öğretmen" : "Öğrenci / Veli"}</td>
+                  <td>${c.role === "teacher" ? `<code>${escapeHtml(c.username)}</code>` : '<span class="muted">—</span>'}</td>
+                  <td>${c.role === "teacher" ? "-" : `<code>${escapeHtml(c.student_no || c.username)}</code>`}</td>
+                  <td><code style="font-size:0.95rem;">${escapeHtml(c.password)}</code></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      document.getElementById("credentialsModal").classList.remove("hidden");
+    }
+
+    function closeCredentialsModal() {
+      document.getElementById("credentialsModal")?.classList.add("hidden");
+    }
+
+    function credentialsAsText() {
+      return lastCredentials.map(c =>
+        c.role === "teacher"
+          ? `${c.full_name || c.username} — Öğretmen girişi — Kullanıcı adı: ${c.username} — Şifre: ${c.password}`
+          : `${c.full_name || c.username} — Öğrenci/Veli girişi — Öğrenci No: ${c.student_no || c.username} — Şifre: ${c.password}`
+      ).join("\n");
+    }
+
+    function copyCredentials() {
+      copyTextWithFeedback(credentialsAsText(), "Giriş bilgileri panoya kopyalandı");
+    }
+
+    function downloadCredentialsExcel(...a) { return withXLSX(() => downloadCredentialsExcel__x(...a)); }
+    function downloadCredentialsExcel__x() {
+      if (!window.XLSX) return alert("Excel kütüphanesi yüklenemedi; 'Kopyala' düğmesini kullanın.");
+      const rows = lastCredentials.map(c => ({
+        "Ad Soyad": c.full_name || c.username,
+        "Rol": c.role === "teacher" ? "Öğretmen" : "Öğrenci / Veli",
+        "Giriş Bilgisi": c.role === "teacher" ? `Kullanıcı adı: ${c.username}` : `Öğrenci No: ${c.student_no || c.username}`,
+        "Geçici Şifre": c.password,
+        "Not": c.role === "teacher" ? "Öğretmen girişi" : "Öğrenci ve veli aynı bilgilerle girer"
+      }));
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      applyAutoColumnWidths(ws, rows);
+      XLSX.utils.book_append_sheet(wb, ws, "Giris_Bilgileri");
+      XLSX.writeFile(wb, `Giris_Bilgileri_${todayStr(0)}.xlsx`);
+    }
+
+    /** Toplu/tekli öğrenci kaydından sonra: yeni öğrencilere hesap aç, diğerlerini buluta yaz */
+    async function finalizeStudentAccounts(processed, newOnes) {
+      if (!authState.active) {
+        await persistStudentsToCloud(processed);
+        return;
+      }
+      const newSet = new Set(newOnes.map(s => s.username));
+      await persistStudentsToCloud(processed.filter(s => !newSet.has(s.username)));
+      const creds = [];
+      const failed = [];
+      document.getElementById("syncProgressBar")?.classList.remove("hidden");
+      for (const s of newOnes) {
+        try {
+          const res = await callAdminUsers("create_user", {
+            role: "student",
+            username: s.username,
+            full_name: s.name,
+            student_no: s.studentNo,
+            branch: s.branch,
+            track: s.track,
+            field_type: s.fieldType,
+            grade: Number(s.grade) || gradeFromBranch(s.branch) || null,
+            mentor_username: s.mentorUsername
+          });
+          (res.credentials || []).forEach(c => creds.push(c));
+          s.hasAuth = true;
+        } catch (err) {
+          failed.push(`${s.name}: ${err.message}`);
+        }
+      }
+      document.getElementById("syncProgressBar")?.classList.add("hidden");
+      saveState();
+      if (creds.length) showCredentialsModal(creds, `🔑 ${creds.length} yeni hesap oluşturuldu`);
+      if (failed.length) alert("Bazı hesaplar oluşturulamadı:\n\n" + failed.join("\n"));
+    }
+
+    /** Süper Admin: hesabı olmayan tüm profillere hesap aç */
+    async function provisionMissingAccounts() {
+      if (!authState.active || !currentUser?.superAdmin) {
+        return alert("Bu işlem için Süper Admin olarak güvenli girişle oturum açmalısınız.");
+      }
+      if (!confirm("Hesabı olmayan tüm öğrenci ve öğretmenler için geçici şifreli hesap oluşturulacak. Devam edilsin mi?")) return;
+      try {
+        document.getElementById("syncProgressBar")?.classList.remove("hidden");
+        const res = await callAdminUsers("provision_missing");
+        await syncFromSupabase(false);
+        if (res.credentials?.length) showCredentialsModal(res.credentials, `🔑 ${res.credentials.length} hesap oluşturuldu`);
+        else showNotice("Hesabı eksik kullanıcı yok; herkesin hesabı hazır.");
+        if (res.failures?.length) alert("Oluşturulamayanlar:\n\n" + res.failures.map(f => `${f.username}: ${f.error}`).join("\n"));
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        document.getElementById("syncProgressBar")?.classList.add("hidden");
+      }
+    }
+
+    function renderSecurityStatus() {
+      const el = document.getElementById("securityStatusBox");
+      if (!el) return;
+      const missing = state.students.filter(s => !s.hasAuth).length + state.teachers.filter(t => !t.hasAuth).length;
+      if (authState.active) {
+        el.innerHTML = `<span class="pill pill-green">Güvenli giriş aktif</span> Şifreler Supabase Auth ile doğrulanıyor; veriler satır düzeyi güvenlikle (RLS) korunuyor.` +
+          (missing ? ` <span class="pill pill-amber">${missing} kullanıcının hesabı yok</span>` : "");
+      } else if (authState.available) {
+        el.innerHTML = `<span class="pill pill-blue">Kurulum tamam</span> Güvenli giriş hazır. Hesapları yönetmek için çıkış yapıp yeniden giriş yapın.`;
+      } else {
+        el.innerHTML = `<span class="pill pill-amber">Kurulum bekleniyor</span> Şu an eski yerel şifre kontrolü kullanılıyor; şifreler ve veriler korunmuyor. Aşağıdaki adımları tamamlayın.`;
+      }
+    }
+
+    // =========================================================
+    // ŞİFRE TALEBİ: öğrenci / veli → Süper Admin
+    // =========================================================
+    let passwordRequests = [];
+
+    function openPasswordRequest(requester) {
+      const no = requester === "Veli"
+        ? document.getElementById("parStudentNo")?.value.trim()
+        : document.getElementById("stuUsername")?.value.trim();
+      document.getElementById("pwReqStudentNo").value = /^\d+$/.test(no || "") ? no : "";
+      document.getElementById("pwReqRequester").value = requester === "Veli" ? "Veli" : "Öğrenci";
+      document.getElementById("pwReqNote").value = "";
+      ["studentLoginForm", "parentLoginForm", "teacherLoginForm"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
+      document.querySelector("#loginSection .login-tabs")?.classList.add("hidden");
+      document.getElementById("passwordRequestForm").classList.remove("hidden");
+      document.getElementById("pwReqStudentNo").focus();
+    }
+
+    function closePasswordRequest() {
+      document.getElementById("passwordRequestForm").classList.add("hidden");
+      document.querySelector("#loginSection .login-tabs")?.classList.remove("hidden");
+      const requester = document.getElementById("pwReqRequester").value;
+      switchLoginTab(requester === "Veli" ? "parent" : "student");
+    }
+
+    async function submitPasswordRequest() {
+      const no = document.getElementById("pwReqStudentNo").value.trim();
+      const requester = document.getElementById("pwReqRequester").value;
+      const note = document.getElementById("pwReqNote").value.trim();
+      if (!/^\d+$/.test(no)) return alert("Lütfen yalnızca rakamlardan oluşan öğrenci numarasını girin.");
+      if (!supaClient?.rpc) {
+        return alert("Şu an sunucuya bağlanılamıyor. Lütfen öğretmeninizden veya Süper Admin'den yüz yüze yeni şifre isteyin.");
+      }
+      try {
+        setLoginBusy(true);
+        const { error } = await supaClient.rpc("request_password_reset", { p_student_no: no, p_requester: requester, p_note: note });
+        if (error) throw error;
+        closePasswordRequest();
+        showNotice("Talebiniz Süper Admin'e iletildi. Yeni şifreniz okulda size veya velinize iletilecek.");
+      } catch (_) {
+        alert("Talep gönderilemedi. Lütfen öğretmeninizden veya Süper Admin'den yüz yüze yeni şifre isteyin.");
+      } finally {
+        setLoginBusy(false);
+      }
+    }
+
+    async function loadPasswordRequests() {
+      if (!authState.active || !currentUser?.superAdmin || !supaClient) return;
+      const { data, error } = await supaClient
+        .from("password_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(60);
+      if (error) { console.error("password_requests:", error); return; }
+      passwordRequests = data || [];
+      renderPasswordRequests();
+    }
+
+    function renderPasswordRequests() {
+      const pending = passwordRequests.filter(r => r.status === "pending");
+      const badge = document.getElementById("pwReqBadge");
+      if (badge) {
+        badge.textContent = pending.length;
+        badge.classList.toggle("hidden", !pending.length);
+      }
+      const alertBox = document.getElementById("passwordRequestsAlert");
+      if (alertBox) {
+        alertBox.classList.toggle("hidden", !pending.length);
+        alertBox.innerHTML = pending.length
+          ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+               <span><strong>🔑 ${pending.length} bekleyen şifre talebi var:</strong> ${pending.slice(0, 4).map(r => `${escapeHtml(r.student_name || r.student_no)} (${escapeHtml(r.requester)})`).join(", ")}${pending.length > 4 ? "…" : ""}</span>
+               <button type="button" class="primary" onclick="goToPasswordRequests()">Talepleri Gör</button>
+             </div>`
+          : "";
+      }
+      const list = document.getElementById("passwordRequestsList");
+      if (!list) return;
+      if (!passwordRequests.length) {
+        list.innerHTML = emptyStateHtml("🔑", "Şifre talebi yok", "Öğrenci veya veli giriş ekranındaki \"Şifremi unuttum\" bağlantısıyla talep gönderdiğinde burada görünür.");
+        return;
+      }
+      const fmt = iso => iso ? new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
+      const statusPill = st => st === "pending" ? '<span class="pill pill-amber">Bekliyor</span>'
+        : (st === "done" ? '<span class="pill pill-green">Şifre verildi</span>' : '<span class="pill pill-red">Reddedildi</span>');
+      list.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tarih</th><th>Öğrenci</th><th>No</th><th>Talep Eden</th><th>Not</th><th>Durum</th><th>İşlem</th></tr></thead>
+            <tbody>
+              ${passwordRequests.map(r => `
+                <tr>
+                  <td>${escapeHtml(fmt(r.created_at))}</td>
+                  <td><strong>${escapeHtml(r.student_name || "-")}</strong></td>
+                  <td>${escapeHtml(r.student_no)}</td>
+                  <td>${escapeHtml(r.requester)}</td>
+                  <td>${escapeHtml(r.note || "-")}</td>
+                  <td>${statusPill(r.status)}${r.handled_by ? `<div style="font-size:0.75rem; color:var(--muted);">${escapeHtml(r.handled_by)} • ${escapeHtml(fmt(r.handled_at))}</div>` : ""}</td>
+                  <td style="white-space:nowrap;">${r.status === "pending" ? `
+                    <button type="button" class="success" style="padding:5px 10px; min-height:30px;" onclick="handlePasswordRequest(${Number(r.id)}, true)">Yeni Şifre Oluştur</button>
+                    <button type="button" style="padding:5px 10px; min-height:30px;" onclick="handlePasswordRequest(${Number(r.id)}, false)">Reddet</button>` : "-"}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function goToPasswordRequests() {
+      switchSectionTab("admin");
+      const panel = document.getElementById("passwordRequestsPanel");
+      if (panel) {
+        panel.open = true;
+        setTimeout(() => panel.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      }
+    }
+
+    async function handlePasswordRequest(id, approve) {
+      const req = passwordRequests.find(r => Number(r.id) === Number(id));
+      if (!req) return;
+      const stu = state.students.find(s => s.username === req.student_username);
+      try {
+        if (approve) {
+          if (!stu) return alert("Bu talebe ait öğrenci kaydı bulunamadı.");
+          if (!confirm(`${stu.name} (No: ${stu.studentNo}) için yeni geçici şifre oluşturulsun mu? Eski şifre geçersiz olur.`)) return;
+          const res = await callAdminUsers("reset_password", { username: stu.username });
+          stu.hasAuth = true;
+          saveState();
+          showCredentialsModal(res.credentials, `🔑 ${stu.name} için yeni şifre (${req.requester} talebi)`);
+        } else if (!confirm("Bu talep reddedilsin mi?")) {
+          return;
+        }
+        const { error } = await supaClient.from("password_requests").update({
+          status: approve ? "done" : "rejected",
+          handled_at: new Date().toISOString(),
+          handled_by: currentUser.name
+        }).eq("id", id);
+        if (error) throw error;
+        await loadPasswordRequests();
+        renderSuperAdminLists();
+      } catch (err) {
+        alert(err.message || "İşlem tamamlanamadı.");
+      }
+    }
+
+    // =========================================================
+    // TELEGRAM OTOMATİK BİLDİRİMLERİ
+    // ---------------------------------------------------------
+    // Veli / öğrenci / öğretmen "Telegram'a bağlan" ile katılır;
+    // her akşam sunucu (Supabase) kendisi mesaj gönderir.
+    // =========================================================
+    const tgState = { settings: null, links: [], pendingLink: {} };
+
+    async function loadTelegramState() {
+      if (!authState.active || !supaClient) { renderTelegramBoxes(); return; }
+      try {
+        const [{ data: s }, { data: links }] = await Promise.all([
+          supaClient.from("telegram_settings").select("*").eq("id", 1).maybeSingle(),
+          supaClient.from("telegram_links").select("*").eq("active", true)
+        ]);
+        tgState.settings = s || null;
+        tgState.links = links || [];
+      } catch (err) {
+        console.error("telegram state:", err);
+      }
+      renderTelegramBoxes();
+    }
+
+    /** Bu oturumun Telegram bağlantıları (veli/öğrenci: öğrenci hesabı; öğretmen: kendisi) */
+    function myTelegramLinks(role) {
+      const me = currentUser?.role === "teacher" ? currentUser.username
+        : (currentUser?.role === "parent" ? getLinkedStudentForParent()?.username : currentUser?.username);
+      return tgState.links.filter(l => l.username === me && l.role === role && l.active && !isPushChatId(l.chat_id));
+    }
+
+    async function connectTelegram(role) {
+      if (!authState.active) return alert("Telegram bildirimleri güvenli giriş (Supabase) ile çalışır.");
+      if (!tgState.settings?.bot_username) {
+        return alert("Telegram botu henüz kurulmadı. Süper Admin'in Rapor & Telegram sekmesinden botu kurması gerekiyor.");
+      }
+      const { data: code, error } = await supaClient.rpc("create_telegram_link_code", { p_role: role });
+      if (error || !code) return alert("Bağlantı kodu oluşturulamadı: " + (error?.message || ""));
+      tgState.pendingLink[role] = `https://t.me/${tgState.settings.bot_username}?start=${code}`;
+      renderTelegramBoxes();
+    }
+
+    async function disconnectTelegram(role) {
+      const links = myTelegramLinks(role);
+      if (!links.length) return;
+      if (!confirm("Bu hesabın Telegram bildirimleri kapatılsın mı?")) return;
+      for (const l of links) {
+        await supaClient.from("telegram_links").update({ active: false })
+          .eq("chat_id", l.chat_id).eq("username", l.username).eq("role", l.role);
+      }
+      await loadTelegramState();
+      showNotice("Telegram bildirimleri kapatıldı.");
+    }
+
+    function telegramConnectBoxHtml(role, labels) {
+      if (!authState.active) {
+        return `<small class="muted">Telegram bildirimleri, sistem güvenli girişe (Supabase) geçtiğinde kullanılabilir.</small>`;
+      }
+      const links = myTelegramLinks(role);
+      const lastH = Number(tgState.settings?.send_hour ?? 22);
+      const hour = role === "student"
+        ? `${String((lastH + 23) % 24).padStart(2, "0")}:00 ve ${String(lastH).padStart(2, "0")}`
+        : String(lastH).padStart(2, "0");
+      const pending = tgState.pendingLink[role];
+      if (links.length) {
+        return `
+          <div class="ws-line good"><span class="ws-ico">✅</span><span>${escapeHtml(labels.connected)} <strong>Her akşam ${hour}:00</strong> kontrol edilir.
+            <br/><small class="muted">Bağlı sohbet: ${links.map(l => escapeHtml(l.chat_name || "Telegram")).join(", ")} • Telegram'da <code>/durum</code> yazarak anlık durumu görebilirsiniz.</small></span></div>
+          <div class="row-actions">
+            <button type="button" class="link-btn" onclick="connectTelegram('${role}')">+ Başka bir telefon ekle</button>
+            <button type="button" onclick="disconnectTelegram('${role}')">🔕 Bildirimleri kapat</button>
+          </div>
+          ${pending ? telegramPendingHtml(pending, role) : ""}`;
+      }
+      return `
+        <p style="margin:0 0 10px; font-size:0.9rem;">${escapeHtml(labels.pitch)} <strong>Her akşam ${hour}:00</strong>.</p>
+        ${pending ? telegramPendingHtml(pending, role) : `<button type="button" class="primary" onclick="connectTelegram('${role}')">📲 Telegram'a Bağlan</button>`}`;
+    }
+
+    function telegramPendingHtml(url, role) {
+      return `
+        <div class="sub-panel">
+          <strong>Son adım:</strong> Aşağıdaki düğmeyle Telegram'ı açın ve botta <strong>BAŞLAT / START</strong>'a basın.
+          <div class="row-actions">
+            <a class="tg-open-btn" href="${escapeHtml(url)}" target="_blank" rel="noopener">✈️ Telegram'da Aç</a>
+            <button type="button" onclick="loadTelegramState()">Bağladım, kontrol et</button>
+          </div>
+          <small class="muted" style="display:block; margin-top:6px;">Bilgisayardaysanız bağlantıyı telefonunuza gönderebilirsiniz: <code style="word-break:break-all;">${escapeHtml(url)}</code> • Bağlantı 24 saat geçerlidir.</small>
+        </div>`;
+    }
+
+    function renderTelegramBoxes() {
+      const p = document.getElementById("parentTelegramBox");
+      if (p && currentUser?.role === "parent") {
+        const stuName = getLinkedStudentForParent()?.name || "Öğrenciniz";
+        p.innerHTML = telegramConnectBoxHtml("parent", {
+          connected: `Telegram bildirimleri açık: ${stuName} kayıt girmediğinde ya da hedefin yarısının altında kaldığında size mesaj gelir.`,
+          pitch: `${stuName} o gün soru kaydı girmezse ya da hedefin yarısının altında kalırsa Telegram'dan size kısa bir mesaj gelsin.`
+        });
+      }
+      const s = document.getElementById("studentTelegramBox");
+      if (s && currentUser?.role === "student") {
+        s.innerHTML = telegramConnectBoxHtml("student", {
+          connected: "Hatırlatmalar açık: kaydını girmeyi unuttuğun günlerde Telegram'dan hatırlatma gelir.",
+          pitch: "Kaydını girmeyi unuttuğun günlerde Telegram'dan sana kısa bir hatırlatma gelsin. Bağlandıktan sonra sorularını bota yazarak da kaydedebilirsin."
+        }) + `<div class="info-box" style="margin-top:10px; margin-bottom:0;">
+            <strong>✍️ Telegram'dan hızlı kayıt</strong>
+            <div style="font-size:0.84rem; margin-top:4px;">Bota şöyle yaz: <code>${({ YKS: "tr 20 par 30 mat 40 aytmat 25 fiz 10", LISE: "mat 40 fiz 20 kim 15 edb 20 kitap 15", ORTA: "mat 30 fen 20 tr 20 sos 10 kitap 15" })[inferStudentTrack(currentUser)] || "mat 40 fen 30 tr 20 par 25 kitap 15"}</code> — bugünkü kaydına eklenir, bot hedefe ne kadar kaldığını söyler.</div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Kısaltmalar: ${({ YKS: "tr, par, mat (TYT), fen (TYT), sos (TYT), aytmat, fiz, kim, biy, edb", LISE: "mat, fiz, kim, biy, edb, par, tar, cog, fel, ing, din", ORTA: "mat, fen, tr, par, sos, din, ing" })[inferStudentTrack(currentUser)] || "mat, fen, tr, par, ink, din, ing"}, kitap • Yanlış girdiysen: <code>/duzelt mat 35</code> • Uygulamadaki sayılar bir sonraki eşitlemede güncellenir.</div>
+          </div>`;
+      }
+      const t = document.getElementById("teacherTelegramAutoBox");
+      if (t && currentUser?.role === "teacher") {
+        t.innerHTML = renderTeacherTelegramPanel();
+      }
+      try { renderPushBoxes(); } catch (e) { console.error("push", e); }
+    }
+
+    function renderTeacherTelegramPanel() {
+      if (!authState.active) {
+        return `<small class="muted">Otomatik bildirimler güvenli giriş (Supabase) aktifken çalışır.</small>`;
+      }
+      const s = tgState.settings || {};
+      const isSuper = Boolean(currentUser?.superAdmin);
+      const botReady = Boolean(s.bot_username);
+      const parents = new Set(tgState.links.filter(l => l.role === "parent").map(l => l.username)).size;
+      const studentsLinked = new Set(tgState.links.filter(l => l.role === "student").map(l => l.username)).size;
+      const teachers = tgState.links.filter(l => l.role === "teacher").length;
+      const hours = Array.from({ length: 24 }, (_, h) => h);
+      return `
+        <div class="ws-line ${botReady ? "good" : "warn"}"><span class="ws-ico">${botReady ? "🤖" : "⚙️"}</span><span>
+          ${botReady ? `Bot hazır: <strong>@${escapeHtml(s.bot_username)}</strong> • Öğrenciye ilk hatırlatma <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:00</strong>, son hatırlatma ve veli uyarısı <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:00</strong> • Öğretmen raporu <strong>${String((Number(s.send_hour ?? 22) + 23) % 24).padStart(2, "0")}:15</strong> ve <strong>${String(s.send_hour ?? 22).padStart(2, "0")}:15</strong>` : "Bot henüz kurulmadı."}
+          <br/><small class="muted">Bağlı: ${parents} öğrencinin velisi • ${studentsLinked} öğrenci • ${teachers} öğretmen sohbeti</small></span></div>
+
+        ${isSuper ? `
+        <div class="grid" style="margin-top:10px;">
+          <div>
+            <label for="tgSendHour">Son hatırlatma &amp; özet saati (TSİ) <small class="muted">— ilk hatırlatma 1 saat önce</small></label>
+            <select id="tgSendHour">${hours.map(h => `<option value="${h}" ${h === Number(s.send_hour ?? 22) ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px; justify-content:flex-end;">
+            <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgParentAlerts" ${s.parent_alerts !== false ? "checked" : ""}/> Velilere kişisel uyarı</label>
+            <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgStudentAlerts" ${s.student_alerts !== false ? "checked" : ""}/> Öğrencilere hatırlatma</label>
+            <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgReviewAlerts" ${s.review_alerts !== false ? "checked" : ""}/> Yanlış tekrar günü gelen sorular (öğrenciye)</label>
+            <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgRiskAlerts" ${s.risk_alerts !== false ? "checked" : ""}/> Anlık risk uyarıları (mentöre: 2 denemede düşüş, 3/7 gün kayıtsızlık)</label>
+            <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="tgTeacherSummary" ${s.teacher_summary !== false ? "checked" : ""}/> Öğretmenlere akşam özeti</label>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveTelegramSettings()">💾 Ayarları Kaydet</button>
+          <button type="button" onclick="telegramSetupBot()">${botReady ? "🔄 Botu Yeniden Kur" : "🤖 Botu Kur"}</button>
+          <button type="button" class="link-btn" onclick="telegramSendTest()">📨 Şimdi test özeti gönder</button>
+        </div>` : ""}
+
+        <div class="sub-panel">
+          <h4 style="margin:0 0 6px;">Kendi Telegram'ım (akşam özeti)</h4>
+          ${telegramConnectBoxHtml("teacher", {
+            connected: "Akşam özeti bu sohbete gelir.",
+            pitch: "Kayıt girmeyenler ve hedefin yarısının altında kalanlar her akşam Telegram'a özet olarak gelsin."
+          })}
+        </div>
+        ${isSuper && !botReady ? `
+        <div class="info-box help-box" style="margin-top:10px; margin-bottom:0;">
+          <strong>Botu kurmak için (bir kez, ~3 dakika):</strong>
+          <ol style="margin:6px 0 0; padding-left:20px;">
+            <li>Telegram'da <strong>@BotFather</strong>'a <code>/newbot</code> yazın, botunuza ad verin; size bir anahtar (token) verir.</li>
+            <li>Supabase › <strong>Integrations › Vault</strong> › <em>Add new secret</em>: ad <code>telegram_bot_token</code>, değer: bu token.</li>
+            <li>Buradaki <strong>"🤖 Botu Kur"</strong> düğmesine basın.</li>
+          </ol>
+        </div>` : ""}`;
+    }
+
+    async function saveTelegramSettings() {
+      if (!currentUser?.superAdmin) return;
+      const payload = {
+        send_hour: Number(document.getElementById("tgSendHour")?.value ?? 22),
+        parent_alerts: Boolean(document.getElementById("tgParentAlerts")?.checked),
+        student_alerts: Boolean(document.getElementById("tgStudentAlerts")?.checked),
+        review_alerts: Boolean(document.getElementById("tgReviewAlerts")?.checked),
+        risk_alerts: Boolean(document.getElementById("tgRiskAlerts")?.checked),
+        teacher_summary: Boolean(document.getElementById("tgTeacherSummary")?.checked),
+        lgs_goal: Math.max(1, Number(state.dailyTarget) || 80),
+        yks_goal: Math.max(1, Number(state.yksDailyTarget) || 150),
+        orta_goal: Math.max(1, Number(state.ortaDailyTarget) || 50),
+        lise_goal: Math.max(1, Number(state.liseDailyTarget) || 100)
+      };
+      const { error } = await supaClient.from("telegram_settings").update(payload).eq("id", 1);
+      if (error) return alert("Kaydedilemedi: " + error.message);
+      await loadTelegramState();
+      showNotice(`Telegram ayarları kaydedildi. İlk hatırlatma ${String((payload.send_hour + 23) % 24).padStart(2, "0")}:00'te, son hatırlatma ve özetler ${String(payload.send_hour).padStart(2, "0")}:00'te gönderilecek.`);
+    }
+
+    async function telegramSetupBot() {
+      try {
+        const { data, error } = await supaClient.functions.invoke("telegram-webhook", { body: { action: "setup" } });
+        let msg = error?.message;
+        if (error) {
+          try { const ctx = await error.context?.json?.(); if (ctx?.error) msg = ctx.error; } catch (_) { /* yoksay */ }
+          throw new Error(msg || "Bot kurulamadı.");
+        }
+        if (data?.error) throw new Error(data.error);
+        await loadTelegramState();
+        showNotice(`Bot kuruldu: @${data.bot_username}. Şimdi "Telegram'a Bağlan" ile kendi sohbetinizi ekleyin.`);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function telegramSendTest() {
+      const { data, error } = await supaClient.rpc("telegram_send_test_summary");
+      if (error) return alert("Test gönderilemedi: " + error.message);
+      showNotice(`Test: ${data}`);
+    }
+
+    /** Günlük hedefler değişince sunucudaki uyarı eşiklerini de güncelle */
+    async function syncTelegramGoals() {
+      if (!authState.active || !currentUser?.superAdmin || !supaClient) return;
+      await supaClient.from("telegram_settings").update({
+        lgs_goal: Math.max(1, Number(state.dailyTarget) || 80),
+        yks_goal: Math.max(1, Number(state.yksDailyTarget) || 150),
+        orta_goal: Math.max(1, Number(state.ortaDailyTarget) || 50),
+        lise_goal: Math.max(1, Number(state.liseDailyTarget) || 100)
+      }).eq("id", 1);
+    }
+
+    // =========================================================
+    // BİLDİRİM & GİRİŞ / ÇIKIŞ
+    // =========================================================
+    let noticeTimer = null;
+    function hideNotice() {
+      document.getElementById("liveNotice")?.classList.add("hidden");
+    }
+    function showNotice(msg) {
+      const box = document.getElementById("liveNotice");
+      if (!box) return;
+      box.innerHTML = `<div style="flex:1;"><strong>✓ Bilgi:</strong> ${escapeHtml(msg)}</div><button type="button" class="toast-close" onclick="hideNotice()" aria-label="Kapat">×</button>`;
+      box.classList.remove("hidden");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(hideNotice, 6000);
+    }
+
+    function switchLoginTab(mode) {
+      const btns = document.querySelectorAll("#loginSection .tab-btn");
+      btns[0].classList.toggle("active", mode === "student");
+      btns[1].classList.toggle("active", mode === "parent");
+      btns[2].classList.toggle("active", mode === "teacher");
+      btns.forEach(b => b.setAttribute("aria-selected", b.classList.contains("active") ? "true" : "false"));
+      document.getElementById("studentLoginForm").classList.toggle("hidden", mode !== "student");
+      document.getElementById("parentLoginForm").classList.toggle("hidden", mode !== "parent");
+      document.getElementById("teacherLoginForm").classList.toggle("hidden", mode !== "teacher");
+    }
+
+    async function loginStudent() {
+      const key = document.getElementById("stuUsername").value.trim().toLowerCase();
+      const p = document.getElementById("stuPassword").value;
+      if (!key || !p) return alert("Lütfen öğrenci numaranızı ve şifrenizi girin.");
+      let stu = null;
+      try {
+        setLoginBusy(true);
+        if (await useSecureAuth()) {
+          const prof = await authLogin("student", key, p);
+          stu = state.students.find(s => s.username === prof.username);
+        } else {
+          stu = state.students.find(s =>
+            (s.username.toLowerCase() === key || String(s.studentNo).toLowerCase() === key) &&
+            s.password === p
+          );
+        }
+      } catch (err) {
+        return alert(err.message);
+      } finally {
+        setLoginBusy(false);
+      }
+      if (!stu) return alert("Öğrenci numarası veya şifre hatalı.");
+      state.activeStudentTab = "stu_entry";
+      currentUser = {
+        role: "student",
+        ...stu,
+        track: inferStudentTrack(stu),
+        fieldType: inferStudentFieldType(stu)
+      };
+      await afterLogin(authState.active);
+
+      const freshStu = state.students.find(s => s.id === stu.id) || stu;
+      if ((freshStu.specialNote && freshStu.specialNote.trim()) || (freshStu.actionTask && freshStu.actionTask.trim())) {
+        openStudentLoginNoteModal(freshStu);
+      } else {
+        checkAndShowTop3Modal(freshStu.id);
+      }
+    }
+
+    async function loginParent() {
+      const stuNoKey = document.getElementById("parStudentNo").value.trim().toLowerCase();
+      const p = document.getElementById("parPassword").value;
+      if (!stuNoKey || !p) return alert("Lütfen öğrenci numarasını ve şifresini girin.");
+
+      let stu = null;
+      try {
+        setLoginBusy(true);
+        if (await useSecureAuth()) {
+          const prof = await authLogin("student", stuNoKey, p);
+          stu = state.students.find(s => s.username === prof.username);
+        } else {
+          stu = state.students.find(s =>
+            String(s.studentNo || "").trim().toLowerCase() === stuNoKey &&
+            s.password === p
+          );
+        }
+      } catch (err) {
+        return alert(err.message);
+      } finally {
+        setLoginBusy(false);
+      }
+      if (!stu) return alert("Öğrenci numarası veya şifre hatalı.");
+
+      currentUser = {
+        role: "parent",
+        linkedStudentId: stu.id,
+        linkedStudentNo: stu.studentNo,
+        name: `${stu.name} Velisi`,
+        branch: stu.branch,
+        track: inferStudentTrack(stu),
+        fieldType: inferStudentFieldType(stu)
+      };
+      await afterLogin(authState.active);
+    }
+
+    async function loginTeacher() {
+      const u = document.getElementById("tchUsername").value.trim().toLowerCase();
+      const p = document.getElementById("tchPassword").value;
+      if (!u || !p) return alert("Lütfen kullanıcı adı ve şifrenizi girin.");
+      let tch = null;
+      try {
+        setLoginBusy(true);
+        if (await useSecureAuth()) {
+          const prof = await authLogin("teacher", u, p);
+          tch = state.teachers.find(t => t.username === prof.username);
+        } else {
+          tch = state.teachers.find(t => t.username.toLowerCase() === u && t.password === p);
+        }
+      } catch (err) {
+        return alert(err.message);
+      } finally {
+        setLoginBusy(false);
+      }
+      if (!tch) return alert("Öğretmen/Süper Admin hesabı bulunamadı veya şifre hatalı.");
+      currentUser = { role: "teacher", ...tch };
+      await afterLogin(authState.active);
+    }
+
+    function logout() {
+      if (loadOutbox().length && !confirm("Bu cihazda henüz buluta gönderilmemiş kayıtlar var. Çıkış yaparsanız bu kayıtlar kaybolur. Yine de çıkılsın mı?")) return;
+      saveOutbox([]);
+      forgetLogin();
+      endSecureSession();
+      pauseFocusCountdown();
+      hideChartTooltip();
+      currentUser = null;
+      closeStudentDetailModal();
+      closeStudentLoginNoteModal(false);
+      closeTop3Modal();
+      renderStudentExamCountdownBanner();
+      document.getElementById("appSection").classList.add("hidden");
+      document.getElementById("loginSection").classList.remove("hidden");
+      document.getElementById("userBadge").classList.add("hidden");
+      document.getElementById("liveNotice").classList.add("hidden");
+      ["stuPassword", "parPassword", "tchPassword"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    }
+
+    // =========================================================
+    // VELİ PANELİ
+    // =========================================================
+    function getLinkedStudentForParent() {
+      if (!currentUser || currentUser.role !== "parent") return null;
+      return state.students.find(s => s.id === currentUser.linkedStudentId || String(s.studentNo) === String(currentUser.linkedStudentNo)) || null;
+    }
+
+    function applyParentQuickNote(target, text) {
+      if (target === "student") {
+        const inp = document.getElementById("parentNoteToStudentInput");
+        if (inp) inp.value = text;
+      } else {
+        const inp = document.getElementById("parentNoteToTeacherInput");
+        if (inp) inp.value = text;
+      }
+    }
+
+    async function saveParentNote(target) {
+      const stu = getLinkedStudentForParent();
+      if (!stu) return alert("Bağlı öğrenci kaydı bulunamadı.");
+
+      const inputId = target === "student" ? "parentNoteToStudentInput" : "parentNoteToTeacherInput";
+      const text = (document.getElementById(inputId)?.value || "").trim();
+      if (!text) {
+        return alert(target === "student" ? "Lütfen öğrencinize yazmak istediğiniz notu girin." : "Lütfen öğretmeninize yazmak istediğiniz notu girin.");
+      }
+
+      const ts = nowTrTimestamp();
+      stu.parentNotesHistory = stu.parentNotesHistory || [];
+      stu.parentNotesHistory.unshift({
+        id: "pn_" + Date.now(),
+        date: ts,
+        target,
+        text
+      });
+      stu.parentNotesHistory = stu.parentNotesHistory.slice(0, 20);
+
+      if (target === "student") {
+        stu.parentNoteToStudent = text;
+        stu.parentNoteToStudentAt = ts;
+        stu.parentNoteReadAt = "";
+        stu.parentNoteReaction = "";
+        document.getElementById("parentNoteToStudentInput").value = "";
+      } else {
+        stu.parentNoteToTeacher = text;
+        stu.parentNoteToTeacherAt = ts;
+        document.getElementById("parentNoteToTeacherInput").value = "";
+      }
+
+      saveState();
+      await upsertCoachingToCloud(stu, ["parentNotes"]);
+      renderParentDashboard();
+      showNotice(target === "student" ? `${stu.name} öğrencisine notunuz iletildi.` : `${stu.name} öğrencisinin öğretmenine notunuz iletildi.`);
+    }
+
+    function renderParentDashboard() {
+      const wrap = document.getElementById("parentDashboardSection");
+      if (!wrap || currentUser?.role !== "parent") {
+        wrap?.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+
+      const stu = getLinkedStudentForParent();
+      if (!stu) {
+        showNotice("Bağlı öğrenci bilgisi bulunamadı. Lütfen tekrar giriş yapın.");
+        return;
+      }
+
+      const track = inferStudentTrack(stu);
+      const fieldType = inferStudentFieldType(stu);
+      const dailyGoal = getDailyTargetForTrack(track);
+      const todayTr = todayStr(0);
+
+      const todayLog = state.logs.find(l => (l.studentId === stu.id || l.username === stu.username) && l.date === todayTr);
+      const todayQ = todayLog ? sumCounts(todayLog.counts) : 0;
+
+      const weekLogs = getLogsInRange(6, 0).filter(l => l.studentId === stu.id || l.username === stu.username);
+      const weekQ = weekLogs.reduce((sum, l) => sum + sumCounts(l.counts), 0);
+
+      const monthLogs = getLogsInRange(29, 0).filter(l => l.studentId === stu.id || l.username === stu.username);
+      const monthQ = monthLogs.reduce((sum, l) => sum + sumCounts(l.counts), 0);
+
+      const streak = computeStudentStreak(stu.id);
+      const stat = computeLastNStatsForStudents([stu], 3)[0];
+      const reward = getRewardSymbolsForStudent(stu.id);
+      const mentorObj = state.teachers.find(t => t.username === stu.mentorUsername);
+
+      const heroEl = document.getElementById("parentHeroBanner");
+      if (heroEl) {
+        heroEl.innerHTML = `
+          <div>
+            <div class="parent-hero-kicker">👨‍👩‍👧 VELİ İZLEME &amp; İLETİŞİM PANELİ</div>
+            <div class="parent-hero-name">${escapeHtml(stu.name)} ${reward.symbolsHtml}</div>
+            <div class="parent-hero-sub">
+              <strong>${escapeHtml(track)}${track === "YKS" ? " • " + escapeHtml(fieldType) : ""}</strong> • Şube: <strong>${escapeHtml(stu.branch)}</strong> • Öğrenci No: <strong>${escapeHtml(stu.studentNo || "-")}</strong> • Mentör: <strong>${escapeHtml(mentorObj?.name || stu.mentorUsername || "-")}</strong>
+            </div>
+          </div>
+          <div class="parent-observer-chip">
+            <div><span class="pill pill-blue">👁️ İzleyici Modu</span></div>
+            <div style="margin-top:4px;">Veriler salt-okunur izlenir; öğrencinize ve öğretmeninize not yazabilirsiniz.</div>
+          </div>
+        `;
+      }
+
+      document.getElementById("parentStatsGrid").innerHTML = `
+        <div class="stat-box hero"><small>Bu Hafta Çözülen (Son 7 Gün)</small><div class="stat-num">${weekQ} <span class="stat-of">/ ${dailyGoal * 7} hedef</span></div></div>
+        <div class="stat-box"><small>Bugün Çözülen</small><div class="stat-num">${todayQ}</div></div>
+        <div class="stat-box"><small>Son 30 Gün Soru</small><div class="stat-num">${monthQ}</div></div>
+        <div class="stat-box"><small>Günlük Seri</small><div class="stat-num">${streak} gün</div></div>
+        <div class="stat-box"><small>Son Deneme Net</small><div class="stat-num">${stat.lastNet !== null ? stat.lastNet.toFixed(2) : "-"}</div></div>
+        <div class="stat-box"><small>Son ${Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3)} Deneme Ort.</small><div class="stat-num">${stat.avgNet !== null ? stat.avgNet.toFixed(2) : "-"}</div></div>
+      `;
+
+      const pct = Math.min(100, Math.round((todayQ / dailyGoal) * 100));
+      document.getElementById("parentDailyGoalTitle").textContent = `Bugünkü ${track} Soru Hedefi: ${todayQ} / ${dailyGoal} Soru`;
+      document.getElementById("parentDailyGoalBadge").textContent = `%${pct}`;
+      document.getElementById("parentDailyGoalBar").style.width = `${pct}%`;
+
+      const targetGapEl = document.getElementById("parentTargetNetBanner");
+      if (targetGapEl) {
+        if (Number(stu.targetNet) > 0) {
+          const diff = stat.lastNet !== null ? (stat.lastNet - Number(stu.targetNet)).toFixed(2) : null;
+          targetGapEl.innerHTML = `🎯 <strong>Hedef:</strong> ${escapeHtml(stu.targetGoalLabel || track)} (${Number(stu.targetNet)} Net)` +
+            (diff !== null ? ` • <strong>Son Deneme Farkı:</strong> ${Number(diff) >= 0 ? "+" + diff : diff} Net` : "");
+        } else {
+          targetGapEl.innerHTML = `📌 <strong>Günlük Hedef:</strong> ${dailyGoal} soru • <strong>Bugün Kitap:</strong> ${todayLog?.bookPages ? `${todayLog.bookPages} sf (${todayLog.bookTitle || "Kitap"})` : "Henüz girilmedi"}`;
+        }
+      }
+
+      const cdStrip = document.getElementById("parentCountdownStrip");
+      if (cdStrip) {
+        const targetDate = state.examDates?.[track] || "";
+        const diffDays = diffDaysFromTodayTr(targetDate);
+        if (targetDate && diffDays !== null) {
+          cdStrip.innerHTML = `
+            <div>
+              <div class="exam-countdown-title">🗓️ ${escapeHtml(track)} SINAV GERİ SAYIMI</div>
+              <div class="exam-countdown-main">${escapeHtml(formatTurkishLongDate(targetDate))}</div>
+              <div class="exam-countdown-sub">Öğrencinizin sınav hazırlık sürecini düzenli takip ediyorsunuz.</div>
+            </div>
+            <div class="exam-countdown-pill">
+              <div class="exam-countdown-days">${diffDays > 0 ? diffDays : (diffDays === 0 ? "BUGÜN" : Math.abs(diffDays))}</div>
+              <div class="exam-countdown-days-lbl">${diffDays > 0 ? "GÜN KALDI" : (diffDays === 0 ? "SINAV GÜNÜ" : "GÜN GEÇTİ")}</div>
+            </div>
+          `;
+        } else {
+          cdStrip.innerHTML = `
+            <div>
+              <div class="exam-countdown-title">🗓️ ${escapeHtml(track)} SINAV TAKVİMİ</div>
+              <div class="exam-countdown-main">Sınav Tarihi Bekleniyor</div>
+              <div class="exam-countdown-sub">Sınav tarihi tanımlandığında geri sayım burada görünür.</div>
+            </div>
+            <div class="exam-countdown-pill">
+              <div class="exam-countdown-days">—</div>
+              <div class="exam-countdown-days-lbl">TAKİPTE</div>
+            </div>
+          `;
+        }
+      }
+
+      const sPrev = document.getElementById("parentSentToStudentPreview");
+      if (sPrev) {
+        sPrev.innerHTML = stu.parentNoteToStudent
+          ? `<div><strong>Son Not (${escapeHtml(stu.parentNoteToStudentAt || todayTr)}):</strong></div><div style="margin-top:4px;">${escapeHtml(stu.parentNoteToStudent)}</div>
+             <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+               ${stu.parentNoteReadAt ? `<span class="pill pill-green">Okundu ✓ ${escapeHtml(stu.parentNoteReadAt)}</span>` : `<span class="pill pill-amber">Henüz okunmadı</span>`}
+               ${stu.parentNoteReaction ? `<span class="pill pill-blue">Tepkisi: ${escapeHtml(stu.parentNoteReaction)}</span>` : ""}
+             </div>`
+          : `Henüz öğrenciye gönderilmiş not yok.`;
+      }
+      const tPrev = document.getElementById("parentSentToTeacherPreview");
+      if (tPrev) {
+        tPrev.innerHTML = stu.parentNoteToTeacher
+          ? `<div><strong>Son Not (${escapeHtml(stu.parentNoteToTeacherAt || todayTr)}):</strong></div><div style="margin-top:4px;">${escapeHtml(stu.parentNoteToTeacher)}</div>`
+          : `Henüz öğretmene gönderilmiş not yok.`;
+      }
+
+      const histBox = document.getElementById("parentNotesHistoryBox");
+      if (histBox) {
+        const list = stu.parentNotesHistory || [];
+        histBox.innerHTML = list.length
+          ? list.slice(0, 8).map(item => `
+              <div class="parent-note-item">
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <span class="pill ${item.target === "student" ? "pill-blue" : "pill-green"}">${item.target === "student" ? "💙 Öğrencime" : "🩺 Öğretmenime"}</span>
+                  <small style="color:var(--muted);">${escapeHtml(item.date)}</small>
+                </div>
+                <div style="margin-top:6px;">${escapeHtml(item.text)}</div>
+              </div>
+            `).join("")
+          : `<small style="color:var(--muted);">Henüz gönderilmiş not kaydı bulunmuyor.</small>`;
+      }
+
+      const pDays = Math.max(7, parseInt(document.getElementById("parentPeriodSelect")?.value, 10) || 7);
+      const series = computeDailySeriesForStudent(stu, pDays);
+      document.getElementById("parentChartTitle").textContent = `📈 ${stu.name} — Son ${pDays} Gün Soru Ritmi (İzleyici)`;
+      document.getElementById("parentChartContainer").innerHTML =
+        buildChartRhythmBarHtml(series, `${stu.name} (${track})`) +
+        buildVerticalColumnChartHtml(series, dailyGoal, true);
+
+      const bdDate = document.getElementById("parentBreakdownDate")?.value || todayStr(-1);
+      if (document.getElementById("parentBreakdownDate") && !document.getElementById("parentBreakdownDate").value) {
+        document.getElementById("parentBreakdownDate").value = bdDate;
+      }
+      const dayLog = state.logs.find(l => (l.studentId === stu.id || l.username === stu.username) && l.date === bdDate);
+      const subList = getDailySubjectsForTrack(track);
+      const bdBox = document.getElementById("parentDailyBreakdownBox");
+      if (bdBox) {
+        const counts = dayLog?.counts || {};
+        const daySum = subList.reduce((acc, s) => acc + (Number(counts[s]) || 0), 0);
+        bdBox.innerHTML = `
+          <div class="info-box" style="margin-top:10px;">
+            <strong>${escapeHtml(bdDate)} Tarihli Özet:</strong> Toplam <strong>${daySum}</strong> soru • Kitap: <strong>${escapeHtml(dayLog?.bookTitle || "-")}</strong> (${Number(dayLog?.bookPages) || 0} sayfa)
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>${subList.map(s => `<th>${escapeHtml(SUBJECT_SHORT[s] || s)}</th>`).join("")}<th>Toplam</th></tr>
+              </thead>
+              <tbody>
+                <tr>${subList.map(s => `<td>${Number(counts[s]) || 0}</td>`).join("")}<td><strong>${daySum}</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      renderParentWeeklySummary(stu);
+      renderParentHeatmap(stu, bdDate);
+      renderParentSubjectBars(stu);
+      renderParentTaskAction(stu);
+
+      const stuExams = state.exams
+        .filter(e => e.studentId === stu.id || e.username === stu.username)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      renderParentNetTrend(stu, stuExams);
+      const pExamsBox = document.getElementById("parentExamsBox");
+      if (pExamsBox) {
+        pExamsBox.innerHTML = stuExams.length
+          ? `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tarih</th><th>Deneme Adı</th><th>Tür</th><th>D / Y</th><th>Net</th><th>Tahmini Puan</th><th>Kurum Sırası</th></tr>
+                </thead>
+                <tbody>
+                  ${stuExams.map(ex => `
+                    <tr>
+                      <td>${escapeHtml(ex.date)}</td>
+                      <td><strong>${escapeHtml(ex.name)}</strong></td>
+                      <td><span class="pill ${isYksFam(ex.track) ? "pill-purple" : "pill-blue"}">${escapeHtml(ex.examType || ex.track || "LGS")}</span></td>
+                      <td>${ex.correct}D / ${ex.wrong}Y</td>
+                      <td><strong>${Number(ex.net).toFixed(2)}</strong></td>
+                      <td>${Number(ex.score).toFixed(2)}</td>
+                      <td>${escapeHtml(ex.institutionRank || "-")}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `
+          : emptyStateHtml("📝", "Henüz kayıtlı deneme sınavı bulunmuyor");
+      }
+
+      const pCoachBox = document.getElementById("parentCoachingReadonlyBox");
+      if (pCoachBox) {
+        const revList = stu.mistakeReviews || [];
+        const weakTop = computeTopicWeakness(stu).slice(0, 3);
+        const weakHtml = weakTop.length
+          ? `<div class="info-box" style="margin-top:8px;"><strong>🎯 Çocuğunuzun şu an en çok zorlandığı konular</strong>
+              <div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">Akşam sohbetinde "Bu hafta ${escapeHtml(weakTop[0].topic)} nasıl gidiyor?" diye sormanız yeterli; çözmesini beklemeden ilgilenmeniz motive eder.</div>
+              ${topicWeaknessListHtml(weakTop, { limit: 3 })}</div>`
+          : "";
+        renderWeeklyPlan(stu, "parentWeeklyPlanBox", "par", false);
+        renderParentHomeworkCheck(stu);
+        const pAsg = (state.assignments || []).filter(a => a.track === inferStudentTrack(stu) && (!a.branch || a.branch === stu.branch));
+        const pSubs = pAsg.map(a => submissionOf(a, stu.username)).filter(Boolean);
+        const asgLine = pAsg.length
+          ? `<div class="info-box" style="margin-top:8px;"><strong>📚 Ödevler:</strong> ${pSubs.length}/${pAsg.length} teslim edildi${pSubs.length ? ` • ortalama ${(pSubs.reduce((x, y) => x + Number(y.net), 0) / pSubs.length).toFixed(2)} net` : ""}${pAsg.length > pSubs.length ? ` • bekleyen: ${pAsg.filter(a => !submissionOf(a, stu.username)).map(a => escapeHtml(a.title)).slice(0, 3).join(", ")}` : ""}</div>`
+          : "";
+        pCoachBox.innerHTML = homeworkSummaryHtml(stu) + asgLine + weakHtml + `
+          <div class="info-box">
+            <div><strong>Öğretmen Notu (${escapeHtml(stu.noteAuthor || "Mentör")} • ${escapeHtml(stu.noteUpdatedAt || "-")}):</strong> ${escapeHtml(stu.specialNote || "Henüz özel not girilmedi.")}</div>
+            <div style="margin-top:6px;"><strong>Haftalık Koçluk Adımı:</strong> ${escapeHtml(stu.actionTask || "Tanımlı görev yok")} ${stu.actionTask ? `<span class="pill ${stu.actionCompleted ? "pill-green" : "pill-amber"}">${stu.actionCompleted ? "Tamamlandı" : "Devam Ediyor"}</span>` : ""}</div>
+            <div style="margin-top:6px;"><strong>Haftalık Alışkanlık Sözü:</strong> ${escapeHtml(stu.habitContract || "-")} (${(stu.habitDays || []).filter(Boolean).length}/7 gün işaretli)</div>
+          </div>
+          <div style="font-size:0.86rem;">
+            <strong>Yanlış Tekrar Listesi (${revList.length} kayıt):</strong>
+            ${revList.length
+              ? `<ul style="margin:6px 0 0; padding-left:18px;">${revList.map(m => `<li><strong>${escapeHtml(m.subject)}</strong> (${escapeHtml(m.reason || "Tekrar")}): ${escapeHtml(m.topic)} — 1G:${m.d1 ? "✓" : "○"} • 7G:${m.d7 ? "✓" : "○"} • 21G:${m.d21 ? "✓" : "○"}</li>`).join("")}</ul>`
+              : ` <span style="color:var(--muted);">Kayıt bulunmuyor.</span>`}
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================
+    // VELİ PANELİ: HAFTALIK ÖZET, TRAFİK IŞIKLARI, TAKVİM,
+    // DERS DAĞILIMI, NET TRENDİ & GÖREV KARTI
+    // =========================================================
+
+    /** Boş durum kutusu (ikon + başlık + açıklama + isteğe bağlı aksiyon) */
+    function emptyStateHtml(icon, title, text = "", actionHtml = "") {
+      return `<div class="empty-state"><div class="es-ico">${icon}</div><strong>${escapeHtml(title)}</strong>${text ? `<p>${escapeHtml(text)}</p>` : ""}${actionHtml}</div>`;
+    }
+
+    /** Öğrencinin son 7 gününe ait özet metrikler */
+    function computeParentWeekInsights(stu) {
+      const track = inferStudentTrack(stu);
+      const goal = getDailyTargetForTrack(track);
+      const weeklyGoal = goal * 7;
+      const mine = l => l.studentId === stu.id || l.username === stu.username;
+      let activeDays = 0, weekQ = 0, metDays = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = todayStr(-i);
+        const q = sumCounts(state.logs.find(l => mine(l) && l.date === d)?.counts);
+        weekQ += q;
+        if (q > 0) activeDays++;
+        if (q >= goal) metDays++;
+      }
+      const prevWeekQ = getLogsInRange(13, 7).filter(mine).reduce((a, l) => a + sumCounts(l.counts), 0);
+      const weekPages = getLogsInRange(6, 0).filter(mine).reduce((a, l) => a + (Number(l.bookPages) || 0), 0);
+      const stat = computeLastNStatsForStudents([stu], 3)[0];
+      return {
+        track, goal, weeklyGoal, activeDays, weekQ, metDays, prevWeekQ, weekPages, stat,
+        pct: Math.round((weekQ / weeklyGoal) * 100),
+        firstName: String(stu.name || "Öğrenci").split(" ")[0]
+      };
+    }
+
+    /** Haftalık özet cümleleri (ekranda ve paylaşımda ortak kullanılır) */
+    function buildParentWeeklyLines(stu) {
+      const w = computeParentWeekInsights(stu);
+      const lines = [];
+      lines.push({
+        cls: w.activeDays >= 6 ? "good" : (w.activeDays >= 4 ? "warn" : "bad"),
+        ico: w.activeDays >= 6 ? "✅" : (w.activeDays >= 4 ? "🟡" : "⚠️"),
+        text: `${w.firstName} bu hafta 7 günün ${w.activeDays} gününde soru çözdü; günlük hedefi (${w.goal} soru) ${w.metDays} gün tutturdu.`
+      });
+      lines.push({
+        cls: w.pct >= 90 ? "good" : (w.pct >= 60 ? "warn" : "bad"),
+        ico: "🧮",
+        text: `Toplam ${w.weekQ} soru çözdü; bu, haftalık hedefin (${w.weeklyGoal}) %${w.pct}'i.`
+      });
+      if (w.prevWeekQ > 0) {
+        const d = w.weekQ - w.prevWeekQ;
+        lines.push({
+          cls: d >= 0 ? "good" : "warn",
+          ico: d >= 0 ? "📈" : "📉",
+          text: d >= 0
+            ? `Geçen haftaya göre +${d} soru daha fazla çözdü (${w.prevWeekQ} → ${w.weekQ}).`
+            : `Geçen haftaya göre ${Math.abs(d)} soru daha az çözdü (${w.prevWeekQ} → ${w.weekQ}).`
+        });
+      }
+      const st = w.stat;
+      if (st.deltaNet !== null) {
+        lines.push({
+          cls: st.deltaNet >= 0 ? "good" : "bad",
+          ico: st.deltaNet >= 0 ? "🎯" : "🔻",
+          text: st.deltaNet >= 0
+            ? `Son denemede netini ${st.deltaNet.toFixed(2)} artırdı (son net: ${st.lastNet.toFixed(2)}).`
+            : `Son denemede neti ${Math.abs(st.deltaNet).toFixed(2)} düştü (son net: ${st.lastNet.toFixed(2)}).`
+        });
+      } else if (st.lastNet !== null) {
+        lines.push({ cls: "info", ico: "📝", text: `Son deneme neti: ${st.lastNet.toFixed(2)}.` });
+      }
+      const target = Number(stu.targetNet) || 0;
+      if (target > 0 && st.lastNet !== null) {
+        const gap = Number((target - st.lastNet).toFixed(2));
+        lines.push({
+          cls: gap <= 0 ? "good" : "info",
+          ico: "🏁",
+          text: gap <= 0
+            ? `Hedef netin (${target}) ${Math.abs(gap)} net üzerinde.`
+            : `${stu.targetGoalLabel ? stu.targetGoalLabel + " hedefi için " : ""}hedef nete (${target}) ${gap} net kaldı.`
+        });
+      }
+      if (st.weakestSubject && st.weakestSubject.loss > 0) {
+        lines.push({ cls: "warn", ico: "👀", text: `Dikkat: ${st.weakestSubject.key} dersinde denemelerde ortalama ${st.weakestSubject.loss.toFixed(1)} net kaybı var.` });
+      }
+      if (w.weekPages > 0) {
+        lines.push({ cls: "info", ico: "📚", text: `Bu hafta ${w.weekPages} sayfa kitap okudu.` });
+      }
+      return { lines, w };
+    }
+
+    function renderParentWeeklySummary(stu) {
+      const box = document.getElementById("parentWeeklySummaryBox");
+      const lightsBox = document.getElementById("parentTrafficLights");
+      if (!box || !lightsBox) return;
+      const { lines, w } = buildParentWeeklyLines(stu);
+      box.innerHTML = lines.map(l => `<div class="ws-line ${l.cls}"><span class="ws-ico">${l.ico}</span><span>${escapeHtml(l.text)}</span></div>`).join("");
+
+      const st = w.stat;
+      const regular = w.activeDays >= 6 ? "green" : (w.activeDays >= 4 ? "amber" : "red");
+      const tempo = w.pct >= 90 ? "green" : (w.pct >= 60 ? "amber" : "red");
+      let examColor = "gray", examText = "Henüz yeterli deneme yok";
+      if (st.deltaNet !== null) {
+        examColor = st.deltaNet >= 0 ? "green" : (st.deltaNet > -2 ? "amber" : "red");
+        examText = st.deltaNet >= 0 ? `Yükselişte (+${st.deltaNet.toFixed(2)} net)` : `Düşüşte (${st.deltaNet.toFixed(2)} net)`;
+      } else if (st.lastNet !== null) {
+        examColor = "gray";
+        examText = `Tek deneme: ${st.lastNet.toFixed(2)} net`;
+      }
+      const label = { green: "İyi", amber: "Takipte", red: "Destek gerekli", gray: "Veri yok" };
+      const item = (color, title, sub) => `
+        <div class="tl-item" title="${label[color]}">
+          <span class="tl-dot ${color}" aria-label="${label[color]}">${{ green: "✓", amber: "!", red: "✕", gray: "–" }[color]}</span>
+          <div><strong>${escapeHtml(title)} — ${label[color]}</strong><small>${escapeHtml(sub)}</small></div>
+        </div>`;
+      lightsBox.innerHTML =
+        item(regular, "Düzenlilik", `${w.activeDays}/7 gün çalıştı`) +
+        item(tempo, "Soru Temposu", `Haftalık hedefin %${w.pct}'i`) +
+        item(examColor, "Deneme Gidişatı", examText);
+    }
+
+    function buildParentWeeklyShareText(stu) {
+      const { lines, w } = buildParentWeeklyLines(stu);
+      return [
+        `📊 ${stu.name} — Haftalık Özet (${todayStr(-6)} / ${todayStr(0)})`,
+        ...lines.map(l => `${l.ico} ${l.text}`),
+        stu.actionTask ? `🧭 Öğretmen görevi: ${stu.actionTask} (${stu.actionCompleted ? "Tamamlandı" : "Devam ediyor"})` : "",
+        `— LGS & YKS Takip Sistemi (${w.track})`
+      ].filter(Boolean).join("\n");
+    }
+
+    function shareParentWeeklySummary(mode = "copy") {
+      const stu = getLinkedStudentForParent();
+      if (!stu) return;
+      const text = buildParentWeeklyShareText(stu);
+      if (mode === "whatsapp") {
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+        return;
+      }
+      copyTextWithFeedback(text, "Haftalık özet panoya kopyalandı");
+    }
+
+    function selectParentDay(dateStr) {
+      const inp = document.getElementById("parentBreakdownDate");
+      if (!inp) return;
+      inp.value = dateStr;
+      renderParentDashboard();
+      document.getElementById("parentBreakdownCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    /** Son 8 haftanın takvim ısı haritası (Pzt–Paz satırları) */
+    function renderParentHeatmap(stu, selectedDate) {
+      const box = document.getElementById("parentHeatmapBox");
+      if (!box) return;
+      const goal = getDailyTargetForTrack(inferStudentTrack(stu));
+      const mine = l => l.studentId === stu.id || l.username === stu.username;
+      const todayIso = todayStr(0);
+      const [ty, tm, td] = todayIso.split("-").map(Number);
+      const todayIdx = (new Date(Date.UTC(ty, tm - 1, td)).getUTCDay() + 6) % 7; // Pzt = 0
+      const weeks = 8;
+      const startOffset = todayIdx + (weeks - 1) * 7;
+      const monthNames = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+
+      let cells = "";
+      let total = 0, active = 0, met = 0, curStreak = 0, bestStreak = 0;
+      for (let w = 0; w < weeks; w++) {
+        const firstOff = startOffset - w * 7;
+        const firstDate = todayStr(-firstOff);
+        const prevFirst = w > 0 ? todayStr(-(firstOff + 7)) : "";
+        const showMonth = w === 0 || firstDate.slice(5, 7) !== prevFirst.slice(5, 7);
+        cells += `<span class="hm-month">${showMonth ? monthNames[Number(firstDate.slice(5, 7)) - 1] : ""}</span>`;
+        for (let dIdx = 0; dIdx < 7; dIdx++) {
+          const off = firstOff - dIdx;
+          if (off < 0) {
+            cells += `<span class="hm-cell future" aria-hidden="true"></span>`;
+            continue;
+          }
+          const ds = todayStr(-off);
+          const q = sumCounts(state.logs.find(l => mine(l) && l.date === ds)?.counts);
+          total += q;
+          if (q > 0) { active++; curStreak++; bestStreak = Math.max(bestStreak, curStreak); } else if (off !== 0) { curStreak = 0; }
+          if (q >= goal) met++;
+          const r = q / goal;
+          const lvl = q === 0 ? "" : (r < 0.5 ? "l1" : (r < 1 ? "l2" : (r < 1.25 ? "l3" : "l4")));
+          const tip = `${formatTurkishLongDate(ds)}: ${q} soru`;
+          cells += `<button type="button" class="hm-cell ${lvl} ${ds === todayIso ? "today" : ""} ${ds === selectedDate ? "selected" : ""}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" onclick="selectParentDay('${ds}')"></button>`;
+        }
+      }
+
+      box.innerHTML = `
+        <div class="heatmap-wrap">
+          <div class="heatmap-days">${HABIT_DAY_LABELS.map(d => `<span>${d}</span>`).join("")}</div>
+          <div class="heatmap-grid">${cells}</div>
+        </div>
+        <div class="heatmap-legend">
+          <span>Az</span>
+          <span class="hm-cell"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span>
+          <span>Çok</span>
+          <span style="margin-left:8px;">• En koyu yeşil = hedefin %125'i ve üstü (günlük hedef: ${goal})</span>
+        </div>
+        <div class="heatmap-stats">
+          <span>Aktif gün: <strong>${active}</strong></span>
+          <span>Hedefi tutturduğu gün: <strong>${met}</strong></span>
+          <span>En uzun seri: <strong>${bestStreak} gün</strong></span>
+          <span>Toplam: <strong>${total}</strong> soru</span>
+        </div>
+      `;
+    }
+
+    /** Son 7 günün ders bazlı yatay çubukları */
+    function renderParentSubjectBars(stu) {
+      const box = document.getElementById("parentSubjectBarsBox");
+      if (!box) return;
+      const track = inferStudentTrack(stu);
+      const subs = getDailySubjectsForTrack(track);
+      const weekLogs = getLogsInRange(6, 0).filter(l => l.studentId === stu.id || l.username === stu.username);
+      const totals = subs.map(sub => ({ sub, n: weekLogs.reduce((a, l) => a + (Number(l.counts?.[sub]) || 0), 0) }));
+      const sum = totals.reduce((a, b) => a + b.n, 0);
+      if (!sum) {
+        box.innerHTML = emptyStateHtml("📭", "Son 7 günde soru kaydı yok", "Öğrenciniz kayıt girdikçe ders dağılımı burada görünecek.");
+        return;
+      }
+      const max = Math.max(...totals.map(t => t.n), 1);
+      const low = [...totals].sort((a, b) => a.n - b.n)[0];
+      box.innerHTML = [...totals].sort((a, b) => b.n - a.n).map(t => `
+        <div class="subj-row">
+          <span class="subj-name" title="${escapeHtml(t.sub)}">${escapeHtml(t.sub)}</span>
+          <div class="subj-track"><div class="subj-fill ${t.sub === low.sub ? "low" : ""}" style="width:${Math.max(t.n ? 3 : 0, Math.round((t.n / max) * 100))}%;"></div></div>
+          <span class="subj-val">${t.n} • %${Math.round((t.n / sum) * 100)}</span>
+        </div>
+      `).join("") + `
+        <div class="ws-line warn" style="margin-top:10px;">
+          <span class="ws-ico">⚠️</span>
+          <span>Bu hafta en az çalışılan ders: <strong>${escapeHtml(low.sub)}</strong> (${low.n} soru). Bu derse biraz daha zaman ayırması dengeyi iyileştirir.</span>
+        </div>`;
+    }
+
+    /** Bir öğrencinin denemelerini grafik için hazırlar (YKS'de TYT öncelikli) */
+    function prepareNetTrendList(stu, stuExams) {
+      const track = inferStudentTrack(stu);
+      let list = [...stuExams].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      let typeLabel = track;
+      if (isYksFam(track)) {
+        const tyt = list.filter(e => (e.examType || "TYT") === "TYT");
+        const ayt = list.filter(e => e.examType === "AYT");
+        if (tyt.length || ayt.length) {
+          list = tyt.length ? tyt : ayt;
+          typeLabel = tyt.length ? "TYT" : "AYT";
+        } else {
+          typeLabel = list[list.length - 1]?.examType || track; // ör. sınıf atlamadan önceki LGS denemeleri
+        }
+      }
+      return { list: list.slice(-12), typeLabel, track };
+    }
+
+    /** Aynı denemeye (ad + tarih + tür) giren öğrencilerin ortalama neti */
+    function getExamCohortAvgNet(ex) {
+      const same = state.exams.filter(e => e.name === ex.name && e.date === ex.date && (e.examType || "LGS") === (ex.examType || "LGS"));
+      if (same.length < 2) return null;
+      return Number((same.reduce((a, e) => a + (Number(e.net) || 0), 0) / same.length).toFixed(2));
+    }
+
+    const trendArrow = d => d > 0 ? "▲" : (d < 0 ? "▼" : "■");
+
+    /**
+     * Deneme net trendi: çizgi grafik + hedef net + (öğretmende) sınıf ortalaması + ders eğilimleri.
+     * opts: { idSuffix, compare }
+     */
+    function buildNetTrendHtml(stu, stuExams, opts = {}) {
+      if (!stuExams.length) {
+        return emptyStateHtml("📝", "Henüz deneme sonucu yok", "Deneme sonucu girildiğinde net gelişimi burada çizgi grafikle görünecek.");
+      }
+      const sfx = opts.idSuffix || "p";
+      const { list, typeLabel, track } = prepareNetTrendList(stu, stuExams);
+      const target = Number(stu.targetNet) || 0;
+      const showTarget = target > 0 && typeLabel !== "AYT";
+      const nets = list.map(e => Number(e.net) || 0);
+      const cohort = opts.compare ? list.map(getExamCohortAvgNet) : list.map(() => null);
+      const cohortVals = cohort.filter(v => v !== null);
+
+      let minY = Math.min(...nets, ...cohortVals, showTarget ? target : Infinity);
+      let maxY = Math.max(...nets, ...cohortVals, showTarget ? target : -Infinity);
+      const pad = Math.max(3, (maxY - minY) * 0.15);
+      minY = Math.max(0, Math.floor(minY - pad));
+      maxY = Math.ceil(maxY + pad);
+
+      const W = 1000, H = 300, L = 46, R = 150, T = 30, B = 40;
+      const x = i => list.length === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (list.length - 1);
+      const y = v => T + (1 - (v - minY) / ((maxY - minY) || 1)) * (H - T - B);
+
+      let grid = "";
+      for (let k = 0; k <= 4; k++) {
+        const v = minY + (maxY - minY) * k / 4;
+        grid += `<line x1="${L}" y1="${y(v).toFixed(1)}" x2="${W - R}" y2="${y(v).toFixed(1)}" style="stroke:var(--border);" stroke-width="1"/>
+                 <text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--muted);">${Math.round(v)}</text>`;
+      }
+      const pts = list.map((e, i) => `${x(i).toFixed(1)},${y(nets[i]).toFixed(1)}`);
+      const area = `M${x(0).toFixed(1)},${y(minY).toFixed(1)} L${pts.join(" L")} L${x(list.length - 1).toFixed(1)},${y(minY).toFixed(1)} Z`;
+
+      // Sınıf ortalaması (yalnızca öğretmen görünümü)
+      let cohortSvg = "";
+      if (cohortVals.length) {
+        const cPts = cohort.map((v, i) => v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean);
+        cohortSvg = `<polyline points="${cPts.join(" ")}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5"/>` +
+          cohort.map((v, i) => v === null ? "" : `<rect x="${(x(i) - 4).toFixed(1)}" y="${(y(v) - 4).toFixed(1)}" width="8" height="8" fill="#94a3b8"><title>Sınıf ortalaması: ${v}</title></rect>`).join("");
+      }
+
+      const dots = list.map((e, i) => {
+        const v = nets[i];
+        const prev = i > 0 ? nets[i - 1] : null;
+        const d = prev === null ? 0 : v - prev;
+        const color = prev === null ? "#2563eb" : (d >= 0 ? "#16a34a" : "#dc2626");
+        const arrow = prev === null ? "" : (d >= 0 ? "▲ " : "▼ ");
+        const tip = escapeHtml(`<strong>${escapeHtml(e.name)}</strong><br/>${escapeHtml(e.date)} • <strong>${v.toFixed(2)} net</strong>` +
+          (prev !== null ? `<br/>Önceki denemeye göre: ${d >= 0 ? "+" : ""}${d.toFixed(2)}` : "") +
+          (cohort[i] !== null ? `<br/>Sınıf ortalaması: ${cohort[i]}` : "") +
+          (e.institutionRank ? `<br/>Kurum sırası: ${escapeHtml(e.institutionRank)}` : ""));
+        return `<g class="net-pt" data-tip="${tip}" onclick="showTipForElement(this, this.dataset.tip)" onmouseenter="showChartTooltip(event, this.dataset.tip)" onmousemove="moveChartTooltip(event)" onmouseleave="if (!isTouchScreen()) hideChartTooltip()" style="cursor:pointer;">
+          <circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="16" fill="transparent"/>
+          <circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="6" fill="${color}" stroke="#fff" stroke-width="2"/>
+          <text x="${x(i).toFixed(1)}" y="${(y(v) - 12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--text);">${arrow}${v.toFixed(1)}</text>
+          <text x="${x(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="11" style="fill:var(--muted);">${escapeHtml(formatShortDate(e.date))}</text>
+        </g>`;
+      }).join("");
+
+      let targetSvg = "";
+      const last = nets[nets.length - 1];
+      if (showTarget) {
+        const ty2 = y(target).toFixed(1);
+        targetSvg = `<line x1="${L}" y1="${ty2}" x2="${W - R}" y2="${ty2}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5"/>
+          <text x="${L + 6}" y="${(Number(ty2) - 7).toFixed(1)}" font-size="12" font-weight="700" fill="#d97706">Hedef: ${target} net</text>`;
+        const xl = x(list.length - 1);
+        const gap = Number((target - last).toFixed(2));
+        if (Math.abs(gap) > 0.01) {
+          targetSvg += `<line x1="${(xl + 14).toFixed(1)}" y1="${y(last).toFixed(1)}" x2="${(xl + 14).toFixed(1)}" y2="${ty2}" stroke="${gap > 0 ? "#f59e0b" : "#16a34a"}" stroke-width="2" marker-end="url(#netArrow${sfx})"/>
+            <text x="${(xl + 20).toFixed(1)}" y="${((y(last) + Number(ty2)) / 2 + 4).toFixed(1)}" font-size="13" font-weight="800" fill="${gap > 0 ? "#d97706" : "#16a34a"}">${gap > 0 ? gap + " net kaldı" : "+" + Math.abs(gap) + " üstünde"}</text>`;
+        }
+      }
+
+      const st = computeLastNStatsForStudents([stu], 3)[0];
+      return `
+        <div class="net-trend-wrap">
+          <svg class="net-trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(typeLabel)} deneme net trendi">
+            <defs>
+              <linearGradient id="netAreaGrad${sfx}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3b82f6" stop-opacity="0.28"/>
+                <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+              </linearGradient>
+              <marker id="netArrow${sfx}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/>
+              </marker>
+            </defs>
+            ${grid}
+            <path d="${area}" fill="url(#netAreaGrad${sfx})"/>
+            ${cohortSvg}
+            <polyline points="${pts.join(" ")}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+            ${targetSvg}
+            ${dots}
+          </svg>
+          <div class="vchart-legend" style="margin-top:4px;">
+            <span><span class="legend-line" style="background:#2563eb;"></span>${escapeHtml(stu.name.split(" ")[0])}'in neti</span>
+            ${showTarget ? `<span><span class="legend-dash" style="border-top-color:#f59e0b;"></span>Hedef net</span>` : ""}
+            ${cohortVals.length ? `<span><span class="legend-dash" style="border-top-color:#94a3b8;"></span>Aynı denemenin sınıf ortalaması</span>` : ""}
+            <span>▲ yükseliş • ▼ düşüş (önceki denemeye göre)</span>
+          </div>
+        </div>
+        <div class="net-trend-meta">
+          <span class="pill pill-blue">${escapeHtml(typeLabel)} • ${list.length} deneme</span>
+          <span class="pill pill-blue">Son net: ${last.toFixed(2)}</span>
+          ${st.deltaNet !== null ? `<span class="pill ${st.deltaNet >= 0 ? "pill-green" : "pill-red"}">${trendArrow(st.deltaNet)} ΔNet: ${st.deltaNet >= 0 ? "+" : ""}${st.deltaNet.toFixed(2)}</span>` : ""}
+          ${st.avgNet !== null ? `<span class="pill pill-purple">Son 3 ort.: ${st.avgNet.toFixed(2)}</span>` : ""}
+          ${isYksFam(track) ? `<span class="pill pill-amber">Grafikte ${escapeHtml(typeLabel)} denemeleri gösteriliyor</span>` : ""}
+        </div>
+        ${buildSubjectSparklinesHtml(stu, list, typeLabel)}
+      `;
+    }
+
+    /** Ders bazlı küçük eğilim çizgileri (son 5 deneme) */
+    function buildSubjectSparklinesHtml(stu, list, typeLabel) {
+      const track = inferStudentTrack(stu);
+      const examType = isYksFam(track) ? (typeLabel === "AYT" ? "AYT" : "TYT") : "LGS";
+      const subDefs = getExamSubjectsForConfig(track, examType, inferStudentFieldType(stu));
+      const recent = list.slice(-5);
+      if (!recent.length) return "";
+      const cards = subDefs.map(sd => {
+        const vals = recent.map(e => e.subjects?.[sd.key]?.net).filter(v => typeof v === "number" && !Number.isNaN(v));
+        if (!vals.length) return "";
+        const lastV = vals[vals.length - 1];
+        const d = vals.length > 1 ? Number((lastV - vals[vals.length - 2]).toFixed(2)) : null;
+        const w = 110, h = 34, p = 4;
+        const minV = Math.min(...vals, 0), maxV = Math.max(...vals, sd.max * 0.5, 1);
+        const sx = i => vals.length === 1 ? w / 2 : p + i * (w - 2 * p) / (vals.length - 1);
+        const sy = v => h - p - ((v - minV) / ((maxV - minV) || 1)) * (h - 2 * p);
+        const color = d === null ? "#3b82f6" : (d >= 0 ? "#16a34a" : "#dc2626");
+        const line = vals.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+        const pctOfMax = Math.round((lastV / sd.max) * 100);
+        return `
+          <div class="spark-card" title="${escapeHtml(sd.key)}: son ${vals.length} deneme">
+            <div class="spark-head"><span>${escapeHtml(SUBJECT_SHORT[sd.key] || sd.key)}</span><small>/${sd.max}</small></div>
+            <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+              <polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="${sx(vals.length - 1).toFixed(1)}" cy="${sy(lastV).toFixed(1)}" r="3" fill="${color}"/>
+            </svg>
+            <div class="spark-foot">
+              <strong>${lastV.toFixed(1)}</strong>
+              ${d === null ? `<span class="muted">tek deneme</span>` : `<span style="color:${color}; font-weight:700;">${trendArrow(d)} ${d >= 0 ? "+" : ""}${d.toFixed(1)}</span>`}
+            </div>
+            <div class="spark-bar"><div style="width:${Math.min(100, Math.max(0, pctOfMax))}%;"></div></div>
+          </div>`;
+      }).join("");
+      if (!cards.trim()) return "";
+      return `
+        <h4 style="margin:16px 0 8px;">Ders Ders Net Eğilimi <small class="muted" style="font-weight:500;">(son ${recent.length} deneme • çubuk: dersin soru sayısına oranla son net)</small></h4>
+        <div class="spark-grid">${cards}</div>`;
+    }
+
+    function renderParentNetTrend(stu, stuExams) {
+      const box = document.getElementById("parentNetTrendBox");
+      if (!box) return;
+      box.innerHTML = buildNetTrendHtml(stu, stuExams, { idSuffix: "Parent", compare: false });
+    }
+
+    /** Öğretmen görevine göre veliye somut destek önerisi */
+    function getParentSupportTip(task) {
+      const t = String(task || "").toLocaleLowerCase("tr-TR");
+      if (t.includes("paragraf")) return "Akşam paragraf çözerken süre tutmasına yardım edebilir, bitince en çok hangi soruda zorlandığını sorabilirsiniz.";
+      if (t.includes("yanlış") || t.includes("analiz")) return "Yanlış defterini birlikte açıp bu hafta kaç soruyu yeniden çözdüğünü sorabilirsiniz; suçlamadan, merakla.";
+      if (t.includes("deneme")) return "Deneme gününde sessiz bir ortam ve gerçek sınav süresi sağlayın; sonuçtan çok yaptığı analize ilgi gösterin.";
+      if (t.includes("kitap") || t.includes("okuma")) return "Akşamları 15 dakikalık ortak okuma saati belirleyebilirsiniz.";
+      if (t.includes("%") || t.includes("hedef") || t.includes("gün")) return "Her akşam kısa bir “bugün nasıl geçti?” sohbeti ve küçük bir takdir, düzeni korumasına çok yardımcı olur.";
+      return "Çalışma saatlerinde telefonsuz ve sessiz bir ortam sağlamak ve emeğini düzenli takdir etmek en etkili desteklerdir.";
+    }
+
+    function renderParentTaskAction(stu) {
+      const box = document.getElementById("parentTaskActionBox");
+      if (!box) return;
+      const w = computeParentWeekInsights(stu);
+      const habitCount = (stu.habitDays || []).filter(Boolean).length;
+      let taskHtml;
+      if (stu.actionTask && stu.actionTask.trim()) {
+        const dd = diffDaysFromTodayTr(stu.actionDueDate);
+        const dueTxt = dd === null ? "" : (dd > 0 ? `${dd} gün kaldı` : (dd === 0 ? "Kontrol günü bugün" : `Kontrol tarihi ${Math.abs(dd)} gün geçti`));
+        taskHtml = `
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+            <small class="muted">Görev • ${escapeHtml(stu.noteAuthor || "Mentör öğretmen")}</small>
+            <span class="pill ${stu.actionCompleted ? "pill-green" : "pill-amber"}">${stu.actionCompleted ? "Tamamlandı ✓" : "Devam ediyor"}</span>
+          </div>
+          <div style="font-size:1.02rem; font-weight:700; margin:6px 0 4px;">${escapeHtml(stu.actionTask)}</div>
+          ${stu.actionDueDate ? `<small class="muted">Kontrol tarihi: ${escapeHtml(stu.actionDueDate)}${dueTxt ? " • " + escapeHtml(dueTxt) : ""}</small>` : ""}`;
+      } else {
+        taskHtml = `<div style="font-weight:700;">Bu hafta tanımlı bir öğretmen görevi yok.</div><small class="muted">Öğretmen görev atadığında burada ilerlemesiyle birlikte görünür.</small>`;
+      }
+      box.innerHTML = `
+        <div class="task-action">
+          <div class="task-box">
+            ${taskHtml}
+            <div style="margin-top:12px; font-size:0.84rem;">
+              <div style="display:flex; justify-content:space-between;"><span>Günlük hedefi tutturduğu gün (son 7)</span><strong>${w.metDays}/7</strong></div>
+              <div class="progress-wrap"><div class="progress-fill" style="width:${Math.round(w.metDays / 7 * 100)}%;"></div></div>
+              <div style="display:flex; justify-content:space-between; margin-top:8px;"><span>Alışkanlık sözünü işaretlediği gün</span><strong>${habitCount}/7</strong></div>
+              <div class="progress-wrap"><div class="progress-fill" style="width:${Math.round(habitCount / 7 * 100)}%;"></div></div>
+              ${stu.habitContract ? `<small class="muted">Söz: ${escapeHtml(stu.habitContract)}</small>` : ""}
+            </div>
+          </div>
+          <div class="tip-box">
+            <strong>💡 Size düşen</strong>
+            <p style="margin:6px 0 0; font-size:0.9rem;">${escapeHtml(getParentSupportTip(stu.actionTask))}</p>
+          </div>
+        </div>`;
+    }
+
+    /** Öğrenci: velinin notuna tepki (💙 👍 🙏 💪) */
+    function reactToParentNote(emoji) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      stu.parentNoteReaction = emoji;
+      stu.parentNoteReactionAt = nowTrTimestamp();
+      stu.parentNoteReadAt = stu.parentNoteReadAt || nowTrTimestamp();
+      saveState();
+      upsertCoachingToCloud(stu, ["parentReaction"]);
+      loadStudentTodayForm();
+      showNotice(`Tepkin (${emoji}) velinize iletildi.`);
+    }
+
+    // =========================================================
+    // ÖĞRENCİ: KOÇLUK NOTU PENCERESİ
+    // =========================================================
+    function openStudentLoginNoteModal(stu) {
+      document.getElementById("loginNoteMeta").textContent =
+        `Gönderen: ${stu.noteAuthor || "Öğretmen"} • Tarih: ${stu.noteUpdatedAt || todayStr(0)}`;
+      document.getElementById("loginNoteBody").textContent = stu.specialNote || "Öğretmeniniz size haftalık bir koçluk hedefi tanımladı.";
+      const actBox = document.getElementById("loginActionBox");
+      if (stu.actionTask && stu.actionTask.trim()) {
+        actBox.classList.remove("hidden");
+        const statusTxt = stu.actionCompleted ? ` [Tamamlandı${stu.actionCompletedAt ? " • " + stu.actionCompletedAt : ""}]` : " [Devam Ediyor]";
+        actBox.innerHTML = `<strong>🎯 Haftalık Öğretmen Adımı${escapeHtml(statusTxt)}:</strong> ${escapeHtml(stu.actionTask)}${stu.actionDueDate ? ` (Hedef Tarih: ${escapeHtml(stu.actionDueDate)})` : ""}`;
+      } else {
+        actBox.classList.add("hidden");
+      }
+      const fbInp = document.getElementById("modalStudentFeedbackInput");
+      if (fbInp) fbInp.value = stu.studentFeedback || "";
+      document.getElementById("studentLoginNoteModal").classList.remove("hidden");
+    }
+
+    async function markStudentActionCompleted(closeAfter = false, inlineFeedback = null) {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const modalFb = document.getElementById("modalStudentFeedbackInput")?.value.trim();
+      const resolvedFb = inlineFeedback !== null ? inlineFeedback : modalFb;
+      if (resolvedFb) stu.studentFeedback = resolvedFb;
+      stu.noteReadAt = stu.noteReadAt || nowTrTimestamp();
+      stu.actionCompleted = true;
+      stu.actionCompletedAt = nowTrTimestamp();
+      saveState();
+      await upsertCoachingToCloud(stu, ["studentAction"]);
+      loadStudentTodayForm();
+      showNotice("Haftalık koçluk görevi 'Tamamlandı' olarak işaretlendi ve öğretmeninize iletildi.");
+      if (closeAfter) closeStudentLoginNoteModal(false);
+    }
+
+    async function sendInlineStudentFeedback() {
+      if (!currentUser || currentUser.role !== "student") return;
+      const stu = state.students.find(s => s.id === currentUser.id);
+      if (!stu) return;
+      const fb = (document.getElementById("inlineStudentFeedbackInput")?.value || "").trim();
+      if (!fb) return alert("Lütfen öğretmeninize iletilecek kısa notu yazın.");
+      stu.studentFeedback = fb;
+      stu.noteReadAt = stu.noteReadAt || nowTrTimestamp();
+      saveState();
+      await upsertCoachingToCloud(stu, ["studentAction"]);
+      loadStudentTodayForm();
+      showNotice("Kısa geri bildiriminiz öğretmeninize kaydedildi.");
+    }
+
+    function closeStudentLoginNoteModal(markRead = true) {
+      if (markRead && currentUser?.role === "student") {
+        const stu = state.students.find(s => s.id === currentUser.id);
+        if (stu) {
+          const modalFb = document.getElementById("modalStudentFeedbackInput")?.value.trim();
+          if (modalFb) stu.studentFeedback = modalFb;
+          stu.noteReadAt = nowTrTimestamp();
+          saveState();
+          upsertCoachingToCloud(stu, ["studentAction"]);
+          loadStudentTodayForm();
+        }
+      }
+      document.getElementById("studentLoginNoteModal").classList.add("hidden");
+      if (currentUser?.role === "student") {
+        checkAndShowTop3Modal(currentUser.id);
+      }
+    }
+
+    // =========================================================
+    // İSTATİSTİK, SERİ, ROZET & ODAK SAYACI
+    // =========================================================
+    function getLogsInRange(daysAgoStart, daysAgoEnd = 0) {
+      const start = todayStr(-daysAgoStart);
+      const end = todayStr(-daysAgoEnd);
+      return state.logs.filter(l => l.date >= start && l.date <= end);
+    }
+
+    function computeStudentStreak(studentId) {
+      let streak = 0;
+      for (let offset = 0; offset <= 180; offset++) {
+        const dStr = todayStr(-offset);
+        const log = state.logs.find(l => l.studentId === studentId && l.date === dStr);
+        const total = log ? sumCounts(log.counts) : 0;
+        if (total > 0) {
+          streak++;
+        } else if (offset === 0) {
+          continue;
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function getPersonalBadgesForStudent(stu) {
+      if (!stu) return [];
+      const badges = [];
+      const streak = computeStudentStreak(stu.id);
+      if (streak >= 3) badges.push(`🔥 ${streak} Günlük Seri`);
+      const completedRepeats = (stu.mistakeReviews || []).filter(m => m.d1 || m.d7 || m.d21).length;
+      if (completedRepeats >= 1) badges.push(`🔁 Tekrar Sadakati (${completedRepeats})`);
+      const totalPages = state.logs
+        .filter(l => l.studentId === stu.id || l.username === stu.username)
+        .reduce((sum, l) => sum + (Number(l.bookPages) || 0), 0);
+      if (totalPages >= 50) badges.push(`📚 Okuma Dostu (${totalPages} sf)`);
+      const habitDoneCount = (stu.habitDays || []).filter(Boolean).length;
+      if (habitDoneCount >= 3) badges.push(`✅ Haftalık Söz (${habitDoneCount}/7 Gün)`);
+      return badges;
+    }
+
+    function renderPersonalMilestonesStrip() {
+      const strip = document.getElementById("personalMilestonesStrip");
+      if (!strip) return;
+      const targetStu = currentUser?.role === "student"
+        ? (state.students.find(s => s.id === currentUser.id) || currentUser)
+        : (currentUser?.role === "parent" ? getLinkedStudentForParent() : null);
+
+      if (!targetStu) {
+        strip.innerHTML = "";
+        return;
+      }
+      const badges = getPersonalBadgesForStudent(targetStu);
+      strip.innerHTML = badges.map(b => `<span class="personal-badge-pill">${escapeHtml(b)}</span>`).join("");
+    }
+
+    function renderFocusClockBadge() {
+      const badge = document.getElementById("focusTimerClockBadge");
+      if (!badge) return;
+      const mins = String(Math.floor(focusRemainingSeconds / 60)).padStart(2, "0");
+      const secs = String(focusRemainingSeconds % 60).padStart(2, "0");
+      badge.textContent = `⏱️ Odak: ${mins}:${secs}`;
+    }
+
+    function toggleFocusTimerPanel() {
+      document.getElementById("focusTimerPanel")?.classList.toggle("hidden");
+      renderFocusClockBadge();
+    }
+
+    function setFocusPresetMinutes(mins, btnEl) {
+      pauseFocusCountdown();
+      focusPresetMinutes = mins;
+      focusRemainingSeconds = mins * 60;
+      document.querySelectorAll("#focusTimerPanel .chip-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      renderFocusClockBadge();
+    }
+
+    function startFocusCountdown() {
+      if (focusTimerInterval) return;
+      focusTimerInterval = setInterval(() => {
+        if (focusRemainingSeconds > 0) {
+          focusRemainingSeconds--;
+          renderFocusClockBadge();
+        } else {
+          completeFocusCountdown(true);
+        }
+      }, 1000);
+    }
+
+    function pauseFocusCountdown() {
+      if (focusTimerInterval) {
+        clearInterval(focusTimerInterval);
+        focusTimerInterval = null;
+      }
+    }
+
+    function completeFocusCountdown(showMsg = true) {
+      pauseFocusCountdown();
+      if (currentUser?.role === "student") {
+        const stu = state.students.find(s => s.id === currentUser.id);
+        if (stu) {
+          stu.focusMinutesToday = getFocusMinutesToday(stu) + focusPresetMinutes;
+          stu.focusDate = todayStr(0);
+          saveState();
+          upsertCoachingToCloud(stu, ["studentGrowth"]);
+          updateStudentStats();
+          if (showMsg) showNotice(`${focusPresetMinutes} dakikalık odak seansı kaydedildi (Bugün toplam: ${stu.focusMinutesToday} dk).`);
+        }
+      }
+      focusRemainingSeconds = focusPresetMinutes * 60;
+      renderFocusClockBadge();
+    }
+
+    function computeStudentPeriodRankings(studentId) {
+      const targetStu = state.students.find(s => s.id === studentId);
+      const stuTrack = inferStudentTrack(targetStu);
+      const cohort = state.students.filter(s => inferStudentTrack(s) === stuTrack);
+
+      const periods = [
+        { key: "yesterday", label: "Dün", logs: getLogsInRange(1, 1) },
+        { key: "week", label: "Son 1 Hafta", logs: getLogsInRange(6, 0) },
+        { key: "month", label: "Son 1 Ay", logs: getLogsInRange(29, 0) }
+      ];
+      const out = {};
+      periods.forEach(p => {
+        const totals = cohort.map(s => ({
+          id: s.id,
+          total: p.logs.filter(l => l.studentId === s.id).reduce((sum, l) => sum + sumCounts(l.counts), 0)
+        })).sort((a, b) => b.total - a.total);
+        const rank = totals.findIndex(x => x.id === studentId) + 1;
+        out[p.key] = { rank: rank || cohort.length, totalStudents: cohort.length, label: p.label, track: stuTrack };
+      });
+      return out;
+    }
+
+    function getRewardSymbolsForStudent(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      const track = inferStudentTrack(stu);
+      const cohort = state.students.filter(s => inferStudentTrack(s) === track);
+      const weekLogs = getLogsInRange(6, 0);
+      const allTotals = cohort.map(s => ({
+        id: s.id,
+        total: weekLogs.filter(l => l.studentId === s.id).reduce((sum, l) => sum + sumCounts(l.counts), 0)
+      })).sort((a, b) => b.total - a.total);
+
+      const rankIndex = allTotals.findIndex(x => x.id === studentId);
+      const isTop10 = rankIndex >= 0 && rankIndex < 10 && (allTotals[rankIndex]?.total || 0) > 0;
+
+      const avgTotal = allTotals.length ? allTotals.reduce((a, b) => a + b.total, 0) / allTotals.length : 0;
+      const myTotal = allTotals[rankIndex]?.total || 0;
+      const weeklyTarget = getDailyTargetForTrack(track) * 7;
+      const isAboveAvgAndTarget = myTotal > avgTotal && myTotal >= weeklyTarget;
+
+      let symbols = "";
+      if (isTop10) symbols += '<span class="reward-symbol" title="İlk 10">🫰</span>';
+      if (isAboveAvgAndTarget) symbols += '<span class="reward-symbol" title="Ortalama ve Hedef Üstü">👏🌟</span>';
+      return { symbolsHtml: symbols, isTop10, isAboveAvgAndTarget, rankNum: rankIndex + 1 };
+    }
+
+    function checkAndShowTop3Modal(studentId) {
+      const ranks = computeStudentPeriodRankings(studentId);
+      const topEntries = Object.values(ranks).filter(r => r.rank >= 1 && r.rank <= 3);
+      if (!topEntries.length) return;
+      document.getElementById("top3Title").textContent = "🏆 Tebrikler! İlk 3'tesiniz";
+      document.getElementById("top3Ranks").textContent =
+        topEntries.map(t => `${t.label} (${t.track}): ${t.rank}. sıra (${t.totalStudents} öğrenci arasında)`).join(" • ");
+      document.getElementById("top3Modal").classList.remove("hidden");
+    }
+
+    function closeTop3Modal() {
+      document.getElementById("top3Modal").classList.add("hidden");
+    }
+
+    // =========================================================
+    // GİRİŞ SONRASI KURULUM
+    // =========================================================
+    function renderRoleCapabilities() {
+      const stuBox = document.getElementById("studentCapabilitiesBox");
+      if (stuBox) {
+        const trackLabel = inferStudentTrack(currentUser);
+        const fieldLabel = trackLabel === "YKS" ? ` (${inferStudentFieldType(currentUser)})` : "";
+        stuBox.innerHTML =
+          `<strong>${escapeHtml(trackLabel)}${escapeHtml(fieldLabel)} Öğrenci Yetkileri:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için doğrudan sayı girişi yapabilir, hızlı ekleme butonlarını kullanabilir veya dünkü dağılımı şablon alarak giriş yapabilir, odak sayacını kullanabilir ve <strong>Hedef, Tekrar &amp; Check-in</strong> sekmesinden yanlış tekrar döngünüzü yönetebilirsiniz.`;
+      }
+
+      const tchBox = document.getElementById("teacherCapabilitiesBox");
+      if (tchBox) {
+        tchBox.innerHTML = currentUser?.superAdmin
+          ? `<strong>Süper Admin Yetkileri:</strong> LGS ve YKS sınav tarihlerini ayarlayabilir, kademeleri birlikte veya ayrı filtreleyerek yönetebilir, tekli veya toplu öğrenci ekleyebilir/silebilir, şifre sıfırlayabilir ve rehberlik/risk panosunu kullanabilirsiniz.`
+          : `<strong>Öğretmen Yetkileri:</strong> LGS ve YKS öğrencilerinizin erken uyarılarını izleyebilir, kendi mentör öğrencilerinizde soru/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu ve görüşme notu atayabilirsiniz.`;
+      }
+
+      const entryBox = document.getElementById("teacherEntryCapabilitiesBox");
+      if (entryBox) {
+        entryBox.innerHTML =
+          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrencinin kademesine (LGS veya YKS — TYT/AYT ve SAY/EA/SÖZ alanına) göre ders ve net hesaplama otomatik ayarlanır.`;
+      }
+    }
+

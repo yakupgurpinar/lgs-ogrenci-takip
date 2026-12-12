@@ -1,3 +1,43 @@
+    function checkAndShowTop3Modal(studentId) {
+      const ranks = computeStudentPeriodRankings(studentId);
+      const topEntries = Object.values(ranks).filter(r => r.rank >= 1 && r.rank <= 3);
+      if (!topEntries.length) return;
+      document.getElementById("top3Title").textContent = "🏆 Tebrikler! İlk 3'tesiniz";
+      document.getElementById("top3Ranks").textContent =
+        topEntries.map(t => `${t.label} (${t.track}): ${t.rank}. sıra (${t.totalStudents} öğrenci arasında)`).join(" • ");
+      document.getElementById("top3Modal").classList.remove("hidden");
+    }
+
+    function closeTop3Modal() {
+      document.getElementById("top3Modal").classList.add("hidden");
+    }
+
+    // =========================================================
+    // GİRİŞ SONRASI KURULUM
+    // =========================================================
+    function renderRoleCapabilities() {
+      const stuBox = document.getElementById("studentCapabilitiesBox");
+      if (stuBox) {
+        const trackLabel = inferStudentTrack(currentUser);
+        const fieldLabel = trackLabel === "YKS" ? ` (${inferStudentFieldType(currentUser)})` : "";
+        stuBox.innerHTML =
+          `<strong>${escapeHtml(trackLabel)}${escapeHtml(fieldLabel)} Öğrenci Yetkileri:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için doğrudan sayı girişi yapabilir, hızlı ekleme butonlarını kullanabilir veya dünkü dağılımı şablon alarak giriş yapabilir, odak sayacını kullanabilir ve <strong>Hedef, Tekrar &amp; Check-in</strong> sekmesinden yanlış tekrar döngünüzü yönetebilirsiniz.`;
+      }
+
+      const tchBox = document.getElementById("teacherCapabilitiesBox");
+      if (tchBox) {
+        tchBox.innerHTML = currentUser?.superAdmin
+          ? `<strong>Süper Admin Yetkileri:</strong> LGS ve YKS sınav tarihlerini ayarlayabilir, kademeleri birlikte veya ayrı filtreleyerek yönetebilir, tekli veya toplu öğrenci ekleyebilir/silebilir, şifre sıfırlayabilir ve rehberlik/risk panosunu kullanabilirsiniz.`
+          : `<strong>Öğretmen Yetkileri:</strong> LGS ve YKS öğrencilerinizin erken uyarılarını izleyebilir, kendi mentör öğrencilerinizde soru/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu ve görüşme notu atayabilirsiniz.`;
+      }
+
+      const entryBox = document.getElementById("teacherEntryCapabilitiesBox");
+      if (entryBox) {
+        entryBox.innerHTML =
+          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrencinin kademesine (LGS veya YKS — TYT/AYT ve SAY/EA/SÖZ alanına) göre ders ve net hesaplama otomatik ayarlanır.`;
+      }
+    }
+
     async function afterLogin(alreadySynced = false) {
       rememberLogin();
       renderNetStatus();
@@ -107,6 +147,9 @@
       renderCommAll();
       await loadPhase4FromCloud();
       renderPhase4Student();
+      await loadAttendanceFromCloud();
+      renderAttendanceViews();
+      if (isTeacher && state.activeTeacherTab === "att") renderAttendance();
       if (isTeacher) renderLinkStatusPanel();
       if (isSuperAdmin) renderSystemStatus();
       if (!isTeacher) setTimeout(() => maybeAskConsent(), 300);
@@ -3077,6 +3120,7 @@
       applyActiveSectionTabs();
       try { renderBadgeBoxes(); } catch (e) { console.error("badges", e); }
       try { renderPhase4Student(); } catch (e) { console.error("p4", e); }
+      try { renderAttendanceViews(); } catch (e) { console.error("att", e); }
 
       if (currentUser.role === "parent") {
         renderParentDashboard();

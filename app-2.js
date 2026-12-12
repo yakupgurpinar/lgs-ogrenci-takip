@@ -2217,6 +2217,218 @@
         if (currentUser?.role === "teacher" && state.hwSubTab === "curr" && !(document.activeElement && document.activeElement.id === "curCustomTopic")) renderCurriculumPane();
       }, 900);
     }
+    // =========================================================
+    // YOKLAMA / ETÜT TAKİBİ
+    // =========================================================
+    const ATT_STATUS = {
+      present: { ico: "✓", label: "Var", cls: "att-p" },
+      absent: { ico: "✗", label: "Yok", cls: "att-a" },
+      late: { ico: "⏱", label: "Geç", cls: "att-l" },
+      excused: { ico: "📄", label: "İzinli", cls: "att-e" }
+    };
+    let attDraft = {};
+    let attNotes = {};
+    function attState() {
+      state.attSessions = state.attSessions || [];
+      state.attMarks = state.attMarks || [];
+      return state;
+    }
+    async function loadAttendanceFromCloud() {
+      attState();
+      if (!usingCloudData() || !currentUser) { ensureLocalAttendance(); return; }
+      try {
+        const since = todayStr(-120);
+        const [s, m] = await Promise.all([
+          supaClient.from("attendance_sessions").select("*").gte("session_date", since).order("session_date", { ascending: false }).limit(5000),
+          supaClient.from("attendance_marks").select("*").limit(50000)
+        ]);
+        if (!s.error) state.attSessions = s.data || [];
+        if (!m.error) {
+          const ids = new Set(state.attSessions.map(x => x.id));
+          state.attMarks = (m.data || []).filter(x => ids.has(x.session_id));
+        }
+        saveState();
+      } catch (err) { console.error("attendance", err); }
+    }
+    function ensureLocalAttendance() {
+      if (!p4LocalDemo() || state.attSeeded) return;
+      state.attSeeded = true;
+      const studs = state.students.filter(s => s.branch === "8-A");
+      [[3, "ders", "Matematik", "2. ders", "yakup"], [1, "etut", "Fen Bilimleri", "Akşam etüdü", "ayse"]].forEach(([d, kind, subject, label, t], k) => {
+        const id = newUuid();
+        state.attSessions.push({ id, branch: "8-A", kind, subject, label, session_date: todayStr(-d), teacher_username: t, created_at: new Date().toISOString() });
+        studs.forEach((s, i) => state.attMarks.push({ session_id: id, student_username: s.username, status: i === 1 && k === 1 ? "absent" : (i === 1 ? "late" : "present"), note: "", updated_at: new Date().toISOString() }));
+      });
+    }
+    function attBranches() {
+      if (currentUser?.superAdmin) return Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort(p3BranchSort);
+      const me = lowerU(currentUser?.username);
+      const set = new Set(myTeachBranches());
+      state.students.filter(s => lowerU(s.mentorUsername) === me && s.branch).forEach(s => set.add(s.branch));
+      return Array.from(set).sort(p3BranchSort);
+    }
+    function attMarksOf(sessionId) { return (state.attMarks || []).filter(m => m.session_id === sessionId); }
+    function attCounts(sessionId) {
+      const c = { present: 0, absent: 0, late: 0, excused: 0 };
+      attMarksOf(sessionId).forEach(m => { c[m.status] = (c[m.status] || 0) + 1; });
+      return c;
+    }
+    function attStudentStats(username, days = 30) {
+      const since = todayStr(-days);
+      const sess = new Map((state.attSessions || []).filter(s => String(s.session_date) >= since).map(s => [s.id, s]));
+      const rows = (state.attMarks || []).filter(m => m.student_username === username && sess.has(m.session_id)).map(m => ({ ...m, s: sess.get(m.session_id) }));
+      const c = { present: 0, absent: 0, late: 0, excused: 0, total: rows.length };
+      rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
+      c.pct = rows.length ? Math.round(((c.present + c.late + c.excused) / rows.length) * 100) : null;
+      c.rows = rows.sort((a, b) => String(b.s.session_date).localeCompare(String(a.s.session_date)));
+      return c;
+    }
+    function attSessionTitle(s) {
+      return [s.kind === "etut" ? "Etüt" : "Ders", s.subject, s.label].filter(Boolean).join(" • ");
+    }
+
+    function renderAttendance() {
+      const box = document.getElementById("attBox");
+      if (!box || currentUser?.role !== "teacher") return;
+      attState();
+      const branches = attBranches();
+      if (!branches.length) { box.innerHTML = emptyStateHtml("📝", "Yoklama alabileceğiniz sınıf yok", "Sınıfa ders öğretmeni olarak atandığınızda ya da mentör öğrenciniz olduğunda yoklama burada açılır."); return; }
+      const br = branches.includes(state.attBranch) ? state.attBranch : branches[0];
+      state.attBranch = br;
+      const editing = state.attEditId ? (state.attSessions || []).find(s => s.id === state.attEditId) : null;
+      const studs = state.students.filter(s => s.branch === br).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+      if (!Object.keys(attDraft).length || attDraft.__branch !== br || attDraft.__edit !== (editing?.id || "")) {
+        attDraft = { __branch: br, __edit: editing?.id || "" }; attNotes = {};
+        studs.forEach(s => {
+          const m = editing ? attMarksOf(editing.id).find(x => x.student_username === s.username) : null;
+          attDraft[s.username] = m?.status || "present";
+          if (m?.note) attNotes[s.username] = m.note;
+        });
+      }
+      const subs = currentUser.superAdmin ? curSubjectsFor(br) : myClassPairs().filter(p => p.branch === br).map(p => p.subject);
+      const kind = editing?.kind || state.attKind || "ders";
+      const cnt = { present: 0, absent: 0, late: 0, excused: 0 };
+      studs.forEach(s => { cnt[attDraft[s.username] || "present"]++; });
+      const recent = (state.attSessions || []).filter(s => s.branch === br).sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)) || String(b.created_at).localeCompare(String(a.created_at))).slice(0, 12);
+      const me = lowerU(currentUser.username);
+      const summary = studs.map(s => ({ s, st: attStudentStats(s.username, 30) })).filter(x => x.st.total).sort((a, b) => (b.st.absent - a.st.absent) || (b.st.late - a.st.late));
+      box.innerHTML = `
+        ${editing ? `<div class="info-box" style="margin-top:0;">✏️ <b>${escapeHtml(formatShortDate(String(editing.session_date)))} • ${escapeHtml(attSessionTitle(editing))}</b> yoklamasını düzenliyorsunuz. <button type="button" class="link-btn" onclick="cancelAttEdit()">Vazgeç</button></div>` : ""}
+        <div class="row-actions">
+          <select style="max-width:140px;" ${editing ? "disabled" : ""} onchange="state.attBranch=this.value; attDraft={}; renderAttendance();">${branches.map(b => `<option ${b === br ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select>
+          <select id="attKind" style="max-width:120px;" onchange="state.attKind=this.value; renderAttendance();"><option value="ders" ${kind === "ders" ? "selected" : ""}>Ders</option><option value="etut" ${kind === "etut" ? "selected" : ""}>Etüt</option></select>
+          <select id="attSubject" style="max-width:200px;" onchange="state.attSubject=this.value;"><option value="">${kind === "etut" ? "Genel etüt" : "Ders seçin"}</option>${subs.map(s => `<option ${s === (editing ? editing.subject : (subs.includes(state.attSubject) ? state.attSubject : (kind === "ders" && subs.length === 1 ? subs[0] : ""))) ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select>
+          <input id="attLabel" placeholder="${kind === "etut" ? "ör. Akşam etüdü" : "ör. 3. ders"}" value="${escapeHtml(editing?.label || "")}" style="max-width:170px; margin:0;" />
+          <input id="attDate" type="date" value="${escapeHtml(editing ? String(editing.session_date).slice(0, 10) : todayStr(0))}" max="${todayStr(0)}" style="max-width:160px; margin:0;" />
+        </div>
+        <div class="row-actions" style="margin-top:6px;">
+          <span class="pill pill-green">✓ ${cnt.present}</span><span class="pill pill-red">✗ ${cnt.absent}</span><span class="pill pill-amber">⏱ ${cnt.late}</span><span class="pill pill-blue">📄 ${cnt.excused}</span>
+          <button type="button" class="chip-btn" onclick="attSetAll('present')">Hepsi var</button>
+          <small style="color:var(--muted);">Gelmeyen ya da geç kalan öğrencinin velisine Telegram / telefon bildirimi gider.</small>
+        </div>
+        <div class="att-list">
+          ${studs.map(s => {
+            const v = attDraft[s.username] || "present";
+            return `<div class="att-row ${ATT_STATUS[v].cls}">
+              <div class="att-name"><b>${escapeHtml(s.name)}</b> <small>${escapeHtml(s.studentNo || "")}</small></div>
+              <div class="att-btns">${Object.entries(ATT_STATUS).map(([k, o]) => `<button type="button" class="att-btn ${k === v ? "on " + o.cls : ""}" onclick="attSet('${escapeHtml(s.username)}', '${k}')" title="${o.label}">${o.ico} <span>${o.label}</span></button>`).join("")}</div>
+              ${v !== "present" ? `<input class="att-note" placeholder="Not (isteğe bağlı)" value="${escapeHtml(attNotes[s.username] || "")}" oninput="attNotes['${escapeHtml(s.username)}']=this.value" />` : ""}
+            </div>`;
+          }).join("") || `<small style="color:var(--muted);">Bu sınıfta öğrenci yok.</small>`}
+        </div>
+        ${studs.length ? `<div class="row-actions" style="margin-top:8px;"><button type="button" class="primary" onclick="saveAttendance()">${editing ? "💾 Değişiklikleri kaydet" : "💾 Yoklamayı kaydet"}</button></div>` : ""}
+
+        <h4 style="margin:16px 0 6px;">Son yoklamalar — ${escapeHtml(br)}</h4>
+        ${recent.length ? `<div class="table-wrap"><table class="p3-table"><thead><tr><th>Tarih</th><th>Yoklama</th><th>✓</th><th>✗</th><th>⏱</th><th>📄</th><th>Alan</th><th></th></tr></thead><tbody>
+          ${recent.map(s => { const c = attCounts(s.id); const mine = currentUser.superAdmin || lowerU(s.teacher_username) === me; return `<tr>
+            <td>${escapeHtml(formatShortDate(String(s.session_date).slice(0, 10)))}</td><td>${escapeHtml(attSessionTitle(s))}</td>
+            <td>${c.present}</td><td class="${c.absent ? "p3-bad" : ""}">${c.absent}</td><td class="${c.late ? "p3-mid" : ""}">${c.late}</td><td>${c.excused}</td>
+            <td>${escapeHtml(teacherRec(s.teacher_username)?.name || s.teacher_username)}</td>
+            <td>${mine ? `<button type="button" class="link-btn" onclick="editAttendance('${escapeHtml(s.id)}')">Düzenle</button> <button type="button" class="link-btn" style="color:#b91c1c;" onclick="deleteAttendance('${escapeHtml(s.id)}')">Sil</button>` : ""}</td></tr>`; }).join("")}
+        </tbody></table></div>` : `<small style="color:var(--muted);">Henüz yoklama alınmadı.</small>`}
+
+        <h4 style="margin:16px 0 6px;">Son 30 gün devam özeti</h4>
+        ${summary.length ? `<div class="table-wrap"><table class="p3-table"><thead><tr><th>Öğrenci</th><th>Yoklama</th><th>Yok</th><th>Geç</th><th>İzinli</th><th>Devam</th></tr></thead><tbody>
+          ${summary.map(({ s, st }) => `<tr><td><b>${escapeHtml(s.name)}</b></td><td>${st.total}</td><td class="${st.absent >= 3 ? "p3-bad" : (st.absent ? "p3-mid" : "")}">${st.absent}</td><td>${st.late}</td><td>${st.excused}</td><td class="${st.pct >= 90 ? "p3-good" : (st.pct >= 75 ? "p3-mid" : "p3-bad")}">%${st.pct}</td></tr>`).join("")}
+        </tbody></table></div>` : `<small style="color:var(--muted);">Yoklama alındıkça özet burada oluşur.</small>`}`;
+    }
+    function attSet(u, k) { attDraft[u] = k; renderAttendance(); }
+    function attSetAll(k) { Object.keys(attDraft).forEach(u => { if (!u.startsWith("__")) attDraft[u] = k; }); renderAttendance(); }
+    function editAttendance(id) { state.attEditId = id; attDraft = {}; renderAttendance(); document.getElementById("attBox")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    function cancelAttEdit() { state.attEditId = null; attDraft = {}; renderAttendance(); }
+    async function saveAttendance() {
+      const br = state.attBranch;
+      const editing = state.attEditId ? state.attSessions.find(s => s.id === state.attEditId) : null;
+      const kind = document.getElementById("attKind")?.value || "ders";
+      const subject = document.getElementById("attSubject")?.value || "";
+      const label = (document.getElementById("attLabel")?.value || "").trim().slice(0, 60);
+      const date = document.getElementById("attDate")?.value || todayStr(0);
+      if (kind === "ders" && !subject) return alert("Ders yoklaması için dersi seçin.");
+      if (date > todayStr(0)) return alert("İleri tarihli yoklama alınamaz.");
+      const studs = state.students.filter(s => s.branch === br);
+      const sid = editing?.id || newUuid();
+      const session = { id: sid, branch: br, kind, subject, label, session_date: date, teacher_username: editing?.teacher_username || currentUser.username || "" };
+      if (!editing && state.attSessions.some(s => s.branch === br && String(s.session_date).slice(0, 10) === date && s.kind === kind && s.subject === subject && s.label === label)) {
+        if (!confirm("Bu sınıf için aynı gün, aynı ders/etüt adıyla bir yoklama zaten var. Yine de yeni yoklama olarak kaydedilsin mi?")) return;
+      }
+      const marks = studs.map(s => ({ session_id: sid, student_username: s.username, status: attDraft[s.username] || "present", note: attDraft[s.username] === "present" ? "" : (attNotes[s.username] || "").slice(0, 200), updated_at: new Date().toISOString() }));
+      if (usingCloudData()) {
+        if (editing) {
+          const { error } = await supaClient.from("attendance_sessions").update({ kind, subject, label, session_date: date }).eq("id", sid);
+          if (error) return alert(error.message);
+        } else {
+          const { error } = await supaClient.from("attendance_sessions").insert(session);
+          if (error) return alert(error.message);
+        }
+        const { error } = await supaClient.from("attendance_marks").upsert(marks, { onConflict: "session_id,student_username" });
+        if (error) return alert(error.message);
+      }
+      if (editing) Object.assign(editing, { kind, subject, label, session_date: date });
+      else state.attSessions.unshift({ ...session, created_at: new Date().toISOString() });
+      state.attMarks = state.attMarks.filter(m => m.session_id !== sid).concat(marks);
+      saveState();
+      const absent = marks.filter(m => m.status === "absent").length, late = marks.filter(m => m.status === "late").length;
+      state.attEditId = null; attDraft = {};
+      renderAttendance();
+      showNotice(`📝 Yoklama kaydedildi • ${absent} yok, ${late} geç${absent + late ? " — velilere bildirim gönderildi" : ""}.`);
+    }
+    async function deleteAttendance(id) {
+      const s = state.attSessions.find(x => x.id === id);
+      if (!s || !confirm(`${formatShortDate(String(s.session_date).slice(0, 10))} • ${attSessionTitle(s)} yoklaması silinsin mi? Bu işlem geri alınamaz.`)) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("attendance_sessions").delete().eq("id", id); if (error) return alert(error.message); }
+      state.attSessions = state.attSessions.filter(x => x.id !== id);
+      state.attMarks = state.attMarks.filter(m => m.session_id !== id);
+      if (state.attEditId === id) state.attEditId = null;
+      saveState(); attDraft = {}; renderAttendance();
+    }
+    function attendanceStudentHtml(stu) {
+      if (!stu) return "";
+      const st = attStudentStats(stu.username, 30);
+      if (!st.total) return `<small style="color:var(--muted);">Son 30 günde yoklama kaydı yok.</small>`;
+      const miss = st.rows.filter(r => r.status !== "present").slice(0, 8);
+      return `<div class="p3-tiles">
+          <div class="p3-tile ${st.pct >= 90 ? "good" : (st.pct >= 75 ? "mid" : "bad")}"><small>Devam (30 gün)</small><b>%${st.pct}</b><span>${st.total} yoklama</span></div>
+          <div class="p3-tile ${st.absent ? "bad" : "good"}"><small>Gelmedi</small><b>${st.absent}</b><span>ders / etüt</span></div>
+          <div class="p3-tile ${st.late ? "mid" : ""}"><small>Geç kaldı</small><b>${st.late}</b><span>&nbsp;</span></div>
+          <div class="p3-tile"><small>İzinli</small><b>${st.excused}</b><span>&nbsp;</span></div>
+        </div>
+        ${miss.length ? `<div class="att-hist">${miss.map(r => `<div><span class="pill ${r.status === "absent" ? "pill-red" : (r.status === "late" ? "pill-amber" : "pill-blue")}">${ATT_STATUS[r.status].ico} ${ATT_STATUS[r.status].label}</span> ${escapeHtml(formatShortDate(String(r.s.session_date).slice(0, 10)))} • ${escapeHtml(attSessionTitle(r.s))}${r.note ? ` <small style="color:var(--muted);">— ${escapeHtml(r.note)}</small>` : ""}</div>`).join("")}</div>` : `<small style="color:var(--muted);">Son 30 günde devamsızlık yok 👏</small>`}`;
+    }
+    function renderAttendanceViews() {
+      const sb = document.getElementById("stuAttendanceBox");
+      if (sb) sb.innerHTML = currentUser?.role === "student" ? `<h4 class="step-title" style="margin-top:0;"><span class="step-num">📝</span> Devam Durumum</h4>${attendanceStudentHtml(state.students.find(s => s.id === currentUser.id) || currentUser)}` : "";
+      const pb = document.getElementById("parentAttendanceBox");
+      if (pb) pb.innerHTML = currentUser?.role === "parent" ? attendanceStudentHtml(getLinkedStudentForParent()) : "";
+    }
+    let attTimer = null;
+    function debouncedAtt() {
+      clearTimeout(attTimer);
+      attTimer = setTimeout(async () => {
+        await loadAttendanceFromCloud();
+        renderAttendanceViews();
+        if (currentUser?.role === "teacher" && state.activeTeacherTab === "att" && !state.attEditId && !(document.activeElement && /^att/.test(document.activeElement.className || document.activeElement.id || ""))) renderAttendance();
+      }, 900);
+    }
     function renderStudentTopicWeakness(stu) {
       const box = document.getElementById("stuTopicWeaknessBox");
       if (!box) return;

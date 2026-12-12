@@ -13,7 +13,7 @@
   <title>LGS &amp; YKS Günlük Soru ve Deneme Takip Sistemi — Yakup Gürpınar</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 46 46%22%3E%3Crect width=%2246%22 height=%2246%22 rx=%2212%22 fill=%22%232563eb%22/%3E%3Cpath d=%22M12 31C16 14 21 14 23 23C25 32 30 32 34 15%22 stroke=%22%23fef08a%22 stroke-width=%223%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="app.css?v=39" />
+  <link rel="stylesheet" href="app.css?v=40" />
 </head>
 <body>
   <!-- ================= LOGO (Fen • Matematik • Bilgisayar Mühendisliği) ================= -->
@@ -382,6 +382,7 @@
           <div class="stats" id="parentStatsGrid"></div>
           <div class="sub-panel" style="margin-top:12px;"><h4 style="margin:0 0 6px;">📊 Kademedeki Yeri</h4><div id="parentPercentileBox"></div></div>
           <div class="sub-panel" style="margin-top:12px;"><div id="parentBadgesBox"></div></div>
+          <div class="sub-panel" style="margin-top:12px;"><h4 style="margin:0 0 6px;">📝 Devam Durumu (son 30 gün)</h4><div id="parentAttendanceBox"></div></div>
           <div class="sub-panel" style="margin-top:12px;"><h4 style="margin:0 0 6px;">📚 Sınıfta İşlenen Konular</h4><div id="parentCurriculumBox"></div></div>
 
           <div class="info-box" style="margin-top:14px;">
@@ -584,6 +585,9 @@
             <button type="button" id="secTab_comm" class="section-tab-btn" onclick="switchSectionTab('comm')">
               <span class="tab-ico">💬</span><span class="tab-short">İletişim</span><span class="tab-text">İletişim <span id="commTabBadge" class="pill pill-red tab-badge hidden"></span><small class="tab-sub">Duyuru, veli mesajları, görüşme takvimi</small></span>
             </button>
+            <button type="button" id="secTab_att" class="section-tab-btn" onclick="switchSectionTab('att')">
+              <span class="tab-ico">✅</span><span class="tab-short">Yoklama</span><span class="tab-text">Yoklama &amp; Etüt<small class="tab-sub">Ders / etüt yoklaması, devam özeti</small></span>
+            </button>
             <button type="button" id="secTab_entry" class="section-tab-btn" onclick="switchSectionTab('entry')">
               <span class="tab-ico">📝</span><span class="tab-short">Giriş</span><span class="tab-text">Soru &amp; Deneme Girişi<small class="tab-sub">Geçmiş gün düzeltme, deneme ekleme</small></span>
             </button>
@@ -772,6 +776,17 @@
         <div id="stuHomeworkBox"></div>
       </div>
 
+      <!-- ===== YOKLAMA & ETÜT (öğretmen) ===== -->
+      <div id="attCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h3>✅ Yoklama &amp; Etüt Takibi</h3>
+            <small class="section-desc">Sınıfı seçin, gelmeyenleri işaretleyip kaydedin. Gelmeyen veya geç kalan öğrencinin velisine anında bildirim gider.</small>
+          </div>
+        </div>
+        <div id="attBox"></div>
+      </div>
+
       <!-- ===== İLETİŞİM (öğretmen & öğrenci) ===== -->
       <div id="commCard" class="card hidden">
         <div class="section-head">
@@ -793,6 +808,7 @@
         <div class="sub-panel" style="margin-bottom:16px;"><div id="stuBadgesBox"></div></div>
         <div class="sub-panel" style="margin-bottom:16px;"><div id="stuPracticeBox"></div></div>
         <div class="sub-panel" style="margin-bottom:16px;"><div id="stuCurriculumBox"></div></div>
+        <div class="sub-panel" style="margin-bottom:16px;"><div id="stuAttendanceBox"></div></div>
         <div class="sub-panel" style="margin-bottom:16px;">
           <h4 class="step-title"><span class="step-num">🗓️</span> Haftalık Çalışma Planım</h4>
           <div id="stuWeeklyPlanBox"></div>
@@ -1580,9 +1596,9 @@
     </section>
   </div>
 
-  <script defer src="app-1.js?v=39"></script>
-  <script defer src="app-2.js?v=39"></script>
-  <script defer src="app-3.js?v=39"></script>
-  <script defer src="app-4.js?v=39"></script>
+  <script defer src="app-1.js?v=40"></script>
+  <script defer src="app-2.js?v=40"></script>
+  <script defer src="app-3.js?v=40"></script>
+  <script defer src="app-4.js?v=40"></script>
 </body>
 </html>

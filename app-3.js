@@ -157,6 +157,7 @@
         document.getElementById("teacherHomeworkCard")?.classList.add("hidden");
         document.getElementById("studentHomeworkCard")?.classList.add("hidden");
         document.getElementById("commCard")?.classList.add("hidden");
+        document.getElementById("attCard")?.classList.add("hidden");
         return;
       }
 
@@ -169,7 +170,8 @@
           reports: "secTab_reports",
           analytics: "secTab_analytics",
           admin: "secTab_admin",
-          comm: "secTab_comm"
+          comm: "secTab_comm",
+          att: "secTab_att"
         };
         Object.entries(tMap).forEach(([key, btnId]) => {
           document.getElementById(btnId)?.classList.toggle("active", key === tTab);
@@ -184,6 +186,7 @@
         document.getElementById("teacherReportsWrapper")?.classList.toggle("hidden", tTab !== "reports");
         document.getElementById("teacherAdminCard")?.classList.toggle("hidden", tTab !== "admin");
         document.getElementById("commCard")?.classList.toggle("hidden", tTab !== "comm");
+        document.getElementById("attCard")?.classList.toggle("hidden", tTab !== "att");
 
         const showAnalytics = tTab === "analytics";
         document.getElementById("analyticsChartCard")?.classList.toggle("hidden", !showAnalytics);
@@ -207,6 +210,7 @@
         document.getElementById("teacherEntryCard")?.classList.add("hidden");
         document.getElementById("teacherReportsWrapper")?.classList.add("hidden");
         document.getElementById("teacherAdminCard")?.classList.add("hidden");
+        document.getElementById("attCard")?.classList.add("hidden");
 
         document.getElementById("studentControls")?.classList.toggle("hidden", sTab !== "stu_entry");
         document.getElementById("studentCoachCard")?.classList.toggle("hidden", sTab !== "stu_coach");
@@ -233,6 +237,7 @@
       if (tabKey === "homework") renderTeacherHomework();
       if (tabKey === "stu_homework") renderStudentHomework();
       if (tabKey === "comm" || tabKey === "stu_comm") renderCommAll();
+      if (tabKey === "att") renderAttendance();
       const layout = document.getElementById("appLayout");
       if (layout && layout.getBoundingClientRect().top < 0) {
         layout.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -373,6 +378,8 @@
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => debouncedComm())
         .on("postgres_changes", { event: "*", schema: "public", table: "curriculum_progress" }, () => debouncedP4())
+        .on("postgres_changes", { event: "*", schema: "public", table: "attendance_sessions" }, () => debouncedAtt())
+        .on("postgres_changes", { event: "*", schema: "public", table: "attendance_marks" }, () => debouncedAtt())
         .on("postgres_changes", { event: "*", schema: "public", table: "practice_items" }, () => debouncedP4())
         .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, () => debouncedComm())
         .on("postgres_changes", { event: "*", schema: "public", table: "meeting_slots" }, () => debouncedComm())
@@ -1794,7 +1801,7 @@ notify pgrst, 'reload schema';`;
         }) + `<div class="info-box" style="margin-top:10px; margin-bottom:0;">
             <strong>✍️ Telegram'dan hızlı kayıt</strong>
             <div style="font-size:0.84rem; margin-top:4px;">Bota şöyle yaz: <code>${({ YKS: "tr 20 par 30 mat 40 aytmat 25 fiz 10", LISE: "mat 40 fiz 20 kim 15 edb 20 kitap 15", ORTA: "mat 30 fen 20 tr 20 sos 10 kitap 15" })[inferStudentTrack(currentUser)] || "mat 40 fen 30 tr 20 par 25 kitap 15"}</code> — bugünkü kaydına eklenir, bot hedefe ne kadar kaldığını söyler.</div>
-            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Kısaltmalar: ${({ YKS: "tr, par, mat (TYT), fen (TYT), sos (TYT), aytmat, fiz, kim, biy, edb", LISE: "mat, fiz, kim, biy, edb, par, tar, cog, fel, ing, din", ORTA: "mat, fen, tr, par, sos, din, ing" })[inferStudentTrack(currentUser)] || "mat, fen, tr, par, ink, din, ing"}, kitap • Yanlış girdiysen: <code>/duzelt mat 35</code> • Uygulamadaki sayılar bir sonraki eşitlemede güncellenir.</div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Kısaltmalar: ${({ YKS: "tr, par, mat (TYT), fen (TYT), sos (TYT), aytmat, fiz, kim, biy, edb", LISE: "mat, fiz, kim, biy, edb, par, tar, cog, fel, ing, din", ORTA: "mat, fen, tr, par, sos, din, ing" })[inferStudentTrack(currentUser)] || "mat, fen, tr, par, ink, din, ing"}, kitap • Yanlış girdiysen: <code>/duzelt mat 35</code> • Ödevlerin: <code>/odev</code>, bitirdiğini işaretle: <code>/bitti 1</code> • Uygulamadaki sayılar bir sonraki eşitlemede güncellenir.</div>
           </div>`;
       }
       const t = document.getElementById("teacherTelegramAutoBox");
@@ -3068,45 +3075,5 @@ notify pgrst, 'reload schema';`;
       if (isTop10) symbols += '<span class="reward-symbol" title="İlk 10">🫰</span>';
       if (isAboveAvgAndTarget) symbols += '<span class="reward-symbol" title="Ortalama ve Hedef Üstü">👏🌟</span>';
       return { symbolsHtml: symbols, isTop10, isAboveAvgAndTarget, rankNum: rankIndex + 1 };
-    }
-
-    function checkAndShowTop3Modal(studentId) {
-      const ranks = computeStudentPeriodRankings(studentId);
-      const topEntries = Object.values(ranks).filter(r => r.rank >= 1 && r.rank <= 3);
-      if (!topEntries.length) return;
-      document.getElementById("top3Title").textContent = "🏆 Tebrikler! İlk 3'tesiniz";
-      document.getElementById("top3Ranks").textContent =
-        topEntries.map(t => `${t.label} (${t.track}): ${t.rank}. sıra (${t.totalStudents} öğrenci arasında)`).join(" • ");
-      document.getElementById("top3Modal").classList.remove("hidden");
-    }
-
-    function closeTop3Modal() {
-      document.getElementById("top3Modal").classList.add("hidden");
-    }
-
-    // =========================================================
-    // GİRİŞ SONRASI KURULUM
-    // =========================================================
-    function renderRoleCapabilities() {
-      const stuBox = document.getElementById("studentCapabilitiesBox");
-      if (stuBox) {
-        const trackLabel = inferStudentTrack(currentUser);
-        const fieldLabel = trackLabel === "YKS" ? ` (${inferStudentFieldType(currentUser)})` : "";
-        stuBox.innerHTML =
-          `<strong>${escapeHtml(trackLabel)}${escapeHtml(fieldLabel)} Öğrenci Yetkileri:</strong> Türkiye saati ile yalnızca mevcut gün (${escapeHtml(todayStr(0))}) için doğrudan sayı girişi yapabilir, hızlı ekleme butonlarını kullanabilir veya dünkü dağılımı şablon alarak giriş yapabilir, odak sayacını kullanabilir ve <strong>Hedef, Tekrar &amp; Check-in</strong> sekmesinden yanlış tekrar döngünüzü yönetebilirsiniz.`;
-      }
-
-      const tchBox = document.getElementById("teacherCapabilitiesBox");
-      if (tchBox) {
-        tchBox.innerHTML = currentUser?.superAdmin
-          ? `<strong>Süper Admin Yetkileri:</strong> LGS ve YKS sınav tarihlerini ayarlayabilir, kademeleri birlikte veya ayrı filtreleyerek yönetebilir, tekli veya toplu öğrenci ekleyebilir/silebilir, şifre sıfırlayabilir ve rehberlik/risk panosunu kullanabilirsiniz.`
-          : `<strong>Öğretmen Yetkileri:</strong> LGS ve YKS öğrencilerinizin erken uyarılarını izleyebilir, kendi mentör öğrencilerinizde soru/deneme düzenleyebilir ve öğrenciye tıklayarak koçluk aksiyonu ve görüşme notu atayabilirsiniz.`;
-      }
-
-      const entryBox = document.getElementById("teacherEntryCapabilitiesBox");
-      if (entryBox) {
-        entryBox.innerHTML =
-          `<strong>Kayıt &amp; Deneme Girişi:</strong> Seçtiğiniz öğrencinin kademesine (LGS veya YKS — TYT/AYT ve SAY/EA/SÖZ alanına) göre ders ve net hesaplama otomatik ayarlanır.`;
-      }
     }
 

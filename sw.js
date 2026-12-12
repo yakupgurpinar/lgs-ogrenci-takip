@@ -6,7 +6,7 @@
  * - Telefon bildirimleri (Web Push) burada gösterilir.
  * Yeni sürüm yayınlarken CACHE_VERSION değerini artırın.
  */
-const CACHE_VERSION = "v2-2026-12-12";
+const CACHE_VERSION = "v3-2026-12-12";
 const SHELL_CACHE = "lgs-shell-" + CACHE_VERSION;
 const CDN_CACHE = "lgs-cdn-" + CACHE_VERSION;
 const SHELL_FILES = [

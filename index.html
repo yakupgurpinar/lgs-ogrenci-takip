@@ -1108,6 +1108,33 @@
     .help-block li { margin-bottom:4px; }
     .login-remember { text-align:center; font-size:0.78rem; color:var(--muted); margin-top:12px; line-height:1.45; }
     .login-links { text-align:center; margin-top:14px; font-size:0.84rem; color:var(--muted); }
+    .p3-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin:6px 0 10px; }
+    .p3-tile { border:1px solid var(--border); border-radius:12px; padding:9px 11px; background:var(--card); display:flex; flex-direction:column; gap:2px; }
+    .p3-tile small { color:var(--muted); font-size:0.74rem; }
+    .p3-tile b { font-size:1.25rem; }
+    .p3-tile span { color:var(--muted); font-size:0.72rem; }
+    .p3-tile.good { border-color:#16a34a; background:rgba(22,163,74,0.07); }
+    .p3-tile.mid { border-color:#f59e0b; background:rgba(245,158,11,0.08); }
+    .p3-tile.bad { border-color:#dc2626; background:rgba(220,38,38,0.07); }
+    .p3-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+    .p3-table th.p3-sort { cursor:pointer; user-select:none; }
+    .p3-table th.p3-sort.on { text-decoration:underline; }
+    .p3-table td.p3-good { color:#15803d; font-weight:700; }
+    .p3-table td.p3-mid { color:#b45309; font-weight:700; }
+    .p3-table td.p3-bad { color:#b91c1c; font-weight:700; background:rgba(220,38,38,0.06); }
+    .p3-table td.p3-na { color:var(--muted); }
+    .p3-badge-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+    .p3-badges { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px; }
+    .p3-badges.compact { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
+    .p3-badge { display:flex; gap:9px; align-items:flex-start; border:1px dashed var(--border); border-radius:12px; padding:8px 10px; opacity:0.72; }
+    .p3-badge.on { border-style:solid; border-color:#f59e0b; background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(250,204,21,0.06)); opacity:1; }
+    .p3-badge-ic { font-size:1.6rem; line-height:1; filter:grayscale(1); }
+    .p3-badge.on .p3-badge-ic { filter:none; }
+    .p3-badge-body { flex:1; min-width:0; }
+    .p3-badge-t { font-weight:800; font-size:0.86rem; }
+    .p3-badge-d { font-size:0.72rem; color:var(--muted); }
+    .p3-bar { height:5px; border-radius:4px; background:rgba(148,163,184,0.25); margin:4px 0 2px; overflow:hidden; }
+    .p3-bar i { display:block; height:100%; background:#2563eb; border-radius:4px; }
     .ls-kpis { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
     .ls-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
     .ls-table th, .ls-table td { padding:5px 6px; border-bottom:1px solid var(--border); text-align:left; }
@@ -1565,6 +1592,8 @@
           <div id="parentHeroBanner" class="parent-hero-banner"></div>
 
           <div class="stats" id="parentStatsGrid"></div>
+          <div class="sub-panel" style="margin-top:12px;"><h4 style="margin:0 0 6px;">📊 Kademedeki Yeri</h4><div id="parentPercentileBox"></div></div>
+          <div class="sub-panel" style="margin-top:12px;"><div id="parentBadgesBox"></div></div>
 
           <div class="info-box" style="margin-top:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1971,6 +2000,7 @@
             <small class="section-desc">Hedefini belirle, haftanı 2 dakikada değerlendir ve yanlış yaptığın konuları tekrar takvimine ekle.</small>
           </div>
         </div>
+        <div class="sub-panel" style="margin-bottom:16px;"><div id="stuBadgesBox"></div></div>
         <div class="sub-panel" style="margin-bottom:16px;">
           <h4 class="step-title"><span class="step-num">🗓️</span> Haftalık Çalışma Planım</h4>
           <div id="stuWeeklyPlanBox"></div>
@@ -2590,6 +2620,16 @@
         <details id="branchTeacherPanel" class="panel hidden">
           <summary>👩‍🏫 Sınıf Ders Öğretmenleri <small>Her sınıfın her dersine ayrı öğretmen</small></summary>
           <div class="panel-body"><div id="branchTeacherBox"></div></div>
+        </details>
+
+        <details id="schoolDashPanel" class="panel hidden" open>
+          <summary>🏫 Okul Geneli Pano <small>Sınıf sınıf etkinlik, hedef, ödev, deneme, risk</small></summary>
+          <div class="panel-body"><div id="schoolDashBox"></div></div>
+        </details>
+
+        <details id="teacherActivityPanel" class="panel hidden">
+          <summary>👩‍🏫 Öğretmen Etkinlik Raporu <small>Ödev, kontrol, iletişim, mentörlük</small></summary>
+          <div class="panel-body"><div id="teacherActivityBox"></div></div>
         </details>
 
         <details id="systemStatusPanel" class="panel hidden">
@@ -7504,6 +7544,296 @@
       }, 800);
     }
 
+    // =========================================================
+    // AŞAMA 3: OKUL PANOSU • ÖĞRETMEN ETKİNLİĞİ • ROZETLER • GİZLİ SIRALAMA
+    // =========================================================
+    function p3Logs(stu, from, to) {
+      return getLogsInRange(from, to).filter(l => l.studentId === stu.id || l.username === stu.username);
+    }
+    function p3Pct(a, b) { return b ? Math.round((a / b) * 100) : null; }
+    function p3Cell(v, good, mid, suffix = "%") {
+      if (v === null || v === undefined || Number.isNaN(v)) return `<td class="p3-na">–</td>`;
+      const cls = v >= good ? "p3-good" : (v >= mid ? "p3-mid" : "p3-bad");
+      return `<td class="${cls}">${v}${suffix}</td>`;
+    }
+    function p3TgLinks() { return (typeof tgState !== "undefined" && tgState.links) || []; }
+    function p3HwStats(students, sinceDays) {
+      const today = todayStr(0), since = todayStr(-sinceDays);
+      let total = 0, done = 0;
+      (state.bookHomeworks || []).forEach(h => {
+        const due = String(h.due_date || "").slice(0, 10);
+        if (!due || due > today || due < since) return;
+        students.forEach(s => {
+          if (!inAudience(s, h)) return;
+          total++;
+          if (hwDone(h, s.username)) done++;
+        });
+      });
+      return { total, done, pct: p3Pct(done, total) };
+    }
+    function p3LastExamNet(stu, days = 60) {
+      const since = todayStr(-days);
+      const ex = state.exams.filter(e => (e.studentId === stu.id || e.username === stu.username) && String(e.date) >= since)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      return ex.length ? Number(ex[ex.length - 1].net) || 0 : null;
+    }
+    function p3ClassStats(branch, studs) {
+      const links = p3TgLinks();
+      const n = studs.length;
+      let active = 0, weekQ = 0, goalDays = 0, risky = 0, parentTg = 0;
+      const nets = [];
+      studs.forEach(s => {
+        const logs = p3Logs(s, 6, 0);
+        const goal = getDailyTargetForTrack(inferStudentTrack(s));
+        if (logs.some(l => sumCounts(l.counts) > 0)) active++;
+        weekQ += logs.reduce((a, l) => a + sumCounts(l.counts), 0);
+        goalDays += logs.filter(l => sumCounts(l.counts) >= goal).length;
+        if (computeStudentRiskProfile(s).score >= 25) risky++;
+        if (links.some(l => l.username === s.username && l.role === "parent" && l.active !== false)) parentTg++;
+        const net = p3LastExamNet(s);
+        if (net !== null) nets.push({ net, track: inferStudentTrack(s) });
+      });
+      const hw = p3HwStats(studs, 14);
+      const tracks = Array.from(new Set(studs.map(s => inferStudentTrack(s))));
+      return {
+        branch, n, tracks,
+        activePct: p3Pct(active, n),
+        avgWeekQ: n ? Math.round(weekQ / n) : 0,
+        goalPct: p3Pct(goalDays, n * 7),
+        hwPct: hw.pct, hwTotal: hw.total,
+        examAvg: nets.length ? Number((nets.reduce((a, x) => a + x.net, 0) / nets.length).toFixed(1)) : null,
+        examN: nets.length,
+        risky,
+        parentTgPct: p3Pct(parentTg, n)
+      };
+    }
+    function p3BranchSort(a, b) { return String(a).localeCompare(String(b), "tr", { numeric: true }); }
+
+    function renderSchoolDashboard() {
+      const box = document.getElementById("schoolDashBox");
+      if (!box || !(currentUser?.role === "teacher" && currentUser.superAdmin)) return;
+      const trackF = state.schoolDashTrack || "ALL";
+      const studs = state.students.filter(s => trackF === "ALL" || inferStudentTrack(s) === trackF);
+      const byBranch = {};
+      studs.forEach(s => { (byBranch[s.branch || "—"] = byBranch[s.branch || "—"] || []).push(s); });
+      const rows = Object.keys(byBranch).sort(p3BranchSort).map(b => p3ClassStats(b, byBranch[b]));
+      const all = p3ClassStats("Okul geneli", studs);
+      const sortKey = state.schoolDashSort || "branch";
+      if (sortKey !== "branch") rows.sort((a, b) => (sortKey === "risky" ? b.risky - a.risky : (a[sortKey] ?? 999) - (b[sortKey] ?? 999)));
+      const th = (k, label, title) => `<th class="p3-sort ${sortKey === k ? "on" : ""}" title="${escapeHtml(title)}" onclick="state.schoolDashSort='${k}'; renderSchoolDashboard();">${label}</th>`;
+      const tile = (label, val, sub, cls = "") => `<div class="p3-tile ${cls}"><small>${label}</small><b>${val}</b><span>${sub}</span></div>`;
+      const fmt = v => v === null ? "–" : `%${v}`;
+      box.innerHTML = `
+        <div class="row-actions" style="margin-bottom:8px;">
+          <select style="max-width:190px;" onchange="state.schoolDashTrack=this.value; renderSchoolDashboard();">
+            <option value="ALL">Tüm kademeler</option>
+            ${TRACKS.map(t => `<option value="${t}" ${t === trackF ? "selected" : ""}>${escapeHtml(TRACK_LABELS[t] || t)}</option>`).join("")}
+          </select>
+          <small style="color:var(--muted);">Son 7 gün • ödevler son 14 günde teslim tarihi gelenler • deneme: son 60 gündeki son deneme</small>
+        </div>
+        <div class="p3-tiles">
+          ${tile("Öğrenci", all.n, `${rows.length} sınıf`)}
+          ${tile("Aktif (7 gün)", fmt(all.activePct), "en az 1 gün kayıt", all.activePct >= 80 ? "good" : (all.activePct >= 50 ? "mid" : "bad"))}
+          ${tile("Hedef tutturma", fmt(all.goalPct), "öğrenci-gün oranı", all.goalPct >= 60 ? "good" : (all.goalPct >= 35 ? "mid" : "bad"))}
+          ${tile("Ödev yapılma", fmt(all.hwPct), `${all.hwTotal} öğrenci-ödev`, all.hwPct === null ? "" : (all.hwPct >= 80 ? "good" : (all.hwPct >= 60 ? "mid" : "bad")))}
+          ${tile("Riskli öğrenci", all.risky, "rehberlik puanı ≥ 25", all.risky ? "bad" : "good")}
+          ${tile("Veli Telegram", fmt(all.parentTgPct), "bildirim alan veli", all.parentTgPct >= 70 ? "good" : (all.parentTgPct >= 40 ? "mid" : "bad"))}
+        </div>
+        <div class="table-wrap"><table class="p3-table">
+          <thead><tr>
+            ${th("branch", "Sınıf", "Sınıfa göre sırala")}<th>Kademe</th><th>Öğr.</th>
+            ${th("activePct", "Aktif", "Son 7 günde en az bir gün kayıt giren öğrenci oranı")}
+            ${th("avgWeekQ", "Ort. soru/hafta", "Öğrenci başına son 7 gün soru")}
+            ${th("goalPct", "Hedef", "Günlük hedefin tutturulduğu öğrenci-gün oranı")}
+            ${th("hwPct", "Ödev", "Son 14 günde teslim tarihi gelen ödevlerin yapılma oranı")}
+            ${th("examAvg", "Son deneme ort. net", "Son 60 günde denemesi olan öğrencilerin son netleri")}
+            ${th("risky", "Riskli", "Rehberlik risk puanı 25 ve üzeri")}
+            ${th("parentTgPct", "Veli TG", "Telegram'a bağlı veli oranı")}
+          </tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr>
+              <td><b>${escapeHtml(r.branch)}</b></td>
+              <td>${r.tracks.map(t => `<span class="pill ${isYksFam(t) ? "pill-purple" : "pill-blue"}">${escapeHtml(trackShort(t))}</span>`).join(" ")}</td>
+              <td>${r.n}</td>
+              ${p3Cell(r.activePct, 80, 50)}
+              <td>${r.avgWeekQ}</td>
+              ${p3Cell(r.goalPct, 60, 35)}
+              ${p3Cell(r.hwPct, 80, 60)}
+              <td>${r.examAvg === null ? "–" : `${r.examAvg} <small style="color:var(--muted);">(${r.examN})</small>`}</td>
+              <td class="${r.risky ? "p3-bad" : "p3-good"}">${r.risky}</td>
+              ${p3Cell(r.parentTgPct, 70, 40)}
+            </tr>`).join("") || `<tr><td colspan="10" style="color:var(--muted);">Öğrenci yok.</td></tr>`}
+          </tbody>
+        </table></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Sütun başlığına tıklayarak sıralayabilirsiniz (en zayıf sınıf en üstte). Farklı kademelerin deneme netleri birbiriyle karşılaştırılamaz; kademe filtresini kullanın.</small>`;
+    }
+
+    // ---------- Öğretmen etkinlik raporu ----------
+    function p3TeacherActivity(t, days) {
+      const sinceIso = new Date(Date.now() - days * 864e5).toISOString();
+      const sinceDay = todayStr(-days), today = todayStr(0);
+      const me = lowerU(t.username);
+      const names = new Set([lowerU(t.username), lowerU(t.name)]);
+      const myHw = (state.bookHomeworks || []).filter(h => lowerU(h.created_by) === me);
+      const hwGiven = myHw.filter(h => String(h.created_at || "") >= sinceIso).length;
+      const checks = (state.homeworkStatus || []).filter(s => s.checked_at && String(s.checked_at) >= sinceIso && names.has(lowerU(s.checked_by))).length;
+      let pending = 0;
+      myHw.forEach(h => {
+        const due = String(h.due_date || "").slice(0, 10);
+        if (!due || due > today || due < todayStr(-30)) return;
+        hwAudience(h).forEach(s => { if (!hwStatusRow(h, s.username)?.teacher_status) pending++; });
+      });
+      const c = commState();
+      const ann = c.ann.filter(a => lowerU(a.created_by) === me && String(a.created_at) >= sinceIso).length;
+      const msgs = c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role === "teacher" && String(m.created_at) >= sinceIso).length;
+      const unread = c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role !== "teacher" && !m.read_at).length;
+      const slots = c.slots.filter(s => lowerU(s.teacher_username) === me && String(s.created_at || s.starts_at) >= sinceIso);
+      const mentees = state.students.filter(s => lowerU(s.mentorUsername) === me);
+      const riskyMentees = mentees.filter(s => computeStudentRiskProfile(s).score >= 25);
+      const stamps = [
+        ...myHw.map(h => h.created_at),
+        ...(state.homeworkStatus || []).filter(s => names.has(lowerU(s.checked_by))).map(s => s.checked_at),
+        ...c.ann.filter(a => lowerU(a.created_by) === me).map(a => a.created_at),
+        ...c.msgs.filter(m => lowerU(m.teacher_username) === me && m.sender_role === "teacher").map(m => m.created_at)
+      ].filter(Boolean).sort();
+      const last = stamps.length ? stamps[stamps.length - 1] : null;
+      return {
+        t, hwGiven, checks, pending, ann, msgs, unread,
+        slotsOpen: slots.length, slotsBooked: slots.filter(s => s.status === "booked").length,
+        mentees: mentees.length, riskyMentees, last,
+        idleDays: last ? Math.floor((Date.now() - new Date(last).getTime()) / 864e5) : null,
+        sinceDay
+      };
+    }
+
+    function renderTeacherActivity() {
+      const box = document.getElementById("teacherActivityBox");
+      if (!box || !(currentUser?.role === "teacher" && currentUser.superAdmin)) return;
+      const days = Number(state.taDays || 7);
+      const rows = (state.teachers || []).map(t => p3TeacherActivity(t, days))
+        .sort((a, b) => (b.pending - a.pending) || String(a.t.name).localeCompare(String(b.t.name), "tr"));
+      const idle = r => r.idleDays === null ? `<span class="pill pill-red">hiç</span>` : (r.idleDays === 0 ? `<span class="pill pill-green">bugün</span>` : `<span class="pill ${r.idleDays > 7 ? "pill-red" : (r.idleDays > 3 ? "pill-amber" : "pill-green")}">${r.idleDays} gün önce</span>`);
+      box.innerHTML = `
+        <div class="row-actions" style="margin-bottom:8px;">
+          ${[7, 30].map(d => `<button type="button" class="chip-btn ${d === days ? "active" : ""}" onclick="state.taDays=${d}; renderTeacherActivity();">Son ${d} gün</button>`).join("")}
+          <small style="color:var(--muted);">Bekleyen kontrol: son 30 günde teslim tarihi geçmiş, öğretmenin henüz işaretlemediği öğrenci-ödev sayısı.</small>
+        </div>
+        <div class="table-wrap"><table class="p3-table">
+          <thead><tr><th>Öğretmen</th><th>Verilen ödev</th><th>Yapılan kontrol</th><th>Bekleyen kontrol</th><th>Duyuru</th><th>Gönderilen mesaj</th><th>Okunmamış</th><th>Görüşme (açılan / dolu)</th><th>Mentör öğr.</th><th>Riskli mentör öğr.</th><th>Son etkinlik</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr>
+              <td><b>${escapeHtml(r.t.name || r.t.username)}</b>${r.t.superAdmin ? ` <span class="pill pill-purple">admin</span>` : ""}<div style="font-size:0.74rem; color:var(--muted);">${escapeHtml((r.t.subjects || []).join(", ") || r.t.username)}</div></td>
+              <td>${r.hwGiven}</td>
+              <td>${r.checks}</td>
+              <td class="${r.pending > 20 ? "p3-bad" : (r.pending > 0 ? "p3-mid" : "p3-good")}">${r.pending}</td>
+              <td>${r.ann}</td>
+              <td>${r.msgs}</td>
+              <td class="${r.unread > 0 ? "p3-mid" : ""}">${r.unread}</td>
+              <td>${r.slotsOpen} / ${r.slotsBooked}</td>
+              <td>${r.mentees}</td>
+              <td title="${escapeHtml(r.riskyMentees.map(s => s.name).join(", "))}" class="${r.riskyMentees.length ? "p3-bad" : ""}">${r.riskyMentees.length}</td>
+              <td>${idle(r)}</td>
+            </tr>`).join("") || `<tr><td colspan="11" style="color:var(--muted);">Öğretmen yok.</td></tr>`}
+          </tbody>
+        </table></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Bu tablo yalnızca Süper Admin'e görünür; amaç destek gereken yeri görmektir, öğretmenleri yarıştırmak değil.</small>`;
+    }
+
+    // ---------- Rozetler ----------
+    function computeStudentBadges(stu) {
+      if (!stu) return [];
+      const track = inferStudentTrack(stu);
+      const goal = getDailyTargetForTrack(track);
+      const streak = computeStudentStreak(stu.id);
+      const week = p3Logs(stu, 6, 0);
+      const goalDays = week.filter(l => sumCounts(l.counts) >= goal).length;
+      const pages30 = p3Logs(stu, 29, 0).reduce((a, l) => a + (Number(l.bookPages) || 0), 0);
+      const today = todayStr(0);
+      const dueHw = (state.bookHomeworks || [])
+        .filter(h => h.due_date && String(h.due_date).slice(0, 10) <= today && inAudience(stu, h))
+        .sort((a, b) => String(b.due_date).localeCompare(String(a.due_date))).slice(0, 10);
+      const hwDoneN = dueHw.filter(h => hwDone(h, stu.username)).length;
+      const hwPct = dueHw.length ? Math.round(hwDoneN / dueHw.length * 100) : 0;
+      const exams = state.exams.filter(e => e.studentId === stu.id || e.username === stu.username)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const lastType = exams.length ? (exams[exams.length - 1].examType || exams[exams.length - 1].track) : null;
+      const sameType = exams.filter(e => (e.examType || e.track) === lastType).slice(-3).map(e => Number(e.net) || 0);
+      let rising = 0;
+      for (let i = sameType.length - 1; i > 0; i--) { if (sameType[i] > sameType[i - 1]) rising++; else break; }
+      const reviewsFull = (stu.mistakeReviews || []).filter(m => m.d1 && m.d7 && m.d21).length;
+      const prog = (v, max) => Math.max(0, Math.min(100, Math.round(v / max * 100)));
+      return [
+        { id: "streak7", icon: "🔥", title: "İstikrar", desc: "7 gün üst üste soru kaydı", earned: streak >= 7, progress: prog(streak, 7), hint: `${Math.min(streak, 7)}/7 gün` },
+        { id: "streak30", icon: "☄️", title: "Durdurulamaz", desc: "30 gün üst üste soru kaydı", earned: streak >= 30, progress: prog(streak, 30), hint: `${Math.min(streak, 30)}/30 gün` },
+        { id: "goal", icon: "🎯", title: "Hedef Avcısı", desc: "Son 7 günün en az 5'inde günlük hedef", earned: goalDays >= 5, progress: prog(goalDays, 5), hint: `${goalDays}/5 gün` },
+        { id: "hw", icon: "📘", title: "Ödev Ustası", desc: "Son 10 ödevin en az %90'ı yapıldı (en az 5 ödev)", earned: dueHw.length >= 5 && hwPct >= 90, progress: dueHw.length ? prog(hwPct, 90) : 0, hint: dueHw.length ? `%${hwPct} (${hwDoneN}/${dueHw.length})` : "henüz ödev yok" },
+        { id: "rising", icon: "📈", title: "Yükselen Net", desc: "Aynı türde son 3 denemede net hep arttı", earned: rising >= 2, progress: prog(rising, 2), hint: `${rising}/2 artış` },
+        { id: "book", icon: "📚", title: "Kitap Kurdu", desc: "Son 30 günde 300 sayfa kitap", earned: pages30 >= 300, progress: prog(pages30, 300), hint: `${pages30}/300 sf` },
+        { id: "review", icon: "🔁", title: "Tekrar Ustası", desc: "5 yanlışın 1-7-21. gün tekrarını bitir", earned: reviewsFull >= 5, progress: prog(reviewsFull, 5), hint: `${reviewsFull}/5 soru` }
+      ];
+    }
+
+    function badgesHtml(stu, compact = false) {
+      const list = computeStudentBadges(stu);
+      const earned = list.filter(b => b.earned).length;
+      return `
+        <div class="p3-badge-head"><b>🏅 Rozetler</b> <span class="pill ${earned ? "pill-green" : "pill-blue"}">${earned}/${list.length} kazanıldı</span></div>
+        <div class="p3-badges ${compact ? "compact" : ""}">
+          ${list.map(b => `
+            <div class="p3-badge ${b.earned ? "on" : ""}" title="${escapeHtml(b.desc)}">
+              <div class="p3-badge-ic">${b.icon}</div>
+              <div class="p3-badge-body">
+                <div class="p3-badge-t">${escapeHtml(b.title)}${b.earned ? " ✓" : ""}</div>
+                <div class="p3-badge-d">${escapeHtml(b.desc)}</div>
+                ${b.earned ? "" : `<div class="p3-bar"><i style="width:${b.progress}%"></i></div><div class="p3-badge-d">${escapeHtml(b.hint)}</div>`}
+              </div>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    function renderBadgeBoxes() {
+      const sBox = document.getElementById("stuBadgesBox");
+      if (sBox) sBox.innerHTML = currentUser?.role === "student" ? badgesHtml(state.students.find(s => s.id === currentUser.id) || currentUser) : "";
+      const pBox = document.getElementById("parentBadgesBox");
+      if (pBox) pBox.innerHTML = currentUser?.role === "parent" && getLinkedStudentForParent() ? badgesHtml(getLinkedStudentForParent(), true) : "";
+    }
+
+    // ---------- Gizli sıralama (yalnızca kendi dilimin) ----------
+    function myCohortPercentile(stu, metric = "week") {
+      if (!stu) return null;
+      const track = inferStudentTrack(stu);
+      const cohort = state.students.filter(s => inferStudentTrack(s) === track);
+      let vals;
+      if (metric === "exam") {
+        vals = computeLastNStatsForStudents(cohort, Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3))
+          .filter(x => x.avgNet !== null).map(x => ({ id: x.studentId, v: x.avgNet }));
+      } else {
+        const logs = getLogsInRange(metric === "month" ? 29 : 6, 0);
+        vals = cohort.map(s => ({ id: s.id, v: logs.filter(l => l.studentId === s.id).reduce((a, l) => a + sumCounts(l.counts), 0) }));
+      }
+      const mine = vals.find(x => x.id === stu.id);
+      if (!mine || (metric !== "exam" && mine.v <= 0)) return { n: vals.length, pct: null, value: mine ? mine.v : 0, track };
+      const better = vals.filter(x => x.v > mine.v).length;
+      const pct = Math.max(1, Math.ceil(((better + 1) / vals.length) * 100));
+      return { n: vals.length, pct, value: mine.v, track };
+    }
+    function percentileText(p, what) {
+      if (!p) return "";
+      if (p.pct === null) return `${what}: henüz veri yok`;
+      if (p.n < 3) return `${what}: kademende ${p.n} öğrenci var, dilim hesaplanmıyor`;
+      return `${what}: ${escapeHtml(trackShort(p.track))} kademesinde ilk %${p.pct} içindesin`;
+    }
+    function percentileCardHtml(stu, forParent = false) {
+      const w = myCohortPercentile(stu, "week"), m = myCohortPercentile(stu, "month"), e = myCohortPercentile(stu, "exam");
+      const chip = (p, label) => {
+        const val = !p || p.pct === null ? "–" : (p.n < 3 ? "—" : `İlk %${p.pct}`);
+        const cls = !p || p.pct === null || p.n < 3 ? "" : (p.pct <= 25 ? "good" : (p.pct <= 50 ? "mid" : ""));
+        return `<div class="p3-tile ${cls}"><small>${label}</small><b>${val}</b><span>${p ? `${p.n} öğrenci içinde` : ""}</span></div>`;
+      };
+      return `
+        <div class="p3-tiles">${chip(w, "Son 7 gün soru")}${chip(m, "Son 30 gün soru")}${chip(e, "Deneme ortalaması")}</div>
+        <small style="color:var(--muted); display:block;">🔒 ${forParent ? "Gizlilik için diğer öğrencilerin adları ve sıraları gösterilmez; yalnızca öğrencinizin kademesindeki dilimi görünür." : "Diğer öğrencilerin adlarını ve sıralarını göremezsin; onlar da seninkini göremez. Yalnızca kendi dilimin görünür."}</small>`;
+    }
     function renderStudentTopicWeakness(stu) {
       const box = document.getElementById("stuTopicWeaknessBox");
       if (!box) return;
@@ -11459,6 +11789,8 @@ notify pgrst, 'reload schema';`;
       document.getElementById("superAdminBackupsPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("branchTeacherPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("systemStatusPanel")?.classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("schoolDashPanel")?.classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("teacherActivityPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("termPanel")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("linkStatusPanel")?.classList.toggle("hidden", !isTeacher);
       ["examDatesPanel", "studentAddPanel", "studentImportPanel", "studentListPanel"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !isSuperAdmin));
@@ -13701,7 +14033,7 @@ notify pgrst, 'reload schema';`;
       const hintEl = document.getElementById("rankingHint");
       if (hintEl) {
         hintEl.textContent = currentUser.role === "student"
-          ? `Kendi kademenizdeki (${inferStudentTrack(currentUser)}) sıralamanız ve ${dateVal} tarihli ders dağılımınız (Satıra tıklayarak seçebilirsiniz).`
+          ? `Kendi ${dateVal} tarihli ders dağılımın ve kademendeki dilimin. Diğer öğrencilerin adları gizlidir.`
           : `Satıra tıklayarak öğrenci detay grafiğini ve özel koçluk notunu açabilirsiniz • Tarih: ${dateVal}`;
       }
 
@@ -13730,6 +14062,12 @@ notify pgrst, 'reload schema';`;
       rows.sort((a, b) => b.weekTotal - a.weekTotal || b.dayTotal - a.dayTotal);
 
       const isTeacher = currentUser.role === "teacher";
+      const hideOthers = currentUser.role === "student";
+      const myPct = hideOthers ? myCohortPercentile(state.students.find(s => s.id === currentUser.id) || currentUser, "week") : null;
+      if (hideOthers) {
+        const mine = rows.filter(r => r.student.id === currentUser.id);
+        rows.length = 0; rows.push(...mine);
+      }
       const html = `
         <div class="table-wrap">
           <table>
@@ -13753,7 +14091,7 @@ notify pgrst, 'reload schema';`;
                 const canClick = isTeacher;
                 return `
                   <tr class="${canClick ? "clickable-row" : ""}" ${canClick ? `onclick="openStudentDetailModal('${escapeHtml(r.student.id)}')"` : ""} style="${isMe ? "background:rgba(37,99,235,0.1);" : ""}">
-                    <td><strong>${i + 1}</strong></td>
+                    <td><strong>${hideOthers ? (myPct && myPct.pct !== null && myPct.n >= 3 ? `İlk %${myPct.pct}` : "–") : i + 1}</strong></td>
                     <td><span class="pill ${isYksFam(r.track) ? "pill-purple" : "pill-blue"}">${escapeHtml(r.track)}</span></td>
                     <td><strong>${escapeHtml(r.student.name)}</strong> ${r.rewardSymbols}</td>
                     <td>${escapeHtml(r.student.branch)}</td>
@@ -13770,7 +14108,7 @@ notify pgrst, 'reload schema';`;
           </table>
         </div>
       `;
-      document.getElementById("rankingBox").innerHTML = html;
+      document.getElementById("rankingBox").innerHTML = (hideOthers ? percentileCardHtml(state.students.find(s => s.id === currentUser.id) || currentUser) : "") + html;
     }
 
     function computeLastNStatsForStudents(studentsList, n) {
@@ -13944,7 +14282,10 @@ notify pgrst, 'reload schema';`;
       `;
     }
 
-    function renderExamsSection(studentsList) {
+    function renderExamsSection(studentsListAll) {
+      const hideOthers = currentUser?.role === "student";
+      const studentsList = hideOthers ? studentsListAll.filter(s => s.id === currentUser.id) : studentsListAll;
+      const myExamPct = hideOthers ? myCohortPercentile(state.students.find(s => s.id === currentUser.id) || currentUser, "exam") : null;
       const n = Math.max(1, parseInt(document.getElementById("lastNExamsInput")?.value, 10) || 3);
       const activeTab = state.activeExamTab || 1;
       [1, 2, 3].forEach(idx => {
@@ -13988,7 +14329,7 @@ notify pgrst, 'reload schema';`;
                       : `<span class="pill pill-red">▼ ${st.deltaNet.toFixed(2)}</span>`);
                   return `
                     <tr class="${isTeacher ? "clickable-row" : ""}" ${isTeacher ? `onclick="openStudentDetailModal('${escapeHtml(st.studentId)}')"` : ""}>
-                      <td><strong>${idx + 1}</strong></td>
+                      <td><strong>${hideOthers ? (myExamPct && myExamPct.pct !== null && myExamPct.n >= 3 ? `İlk %${myExamPct.pct}` : "–") : idx + 1}</strong></td>
                       <td><span class="pill ${isYksFam(st.track) ? "pill-purple" : "pill-blue"}">${escapeHtml(st.track)}</span></td>
                       <td><strong>${escapeHtml(st.name)}</strong></td>
                       <td>${escapeHtml(st.branch)}</td>
@@ -14474,9 +14815,12 @@ notify pgrst, 'reload schema';`;
       renderStudentExamCountdownBanner();
       renderNextExamStrips();
       applyActiveSectionTabs();
+      try { renderBadgeBoxes(); } catch (e) { console.error("badges", e); }
 
       if (currentUser.role === "parent") {
         renderParentDashboard();
+        const ppb = document.getElementById("parentPercentileBox");
+        if (ppb) ppb.innerHTML = percentileCardHtml(getLinkedStudentForParent(), true);
         return;
       }
 
@@ -14484,6 +14828,7 @@ notify pgrst, 'reload schema';`;
       if (currentUser.role === "teacher") {
         renderSuperAdminLists();
         renderTeacherGuidanceBoard(studentsList);
+        if (currentUser.superAdmin) { try { renderSchoolDashboard(); renderTeacherActivity(); } catch (e) { console.error("p3", e); } }
       } else if (currentUser.role === "student") {
         updateStudentStats();
       }

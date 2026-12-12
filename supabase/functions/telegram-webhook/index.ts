@@ -8,6 +8,7 @@
 //      /yardim       → komut listesi
 //      "mat 40 fen 30" → (öğrenci sohbeti) bugünkü soru kaydına ekler
 //      /duzelt mat 35  → o dersin bugünkü sayısını düzeltir; /kisaltmalar → ders kısaltmaları
+//      /odev, /bitti 1, /geri 1, /kontrol 1 → ödev listesi ve işaretleme
 //    İstek, Telegram'ın "X-Telegram-Bot-Api-Secret-Token" başlığıyla doğrulanır.
 // 2) Uygulamadan Süper Admin isteği (Authorization: Bearer <oturum>):
 //      { action: "setup" } → botu doğrular, kullanıcı adını kaydeder, webhook'u bu adrese kurar
@@ -181,11 +182,87 @@ async function handleLogMessage(
   return reply(`✅ Kaydedildi (${today})\n• ${changes.join("\n• ")}\n\n${status}${warn}`);
 }
 
+
+// ---------------------------------------------------------------------
+// Telegram'dan ödev listesi ve işaretleme: /odev, /bitti 1 3, /geri 2, /kontrol 1 (veli)
+// ---------------------------------------------------------------------
+type HwItem = { id: string; subject: string; title: string; book: string; due: string; done: boolean; parent: boolean; teacher: string | null };
+function addDays(d: string, n: number) { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+async function homeworkList(admin: SupabaseClient, username: string): Promise<{ name: string; items: HwItem[] } | null> {
+  const { data: p } = await admin.from("profiles").select("full_name, branch, track").eq("username", username).maybeSingle();
+  if (!p) return null;
+  const today = todayTr();
+  const { data: hws } = await admin.from("book_homeworks")
+    .select("id, subject, title, branch, student_username, due_date, created_at, book_id")
+    .eq("track", p.track ?? "LGS").gte("due_date", addDays(today, -7)).lte("due_date", addDays(today, 7))
+    .order("due_date").order("created_at").order("id");
+  const mine = (hws ?? []).filter((h: any) => (!h.branch || h.branch === p.branch) && (!h.student_username || h.student_username === username));
+  const ids = mine.map((h: any) => h.id);
+  const bookIds = Array.from(new Set(mine.map((h: any) => h.book_id).filter(Boolean)));
+  const [{ data: st }, { data: books }] = await Promise.all([
+    ids.length ? admin.from("homework_status").select("homework_id, done, parent_checked, teacher_status").eq("student_username", username).in("homework_id", ids) : Promise.resolve({ data: [] as any[] }),
+    bookIds.length ? admin.from("books").select("id, title").in("id", bookIds) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const items: HwItem[] = mine.map((h: any) => {
+    const s = (st ?? []).find((x: any) => x.homework_id === h.id);
+    return { id: h.id, subject: h.subject, title: h.title, book: (books ?? []).find((b: any) => b.id === h.book_id)?.title ?? "", due: h.due_date, done: Boolean(s?.done), parent: Boolean(s?.parent_checked), teacher: s?.teacher_status ?? null };
+  }).filter((x: HwItem) => !(x.due < today && x.done && x.teacher));   // kontrol edilmiş eski ödevleri gizle
+  return { name: p.full_name ?? username, items };
+}
+function dueLabel(due: string) {
+  const t = todayTr();
+  if (due < t) return "⚠️ süresi geçti";
+  if (due === t) return "son gün BUGÜN";
+  if (due === addDays(t, 1)) return "son gün yarın";
+  return "son gün " + due.slice(8, 10) + "." + due.slice(5, 7);
+}
+function homeworkText(name: string, items: HwItem[], role: string) {
+  if (!items.length) return `📋 ${name}: önümüzdeki 7 gün için ödev görünmüyor 👏`;
+  const lines = items.map((x, i) => `${i + 1}. ${x.done ? "✅" : "⬜"}${role === "parent" && x.parent ? "👪" : ""} ${x.subject} • ${x.book ? x.book + " • " : ""}${x.title} — ${dueLabel(x.due)}${x.teacher === "complete" ? " (öğretmen ✔)" : x.teacher === "missing" ? " (öğretmen: yapılmamış)" : x.teacher === "partial" ? " (öğretmen: eksik)" : ""}`);
+  const open = items.filter(x => !x.done).length;
+  const tip = role === "student"
+    ? "\n\nBitirdiğini işaretle: /bitti 1  (birden çok: /bitti 1 3)\nYanlış işaretlediysen: /geri 1\nFotoğraf eklemek için uygulamadaki Ödev sekmesini kullan."
+    : "\n\nÖğrenci \"bitti\" dediği ödevi kontrol ettiyseniz: /kontrol 1  (birden çok: /kontrol 1 3)";
+  return `📋 ${name} — ödevler (${open} açık):\n${lines.join("\n")}${tip}`;
+}
+async function handleHomeworkCmd(admin: SupabaseClient, reply: (t: string) => Promise<unknown>, links: any[], cmd: string, rest: string) {
+  const stuLink = links.find((l: any) => l.role === "student");
+  const parLink = links.find((l: any) => l.role === "parent");
+  const link = cmd === "/kontrol" ? (parLink ?? null) : (cmd === "/odev" ? (stuLink ?? parLink) : stuLink);
+  if (!link) {
+    if (cmd === "/kontrol") return reply("Bu komut veli olarak bağlanan sohbetten kullanılır.");
+    if (cmd === "/odev") return reply("Bu sohbet henüz bir öğrenci ya da veli hesabına bağlı değil.\n\n" + HELP);
+    return reply("Ödev işaretleme yalnızca öğrencinin kendi bağladığı sohbetten yapılır.");
+  }
+  const data = await homeworkList(admin, link.username);
+  if (!data) return reply("Hesap bulunamadı. Lütfen öğretmene haber verin.");
+  if (cmd === "/odev") return reply(homeworkText(data.name, data.items, link.role));
+  const nums = Array.from(new Set((rest.match(/\d+/g) ?? []).map(Number))).filter(n => n >= 1 && n <= data.items.length);
+  if (!nums.length) return reply(data.items.length ? `Hangi ödev? Önce /odev yazıp numarasına bakın. Örnek: ${cmd} 1` : "Listede ödev yok 👏");
+  const changed: string[] = [];
+  for (const n of nums) {
+    const x = data.items[n - 1];
+    const row: Record<string, unknown> = { homework_id: x.id, student_username: link.username };
+    if (cmd === "/bitti") { row.done = true; row.done_at = new Date().toISOString(); }
+    else if (cmd === "/geri") {
+      if (x.teacher) { changed.push(`${n}. ${x.subject} — öğretmen kontrol ettiği için geri alınamaz`); continue; }
+      row.done = false; row.done_at = null;
+    } else { if (!x.done) { changed.push(`${n}. ${x.subject} — öğrenci henüz "bitti" demedi`); continue; } row.parent_checked = true; row.parent_checked_at = new Date().toISOString(); }
+    const { error } = await admin.from("homework_status").upsert(row, { onConflict: "homework_id,student_username" });
+    changed.push(error ? `${n}. ${x.subject} — kaydedilemedi` : `${n}. ${x.subject} • ${x.title} ${cmd === "/bitti" ? "✅" : cmd === "/geri" ? "↩️ geri alındı" : "👪 kontrol edildi"}`);
+  }
+  const after = await homeworkList(admin, link.username);
+  const open = after ? after.items.filter(x => !x.done).length : 0;
+  return reply(`${changed.join("\n")}\n\n${open ? `Açık ödev: ${open}` : "🎉 Tüm ödevler tamam!"} • Liste için /odev`);
+}
+
 const HELP = [
   "📚 Öğrenci Takip Sistemi bildirim botu (5–12. sınıf)",
   "",
   "✍️ Öğrenciler: bugünkü sorularını yazarak kaydet → mat 40 fen 30 par 25 kitap 20",
   "/duzelt mat 35 — bir dersin bugünkü sayısını düzelt",
+  "/odev — ödev listesi • /bitti 1 — ödevi tamamlandı işaretle • /geri 1 — geri al",
+  "/kontrol 1 — (veli) öğrencinin bitirdiği ödevi kontrol ettim",
   "/kisaltmalar — ders kısaltmaları",
   "/durum — bugünkü soru durumu",
   "/iptal — bu sohbetteki bildirimleri kapat",
@@ -224,10 +301,10 @@ async function handleUpdate(admin: SupabaseClient, token: string, update: Record
     const { data: s } = await admin.from("telegram_settings").select("send_hour").eq("id", 1).maybeSingle();
     const hour = String(s?.send_hour ?? 21).padStart(2, "0");
     if (code.role === "parent") {
-      return reply(`✅ Bağlantı tamam.\n\n${name} bir gün soru kaydı girmezse ya da günlük hedefin yarısının altında kalırsa her akşam ${hour}:00'te size bilgi verilecek.\n\nDurumu istediğiniz an görmek için /durum yazın. Bildirimleri kapatmak için /iptal.`);
+      return reply(`✅ Bağlantı tamam.\n\n${name} bir gün soru kaydı girmezse ya da günlük hedefin yarısının altında kalırsa her akşam ${hour}:00'te size bilgi verilecek.\n\nDurumu istediğiniz an görmek için /durum, ödevler için /odev yazın. Bildirimleri kapatmak için /iptal.`);
     }
     if (code.role === "student") {
-      return reply(`✅ Merhaba ${name.split(" ")[0]}! Kaydını girmeyi unuttuğun günlerde ${hour}:00'te sana hatırlatma gelecek.\n\n✍️ Sorularını buraya yazarak da kaydedebilirsin: mat 40 fen 30 par 25\n/duzelt mat 35 — düzeltme\n/durum — bugünkü durumun\n/iptal — hatırlatmaları kapat`);
+      return reply(`✅ Merhaba ${name.split(" ")[0]}! Kaydını girmeyi unuttuğun günlerde ${hour}:00'te sana hatırlatma gelecek.\n\n✍️ Sorularını buraya yazarak da kaydedebilirsin: mat 40 fen 30 par 25\n/duzelt mat 35 — düzeltme\n/odev — ödevlerin, /bitti 1 — ödevi bitirdim\n/durum — bugünkü durumun\n/iptal — hatırlatmaları kapat`);
     }
     return reply(`✅ Merhaba ${name}! Her akşam ${hour}:00'te öğrenci özeti bu sohbete gelecek.\n\n/durum — anlık özet\n/iptal — özetleri kapat`);
   }
@@ -245,6 +322,10 @@ async function handleUpdate(admin: SupabaseClient, token: string, update: Record
     if (!studentLink) return reply(aliasHelp("LGS") + "\n(YKS) " + aliasHelp("YKS"));
     const { data: p } = await admin.from("profiles").select("track").eq("username", studentLink.username).maybeSingle();
     return reply(aliasHelp(normTrack(p?.track)));
+  }
+
+  if (["/odev", "/odevler", "/bitti", "/geri", "/kontrol"].includes(cmd)) {
+    return handleHomeworkCmd(admin, reply, links ?? [], cmd === "/odevler" ? "/odev" : cmd, restText);
   }
 
   if (cmd === "/duzelt") {
@@ -341,8 +422,11 @@ Deno.serve(async (req) => {
     if (!hook.ok) return json({ error: "Webhook kurulamadı: " + (hook.description ?? "bilinmeyen hata") }, 400);
     await tg(token, "setMyCommands", {
       commands: [
+        { command: "odev", description: "Ödev listesi" },
+        { command: "bitti", description: "Ödevi bitti işaretle (ör. /bitti 1)" },
         { command: "durum", description: "Bugünkü soru durumu" },
         { command: "duzelt", description: "Bir dersin bugünkü sayısını düzelt (ör. /duzelt mat 35)" },
+        { command: "kontrol", description: "Veli: ödevi kontrol ettim (ör. /kontrol 1)" },
         { command: "kisaltmalar", description: "Ders kısaltmaları" },
         { command: "iptal", description: "Bildirimleri kapat" },
         { command: "yardim", description: "Komut listesi" },

@@ -64,6 +64,37 @@ const YKS_ALIASES: Record<string, string> = {
   biy: "AYT Biyoloji", biyo: "AYT Biyoloji", biyoloji: "AYT Biyoloji", aytbiy: "AYT Biyoloji",
   edb: "AYT Edebiyat-Sosyal", edebiyat: "AYT Edebiyat-Sosyal", aytsos: "AYT Edebiyat-Sosyal", aytedb: "AYT Edebiyat-Sosyal",
 };
+const ORTA_ALIASES: Record<string, string> = {
+  mat: "Matematik", matematik: "Matematik",
+  fen: "Fen Bilimleri", fenbilimleri: "Fen Bilimleri",
+  tr: "Türkçe", turkce: "Türkçe",
+  par: "Paragraf", paragraf: "Paragraf",
+  sos: "Sosyal Bilgiler", sosyal: "Sosyal Bilgiler", sosyalbilgiler: "Sosyal Bilgiler",
+  din: "Din Kültürü", dinkulturu: "Din Kültürü",
+  ing: "İngilizce", ingilizce: "İngilizce",
+};
+const LISE_ALIASES: Record<string, string> = {
+  mat: "Matematik", matematik: "Matematik",
+  fiz: "Fizik", fizik: "Fizik",
+  kim: "Kimya", kimya: "Kimya",
+  biy: "Biyoloji", biyo: "Biyoloji", biyoloji: "Biyoloji",
+  edb: "Türk Dili ve Edebiyatı", edebiyat: "Türk Dili ve Edebiyatı", tde: "Türk Dili ve Edebiyatı", tr: "Türk Dili ve Edebiyatı", turkce: "Türk Dili ve Edebiyatı",
+  par: "Paragraf", paragraf: "Paragraf",
+  tar: "Tarih", tarih: "Tarih",
+  cog: "Coğrafya", cografya: "Coğrafya",
+  fel: "Felsefe", felsefe: "Felsefe",
+  ing: "İngilizce", ingilizce: "İngilizce",
+  din: "Din Kültürü", dinkulturu: "Din Kültürü",
+};
+const ALIASES_BY_TRACK: Record<string, Record<string, string>> = { ORTA: ORTA_ALIASES, LGS: LGS_ALIASES, LISE: LISE_ALIASES, YKS: YKS_ALIASES };
+function normTrack(t: unknown): string { return ["ORTA", "LGS", "LISE", "YKS"].includes(String(t)) ? String(t) : "LGS"; }
+// deno-lint-ignore no-explicit-any
+function goalFor(s: any, track: string): number {
+  if (track === "YKS") return s?.yks_goal ?? 150;
+  if (track === "LISE") return s?.lise_goal ?? 180;
+  if (track === "ORTA") return s?.orta_goal ?? 100;
+  return s?.lgs_goal ?? 80;
+}
 const BOOK_WORDS = new Set(["kitap", "sayfa", "okuma", "sf"]);
 
 function normWord(w: string) {
@@ -74,7 +105,7 @@ function normWord(w: string) {
 
 type ParsedEntry = { subject: string; value: number };
 function parseLogText(text: string, track: string): { entries: ParsedEntry[]; book: number; unknown: string[] } {
-  const aliases = track === "YKS" ? YKS_ALIASES : LGS_ALIASES;
+  const aliases = ALIASES_BY_TRACK[track] || LGS_ALIASES;
   const spaced = text.replace(/([^\d\s])(\d)/g, "$1 $2").replace(/(\d)([^\d\s])/g, "$1 $2");
   const tokens = spaced.split(/[\s,;:=+]+/).filter(Boolean);
   const entries: ParsedEntry[] = [];
@@ -101,9 +132,10 @@ function parseLogText(text: string, track: string): { entries: ParsedEntry[]; bo
 }
 
 function aliasHelp(track: string) {
-  return track === "YKS"
-    ? "Kısaltmalar: tr, par, mat (TYT), fen (TYT), sos (TYT), aytmat, fiz, kim, biy, edb, kitap"
-    : "Kısaltmalar: mat, fen, tr, par, ink, din, ing, kitap";
+  if (track === "YKS") return "Kısaltmalar: tr, par, mat (TYT), fen (TYT), sos (TYT), aytmat, fiz, kim, biy, edb, kitap";
+  if (track === "LISE") return "Kısaltmalar: mat, fiz, kim, biy, edb, par, tar, cog, fel, ing, din, kitap";
+  if (track === "ORTA") return "Kısaltmalar: mat, fen, tr, par, sos, din, ing, kitap";
+  return "Kısaltmalar: mat, fen, tr, par, ink, din, ing, kitap";
 }
 
 async function handleLogMessage(
@@ -111,7 +143,7 @@ async function handleLogMessage(
 ) {
   const { data: p } = await admin.from("profiles").select("full_name, branch, track").eq("username", username).maybeSingle();
   if (!p) return reply("Hesabın bulunamadı. Lütfen öğretmenine haber ver.");
-  const track = p.track === "YKS" ? "YKS" : "LGS";
+  const track = normTrack(p.track);
   const { entries, book, unknown } = parseLogText(text, track);
   if (!entries.length && !book) {
     return reply(`🤔 Anlayamadım. Örnek: "mat 40 fen 30 par 25"\n${aliasHelp(track)}`);
@@ -141,8 +173,8 @@ async function handleLogMessage(
   }, { onConflict: "student_username,log_date" });
   if (error) return reply("Kayıt yazılamadı, lütfen biraz sonra tekrar dene.");
 
-  const { data: s } = await admin.from("telegram_settings").select("lgs_goal, yks_goal").eq("id", 1).maybeSingle();
-  const goal = track === "YKS" ? (s?.yks_goal ?? 150) : (s?.lgs_goal ?? 80);
+  const { data: s } = await admin.from("telegram_settings").select("lgs_goal, yks_goal, orta_goal, lise_goal").eq("id", 1).maybeSingle();
+  const goal = goalFor(s, track);
   const total = Object.values(counts).reduce((a, b) => a + (Number(b) || 0), 0);
   const status = total >= goal ? `🎉 Bugün ${total}/${goal} — hedef tamam, harikasın!` : `📈 Bugün ${total}/${goal} — hedefe ${goal - total} soru kaldı.`;
   const warn = unknown.length ? `\n\n⚠️ Anlaşılmayan: ${unknown.join(", ")}\n${aliasHelp(track)}` : "";
@@ -150,7 +182,7 @@ async function handleLogMessage(
 }
 
 const HELP = [
-  "📚 LGS & YKS Takip Sistemi bildirim botu",
+  "📚 Öğrenci Takip Sistemi bildirim botu (5–12. sınıf)",
   "",
   "✍️ Öğrenciler: bugünkü sorularını yazarak kaydet → mat 40 fen 30 par 25 kitap 20",
   "/duzelt mat 35 — bir dersin bugünkü sayısını düzelt",
@@ -212,7 +244,7 @@ async function handleUpdate(admin: SupabaseClient, token: string, update: Record
   if (cmd === "/kisaltmalar") {
     if (!studentLink) return reply(aliasHelp("LGS") + "\n(YKS) " + aliasHelp("YKS"));
     const { data: p } = await admin.from("profiles").select("track").eq("username", studentLink.username).maybeSingle();
-    return reply(aliasHelp(p?.track === "YKS" ? "YKS" : "LGS"));
+    return reply(aliasHelp(normTrack(p?.track)));
   }
 
   if (cmd === "/duzelt") {
@@ -238,7 +270,7 @@ async function handleUpdate(admin: SupabaseClient, token: string, update: Record
         let missing = 0, met = 0;
         for (const st of students ?? []) {
           const total = Number(await rpcText(admin, "student_total_today", { p_username: st.username })) || 0;
-          const goal = st.track === "YKS" ? (s?.yks_goal ?? 150) : (s?.lgs_goal ?? 80);
+          const goal = goalFor(s, normTrack(st.track));
           if (total === 0) missing++;
           if (total >= goal) met++;
         }
@@ -246,7 +278,7 @@ async function handleUpdate(admin: SupabaseClient, token: string, update: Record
       } else {
         const { data: p } = await admin.from("profiles").select("full_name, track").eq("username", l.username).maybeSingle();
         const total = Number(await rpcText(admin, "student_total_today", { p_username: l.username })) || 0;
-        const goal = p?.track === "YKS" ? (s?.yks_goal ?? 150) : (s?.lgs_goal ?? 80);
+        const goal = goalFor(s, normTrack(p?.track));
         const pct = Math.round((total / goal) * 100);
         const icon = total >= goal ? "✅" : (total === 0 ? "⏱️" : "📈");
         lines.push(`${icon} ${p?.full_name ?? l.username}: bugün ${total} / ${goal} soru (%${pct})`);

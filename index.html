@@ -1139,6 +1139,40 @@
     .sim-target input { max-width:140px; min-height:34px; }
     .sim-plan { margin-top:8px; padding:8px 10px; border-radius:10px; font-size:0.86rem; }
     .sim-plan.ok { background:rgba(22,163,74,.08); } .sim-plan.bad { background:rgba(220,38,38,.08); }
+    .comm-tabs { margin-bottom:10px; }
+    .comm-form { border:1px dashed var(--border); border-radius:12px; padding:10px 12px; margin-bottom:12px; background:var(--surface-2); }
+    .comm-form textarea { width:100%; }
+    .comm-ann { border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+    .comm-ann.pinned { border-color:#f59e0b; background:rgba(245,158,11,.06); }
+    .comm-ann.unread { border-left:4px solid var(--primary); }
+    .comm-ann-head { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; }
+    .comm-ann-head small { margin-left:auto; color:var(--muted); }
+    .comm-ann-body { margin-top:6px; font-size:0.9rem; line-height:1.5; }
+    .comm-ann-foot { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; color:var(--muted); }
+    .comm-msg { display:grid; grid-template-columns: minmax(220px, 300px) 1fr; gap:12px; min-height:360px; }
+    @media (max-width: 760px) { .comm-msg { grid-template-columns: 1fr; } }
+    .comm-threads { display:flex; flex-direction:column; gap:6px; max-height:520px; overflow:auto; }
+    .comm-threads > * { flex-shrink:0; }
+    .comm-thread { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); min-height:0; }
+    .comm-thread.on { border-color:var(--primary); box-shadow:0 0 0 2px rgba(37,99,235,.2); }
+    .ct-name { font-weight:800; } .ct-sub { font-size:0.74rem; color:var(--muted); } .ct-last { font-size:0.78rem; color:var(--muted); }
+    .comm-conv { border:1px solid var(--border); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .comm-conv.empty { align-items:center; justify-content:center; color:var(--muted); }
+    .comm-conv-head { font-weight:800; } .comm-conv-head small { color:var(--muted); font-weight:500; }
+    .comm-bubbles { flex:1; min-height:200px; max-height:420px; overflow:auto; display:flex; flex-direction:column; gap:6px; padding:4px; }
+    .bub { max-width:78%; padding:8px 10px; border-radius:14px; font-size:0.9rem; line-height:1.45; }
+    .bub.me { align-self:flex-end; background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
+    .bub.them { align-self:flex-start; background:var(--surface-2); border-bottom-left-radius:4px; }
+    .bub-who { font-size:0.7rem; opacity:.8; margin-bottom:2px; }
+    .comm-send { display:flex; gap:8px; align-items:flex-end; } .comm-send textarea { flex:1; }
+    .comm-day { border:1px solid var(--border); border-radius:12px; padding:8px 10px; margin-bottom:8px; }
+    .comm-day-t { font-weight:800; margin-bottom:6px; } .comm-day-t small { color:var(--muted); font-weight:500; }
+    .comm-slot { display:grid; grid-template-columns: minmax(200px, 1fr) minmax(160px, 1.3fr) auto; gap:8px; align-items:center; padding:5px 0; border-top:1px dashed var(--border); font-size:0.86rem; }
+    @media (max-width: 640px) { .comm-slot { grid-template-columns: 1fr; } }
+    .comm-slot:first-of-type { border-top:none; }
+    .comm-slot.booked { background:rgba(37,99,235,.04); }
+    .comm-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
+    .comm-mine { border:1.5px solid var(--primary); border-radius:12px; padding:8px 10px; margin-bottom:10px; }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -1625,6 +1659,10 @@
             <summary>👪 Ödev Kontrolü <small>Kitap ödevlerini birlikte kontrol edin</small></summary>
             <div class="panel-body"><div id="parentHomeworkBox"></div></div>
           </details>
+          <details class="panel" open>
+            <summary>📣 Duyurular, Mesajlar &amp; Görüşmeler <span id="parentCommBadge" class="pill pill-red hidden"></span> <small>Öğretmenlere yazın, randevu alın</small></summary>
+            <div class="panel-body"><div id="parentCommBox"></div></div>
+          </details>
           <details class="panel">
             <summary>🗓️ Bu haftanın çalışma planı</summary>
             <div class="panel-body"><div id="parentWeeklyPlanBox"></div></div>
@@ -1724,6 +1762,9 @@
             <button type="button" id="secTab_homework" class="section-tab-btn" onclick="switchSectionTab('homework')">
               <span class="tab-ico">📋</span><span class="tab-short">Ödev</span><span class="tab-text">Ödev Planı<small class="tab-sub">Branş, kaynak kitap, ödev takibi</small></span>
             </button>
+            <button type="button" id="secTab_comm" class="section-tab-btn" onclick="switchSectionTab('comm')">
+              <span class="tab-ico">💬</span><span class="tab-short">İletişim</span><span class="tab-text">İletişim <span id="commTabBadge" class="pill pill-red tab-badge hidden"></span><small class="tab-sub">Duyuru, veli mesajları, görüşme takvimi</small></span>
+            </button>
             <button type="button" id="secTab_entry" class="section-tab-btn" onclick="switchSectionTab('entry')">
               <span class="tab-ico">📝</span><span class="tab-short">Giriş</span><span class="tab-text">Soru &amp; Deneme Girişi<small class="tab-sub">Geçmiş gün düzeltme, deneme ekleme</small></span>
             </button>
@@ -1747,6 +1788,9 @@
             </button>
             <button type="button" id="stuTab_homework" class="section-tab-btn" onclick="switchSectionTab('stu_homework')">
               <span class="tab-ico">📋</span><span class="tab-short">Ödev</span><span class="tab-text">Ödev Planım <span id="stuHwTabBadge" class="pill pill-red tab-badge hidden"></span><small class="tab-sub">Ders ders kitap ödevlerin</small></span>
+            </button>
+            <button type="button" id="stuTab_comm" class="section-tab-btn" onclick="switchSectionTab('stu_comm')">
+              <span class="tab-ico">💬</span><span class="tab-short">İletişim</span><span class="tab-text">İletişim <span id="stuCommTabBadge" class="pill pill-red tab-badge hidden"></span><small class="tab-sub">Duyurular, öğretmenlerine mesaj</small></span>
             </button>
             <button type="button" id="stuTab_analytics" class="section-tab-btn" onclick="switchSectionTab('stu_analytics')">
               <span class="tab-ico">📈</span><span class="tab-short">Grafik</span><span class="tab-text">Grafik &amp; Sıralama<small class="tab-sub">Günlük ritmin ve sınıf sıran</small></span>
@@ -1907,6 +1951,17 @@
           </div>
         </div>
         <div id="stuHomeworkBox"></div>
+      </div>
+
+      <!-- ===== İLETİŞİM (öğretmen & öğrenci) ===== -->
+      <div id="commCard" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h3>💬 İletişim</h3>
+            <small class="section-desc">Duyurular, öğretmen–veli/öğrenci mesajları ve görüşme randevuları. Yeni duyuru ve mesajlar Telegram'a da bildirilir.</small>
+          </div>
+        </div>
+        <div id="commBox"></div>
       </div>
 
       <div id="studentCoachCard" class="card hidden">
@@ -7060,6 +7115,395 @@
       saveStudentSelfGrowth();
     }
 
+    // =========================================================
+    // İLETİŞİM: 📣 DUYURULAR • 💬 MESAJLAR • 📅 GÖRÜŞMELER
+    // =========================================================
+    function commState() { return (state.comm = state.comm || { ann: [], reads: [], msgs: [], slots: [] }); }
+    function commRole() { return currentUser?.role === "teacher" ? "teacher" : (currentUser?.role === "parent" ? "parent" : "student"); }
+    function commStudent() {
+      if (!currentUser || currentUser.role === "teacher") return null;
+      return currentUser.role === "parent" ? getLinkedStudentForParent() : state.students.find(s => s.id === currentUser.id);
+    }
+    function commMe() { return currentUser?.role === "teacher" ? currentUser.username : (commStudent()?.username || ""); }
+    function fmtDT(iso) { try { return new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return iso || ""; } }
+    function fmtDayLong(iso) { try { return new Date(iso).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }); } catch (_) { return iso || ""; } }
+    function fmtHM(iso) { try { return new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } }
+    function newCommId() { return newUuid(); }
+
+    async function loadCommFromCloud() {
+      if (!usingCloudData() || !currentUser) { ensureLocalComm(); return; }
+      try {
+        const since = new Date(Date.now() - 60 * 864e5).toISOString();
+        const [a, r, m, s] = await Promise.all([
+          supaClient.from("announcements").select("*").order("created_at", { ascending: false }).limit(200),
+          supaClient.from("announcement_reads").select("*").limit(10000),
+          supaClient.from("messages").select("*").gte("created_at", new Date(Date.now() - 180 * 864e5).toISOString()).order("created_at").limit(3000),
+          supaClient.from("meeting_slots").select("*").gte("starts_at", since).order("starts_at").limit(1000)
+        ]);
+        const c = commState();
+        if (!a.error) c.ann = a.data || [];
+        if (!r.error) c.reads = r.data || [];
+        if (!m.error) c.msgs = m.data || [];
+        if (!s.error) c.slots = s.data || [];
+        saveState();
+      } catch (err) { console.error("comm", err); }
+    }
+
+    function ensureLocalComm() {
+      const c = commState();
+      if (usingCloudData() || c.seeded || DEFAULT_SUPABASE_URL) return;
+      c.seeded = true;
+      const d = n => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(15, 0, 0, 0); return x.toISOString(); };
+      c.ann.push({ id: newCommId(), created_by: "yakup", title: "Veli toplantısı", body: "Cuma 17:00'de okul konferans salonunda 8. sınıf veli toplantımız var. Katılımınız önemli.", track: "", branch: "", audience: "all", pinned: true, expires_on: null, created_at: new Date().toISOString() });
+      c.ann.push({ id: newCommId(), created_by: "ayse", title: "Fen deneyi malzemeleri", body: "Pazartesi Basınç deneyi için pet şişe getirelim.", track: "", branch: "8-A", audience: "student", pinned: false, expires_on: null, created_at: new Date(Date.now() - 864e5).toISOString() });
+      [1, 1, 2].forEach((n, i) => { const t = new Date(d(n)); t.setMinutes(i === 1 ? 20 : 0); c.slots.push({ id: newCommId(), teacher_username: "ayse", starts_at: t.toISOString(), duration_min: 20, place: "Okul — rehberlik odası", status: "open", student_username: null, family_note: "", created_at: new Date().toISOString() }); });
+      c.msgs.push({ id: newCommId(), student_username: "ahmet", teacher_username: "yakup", sender_role: "teacher", body: "Merhaba, Ahmet bu hafta matematik ödevlerini çok güzel yaptı. Üslü ifadeler tekrarına devam edelim.", created_at: new Date(Date.now() - 3 * 3600e3).toISOString(), read_at: null });
+      saveState();
+    }
+
+    // ---------- Kimlerle iletişim kurulabilir ----------
+    function familyTeachers(stu) {
+      if (!stu) return [];
+      const set = new Set();
+      if (stu.mentorUsername) set.add(lowerU(stu.mentorUsername));
+      classTeacherRows().filter(r => r.branch === stu.branch).forEach(r => set.add(lowerU(r.teacher_username)));
+      state.teachers.filter(t => t.superAdmin).forEach(t => set.add(lowerU(t.username)));
+      return state.teachers.filter(t => set.has(lowerU(t.username))).map(t => {
+        const subs = classTeacherRows().filter(r => r.branch === stu.branch && lowerU(r.teacher_username) === lowerU(t.username)).map(r => r.subject);
+        const roleTxt = [lowerU(stu.mentorUsername) === lowerU(t.username) ? "Mentör" : "", subs.join(", "), t.superAdmin && !subs.length && lowerU(stu.mentorUsername) !== lowerU(t.username) ? "Yönetici" : ""].filter(Boolean).join(" • ");
+        return { username: t.username, name: t.name, roleTxt };
+      });
+    }
+    function teacherContacts() {
+      if (!currentUser || currentUser.role !== "teacher") return [];
+      if (currentUser.superAdmin) return state.students.slice();
+      const brs = new Set(myTeachBranches());
+      return state.students.filter(s => brs.has(s.branch) || lowerU(s.mentorUsername) === lowerU(currentUser.username));
+    }
+    function announceTargets() {
+      if (currentUser?.superAdmin) {
+        return [["", "Tüm okul"], ...TRACKS.map(t => ["T:" + t, `Tüm ${trackShort(t)} öğrencileri`]), ...allClassBranches().map(b => ["B:" + b, b])];
+      }
+      const brs = new Set(myTeachBranches());
+      state.students.filter(s => lowerU(s.mentorUsername) === lowerU(currentUser?.username)).forEach(s => brs.add(s.branch));
+      return [...brs].filter(Boolean).sort((a, b) => a.localeCompare(b, "tr", { numeric: true })).map(b => ["B:" + b, b]);
+    }
+
+    // ---------- Duyurular ----------
+    function annVisible(a) {
+      if (a.expires_on && a.expires_on < todayStr(0)) return currentUser?.role === "teacher" && (lowerU(a.created_by) === lowerU(currentUser.username) || currentUser.superAdmin);
+      if (currentUser?.role === "teacher") return true;
+      const stu = commStudent(); if (!stu) return false;
+      const role = commRole();
+      if (a.audience === "teacher" || (a.audience !== "all" && a.audience !== role)) return false;
+      if (a.track && inferStudentTrack(stu) !== a.track) return false;
+      if (a.branch && stu.branch !== a.branch) return false;
+      return true;
+    }
+    function annRead(a) {
+      const me = commMe(), role = commRole();
+      return commState().reads.some(r => r.announcement_id === a.id && r.username === me && r.role === role);
+    }
+    function annUnreadCount() {
+      if (currentUser?.role === "teacher") return 0;
+      return commState().ann.filter(a => annVisible(a) && !annRead(a)).length;
+    }
+    function annTargetLabel(a) {
+      const where = a.branch ? a.branch : (a.track ? `Tüm ${trackShort(a.track)}` : "Tüm okul");
+      const who = { all: "öğrenci + veli", student: "öğrenciler", parent: "veliler", teacher: "öğretmenler" }[a.audience] || a.audience;
+      return `${where} • ${who}`;
+    }
+
+    function renderAnnPane(isTeacher) {
+      const c = commState();
+      const list = c.ann.filter(annVisible).sort((a, b) => (b.pinned - a.pinned) || String(b.created_at).localeCompare(String(a.created_at)));
+      const targets = isTeacher ? announceTargets() : [];
+      const form = isTeacher ? (targets.length ? `<div class="comm-form">
+          <div class="grid" style="grid-template-columns: 2fr 1fr 1fr; align-items:end;">
+            <div><label for="annTitle">Başlık</label><input id="annTitle" maxlength="120" placeholder="Örn: Yarın deneme sınavı var" /></div>
+            <div><label for="annTarget">Kime</label><select id="annTarget">${targets.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join("")}</select></div>
+            <div><label for="annAudience">Görsün</label><select id="annAudience"><option value="all">Öğrenci + veli</option><option value="parent">Yalnızca veliler</option><option value="student">Yalnızca öğrenciler</option>${currentUser.superAdmin ? `<option value="teacher">Öğretmenler</option>` : ""}</select></div>
+          </div>
+          <label for="annBody" style="margin-top:6px;">Mesaj</label><textarea id="annBody" maxlength="2000" rows="3" placeholder="Duyuru metni"></textarea>
+          <div class="row-actions" style="align-items:center;">
+            <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;"><input type="checkbox" id="annPinned" style="width:auto; min-height:0;" /> 📌 Sabitle</label>
+            <label style="display:flex; gap:6px; align-items:center; margin:0; font-weight:600;">Son gün <input type="date" id="annExpires" style="max-width:160px;" /></label>
+            <button type="button" class="primary" onclick="postAnnouncement()">📣 Duyuruyu yayınla</button>
+          </div>
+          <small style="color:var(--muted);">Duyuru uygulamada görünür ve Telegram'a bağlı öğrenci/velilere anında gönderilir.</small>
+        </div>` : `<div class="info-box" style="margin:0 0 10px;">Duyuru yapabilmek için en az bir sınıfta ders öğretmeni ya da mentör olmanız gerekir.</div>`) : "";
+      const items = list.map(a => {
+        const mine = isTeacher && (lowerU(a.created_by) === lowerU(currentUser.username) || currentUser.superAdmin);
+        const readers = isTeacher ? c.reads.filter(r => r.announcement_id === a.id && r.role !== "teacher").length : 0;
+        const unread = !isTeacher && !annRead(a);
+        return `<div class="comm-ann ${a.pinned ? "pinned" : ""} ${unread ? "unread" : ""}">
+          <div class="comm-ann-head"><b>${a.pinned ? "📌 " : ""}${escapeHtml(a.title)}</b>${unread ? ` <span class="pill pill-blue">Yeni</span>` : ""}<small>${escapeHtml(teacherName(a.created_by))} • ${escapeHtml(fmtDT(a.created_at))}</small></div>
+          ${a.body ? `<div class="comm-ann-body">${escapeHtml(a.body).replace(/\n/g, "<br>")}</div>` : ""}
+          <div class="comm-ann-foot"><small>${escapeHtml(annTargetLabel(a))}${a.expires_on ? ` • son gün ${escapeHtml(ddmm(a.expires_on))}` : ""}${isTeacher ? ` • 👁 ${readers} kişi okudu` : ""}</small>
+            ${mine ? `<span><button type="button" class="chip-btn" onclick="toggleAnnPin('${escapeHtml(a.id)}')">${a.pinned ? "Sabitlemeyi kaldır" : "📌 Sabitle"}</button> <button type="button" class="chip-btn" onclick="deleteAnnouncement('${escapeHtml(a.id)}')">Sil</button></span>` : ""}</div>
+        </div>`;
+      }).join("");
+      if (!isTeacher) setTimeout(markAnnouncementsRead, 1500);
+      return form + (items || `<div style="color:var(--muted); padding:8px;">Henüz duyuru yok.</div>`);
+    }
+
+    async function postAnnouncement() {
+      const title = (document.getElementById("annTitle")?.value || "").trim();
+      const body = (document.getElementById("annBody")?.value || "").trim();
+      if (!title) return alert("Başlık yazın.");
+      const tv = document.getElementById("annTarget")?.value || "";
+      const row = { id: newCommId(), created_by: currentUser.username, title, body, track: tv.startsWith("T:") ? tv.slice(2) : "", branch: tv.startsWith("B:") ? tv.slice(2) : "",
+        audience: document.getElementById("annAudience")?.value || "all", pinned: Boolean(document.getElementById("annPinned")?.checked),
+        expires_on: document.getElementById("annExpires")?.value || null, created_at: new Date().toISOString() };
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("announcements").insert(row);
+        if (error) return alert("Duyuru yayınlanamadı: " + error.message);
+      }
+      commState().ann.unshift(row);
+      saveState();
+      renderCommAll();
+      showNotice(`📣 Duyuru yayınlandı: ${annTargetLabel(row)}.`);
+    }
+    async function deleteAnnouncement(id) {
+      if (!confirm("Duyuru silinsin mi?")) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcements").delete().eq("id", id); if (error) return alert(error.message); }
+      const c = commState(); c.ann = c.ann.filter(a => a.id !== id); saveState(); renderCommAll();
+    }
+    async function toggleAnnPin(id) {
+      const a = commState().ann.find(x => x.id === id); if (!a) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcements").update({ pinned: !a.pinned }).eq("id", id); if (error) return alert(error.message); }
+      a.pinned = !a.pinned; saveState(); renderCommAll();
+    }
+    async function markAnnouncementsRead() {
+      if (!currentUser || currentUser.role === "teacher") return;
+      const c = commState(), me = commMe(), role = commRole();
+      const rows = c.ann.filter(a => annVisible(a) && !annRead(a)).map(a => ({ announcement_id: a.id, username: me, role, read_at: new Date().toISOString() }));
+      if (!rows.length) return;
+      if (usingCloudData()) { const { error } = await supaClient.from("announcement_reads").upsert(rows, { onConflict: "announcement_id,username,role", ignoreDuplicates: true }); if (error) return; }
+      c.reads.push(...rows); saveState(); updateCommBadges();
+    }
+
+    // ---------- Mesajlar ----------
+    function threadKey(stuU, tchU) { return `${stuU}||${lowerU(tchU)}`; }
+    function myThreads() {
+      const c = commState(), isT = currentUser?.role === "teacher";
+      const me = lowerU(commMe());
+      const by = {};
+      c.msgs.forEach(m => {
+        if (isT ? lowerU(m.teacher_username) !== me && !currentUser.superAdmin : m.student_username !== commMe()) return;
+        if (isT && lowerU(m.teacher_username) !== me) return; // admin yalnızca kendi yazışmalarını listeler
+        const k = threadKey(m.student_username, m.teacher_username);
+        (by[k] = by[k] || []).push(m);
+      });
+      return by;
+    }
+    function msgUnread(m) {
+      if (m.read_at) return false;
+      return currentUser?.role === "teacher" ? m.sender_role !== "teacher" : m.sender_role === "teacher";
+    }
+    function msgUnreadCount() { return Object.values(myThreads()).flat().filter(msgUnread).length; }
+
+    function renderMsgPane(isTeacher) {
+      const th = myThreads();
+      const sel = state.commThread || "";
+      let contacts;
+      if (isTeacher) {
+        const studs = teacherContacts();
+        const keys = new Set(Object.keys(th));
+        contacts = Object.entries(th).map(([k, ms]) => { const [su] = k.split("||"); const s = state.students.find(x => x.username === su); return { k, title: s?.name || su, sub: s ? `${s.branch} • ${s.studentNo || ""}` : "", last: ms[ms.length - 1], unread: ms.filter(msgUnread).length }; })
+          .sort((a, b) => String(b.last.created_at).localeCompare(String(a.last.created_at)));
+        const newOpts = studs.filter(s => !keys.has(threadKey(s.username, currentUser.username))).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+        contacts.newSelect = newOpts.length ? `<div style="display:flex; gap:6px; margin-bottom:8px;"><select id="msgNewStu" aria-label="Yeni mesaj için öğrenci">${newOpts.map(s => `<option value="${escapeHtml(s.username)}">${escapeHtml(s.name)} (${escapeHtml(s.branch)})</option>`).join("")}</select><button type="button" class="chip-btn" onclick="state.commThread = threadKey(document.getElementById('msgNewStu').value, currentUser.username); renderCommAll();">✉️ Yeni</button></div>` : "";
+      } else {
+        const stu = commStudent();
+        contacts = familyTeachers(stu).map(t => { const k = threadKey(stu.username, t.username); const ms = th[k] || []; return { k, title: t.name, sub: t.roleTxt, last: ms[ms.length - 1], unread: ms.filter(msgUnread).length }; })
+          .sort((a, b) => String(b.last?.created_at || "").localeCompare(String(a.last?.created_at || "")));
+      }
+      const active = sel && (th[sel] || contacts.some(x => x.k === sel)) ? sel : "";
+      const list = `<div class="comm-threads">${contacts.newSelect || ""}${contacts.map(x => `<button type="button" class="comm-thread ${x.k === active ? "on" : ""}" onclick="openThread('${escapeHtml(x.k)}')">
+          <span class="ct-name">${escapeHtml(x.title)} ${x.unread ? `<span class="pill pill-red">${x.unread}</span>` : ""}</span>
+          <span class="ct-sub">${escapeHtml(x.sub || "")}</span>
+          ${x.last ? `<span class="ct-last">${escapeHtml(String(x.last.body).slice(0, 60))}</span>` : `<span class="ct-last" style="font-style:italic;">Henüz mesaj yok</span>`}
+        </button>`).join("") || `<div style="color:var(--muted); padding:8px;">${isTeacher ? "Yazışma yok. Yukarıdan öğrenci seçip yeni mesaj başlatabilirsiniz." : "Mesaj gönderebileceğiniz öğretmen bulunamadı."}</div>`}</div>`;
+      let conv = `<div class="comm-conv empty">Bir kişi seçin.</div>`;
+      if (active) {
+        const [su, tu] = active.split("||");
+        const ms = (th[active] || []).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        const s = state.students.find(x => x.username === su);
+        const head = isTeacher ? `${s?.name || su} <small>(${escapeHtml(s?.branch || "")}) — öğrenci/veli hesabıyla</small>` : `${escapeHtml(teacherName(tu))}`;
+        const mineSide = m => isTeacher ? m.sender_role === "teacher" : m.sender_role !== "teacher";
+        const who = m => m.sender_role === "teacher" ? teacherName(m.teacher_username) : (m.sender_role === "parent" ? "Veli" : "Öğrenci");
+        conv = `<div class="comm-conv">
+          <div class="comm-conv-head">${head}</div>
+          <div class="comm-bubbles" id="commBubbles">${ms.map(m => `<div class="bub ${mineSide(m) ? "me" : "them"}"><div class="bub-who">${escapeHtml(who(m))} • ${escapeHtml(fmtDT(m.created_at))}${mineSide(m) && m.read_at ? " • ✓✓ okundu" : ""}</div>${escapeHtml(m.body).replace(/\n/g, "<br>")}</div>`).join("") || `<div style="color:var(--muted); text-align:center; padding:20px;">İlk mesajı siz yazın.</div>`}</div>
+          <div class="comm-send"><textarea id="msgBody" rows="2" maxlength="2000" placeholder="Mesajınızı yazın…" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)) sendMessage();"></textarea><button type="button" class="primary" onclick="sendMessage()">Gönder</button></div>
+          <small style="color:var(--muted);">${isTeacher ? "Mesaj, öğrencinin ve velinin Telegram'ına da bildirilir." : "Mesajınız öğretmene Telegram'dan da bildirilir. Acil durumlarda okulu arayın."}</small>
+        </div>`;
+      }
+      return `<div class="comm-msg">${list}${conv}</div>`;
+    }
+
+    async function openThread(k) {
+      state.commThread = k;
+      const c = commState(), isT = currentUser?.role === "teacher";
+      const [su, tu] = k.split("||");
+      const unread = c.msgs.filter(m => m.student_username === su && lowerU(m.teacher_username) === tu && msgUnread(m));
+      if (unread.length) {
+        const now = new Date().toISOString();
+        if (usingCloudData()) await supaClient.from("messages").update({ read_at: now }).in("id", unread.map(m => m.id));
+        unread.forEach(m => m.read_at = now);
+        saveState();
+      }
+      renderCommAll();
+      setTimeout(() => { const b = document.getElementById("commBubbles"); if (b) b.scrollTop = b.scrollHeight; }, 30);
+    }
+
+    async function sendMessage() {
+      const k = state.commThread; if (!k) return;
+      const body = (document.getElementById("msgBody")?.value || "").trim();
+      if (!body) return;
+      const [su, tu] = k.split("||");
+      const teacher = state.teachers.find(t => lowerU(t.username) === tu);
+      const row = { id: newCommId(), student_username: su, teacher_username: teacher?.username || tu, sender_role: currentUser.role === "teacher" ? "teacher" : (currentUser.role === "parent" ? "parent" : "student"), body: body.slice(0, 2000), created_at: new Date().toISOString(), read_at: null };
+      if (usingCloudData()) {
+        if (navigator.onLine === false) return alert("İnternet yokken mesaj gönderilemiyor.");
+        const { error } = await supaClient.from("messages").insert(row);
+        if (error) return alert("Mesaj gönderilemedi: " + error.message);
+      }
+      commState().msgs.push(row);
+      saveState();
+      renderCommAll();
+      setTimeout(() => { const b = document.getElementById("commBubbles"); if (b) b.scrollTop = b.scrollHeight; document.getElementById("msgBody")?.focus(); }, 30);
+    }
+
+    // ---------- Görüşme randevuları ----------
+    function renderMeetPane(isTeacher) {
+      const c = commState(), now = Date.now();
+      if (isTeacher) {
+        const mine = c.slots.filter(s => lowerU(s.teacher_username) === lowerU(currentUser.username) && new Date(s.starts_at).getTime() > now - 864e5 && s.status !== "cancelled")
+          .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+        const byDay = {};
+        mine.forEach(s => { const k = String(fmtDayLong(s.starts_at)); (byDay[k] = byDay[k] || []).push(s); });
+        return `<div class="comm-form">
+            <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items:end;">
+              <div><label for="msDate">Tarih</label><input id="msDate" type="date" value="${todayStr(1)}" /></div>
+              <div><label for="msTime">Başlangıç</label><input id="msTime" type="time" value="15:00" /></div>
+              <div><label for="msCount">Kaç randevu</label><input id="msCount" type="number" min="1" max="16" value="4" /></div>
+              <div><label for="msDur">Süre (dk)</label><input id="msDur" type="number" min="5" max="120" value="20" /></div>
+              <div><label for="msPlace">Yer</label><input id="msPlace" value="Okul" maxlength="80" placeholder="Okul / Online / Telefon" /></div>
+            </div>
+            <div class="row-actions"><button type="button" class="primary" onclick="createMeetingSlots()">📅 Uygun saatleri aç</button></div>
+            <small style="color:var(--muted);">Açtığınız saatleri mentörü ya da ders öğretmeni olduğunuz öğrencilerin velileri görür ve randevu alır; randevu alınınca size Telegram'dan haber gelir. Görüşme günü sabah 08:00'de iki tarafa hatırlatma gider.</small>
+          </div>
+          ${Object.entries(byDay).map(([day, ss]) => `<div class="comm-day"><div class="comm-day-t">${escapeHtml(day)}</div>${ss.map(s => { const st = state.students.find(x => x.username === s.student_username);
+            return `<div class="comm-slot ${s.status}"><span><b>${escapeHtml(fmtHM(s.starts_at))}</b> • ${s.duration_min} dk • ${escapeHtml(s.place)}</span>
+              <span>${s.status === "open" ? `<span class="pill">Boş</span>` : (s.status === "booked" ? `<span class="pill pill-blue">📌 ${escapeHtml(st?.name || s.student_username)} ${st ? `(${escapeHtml(st.branch)})` : ""}</span>${s.family_note ? ` <small>“${escapeHtml(s.family_note)}”</small>` : ""}` : `<span class="pill pill-green">✔ Görüşüldü${st ? " — " + escapeHtml(st.name) : ""}</span>`)}</span>
+              <span>${s.status === "booked" ? `<button type="button" class="chip-btn" onclick="setSlotStatus('${escapeHtml(s.id)}','done')">✔ Görüşüldü</button> ` : ""}${s.status !== "done" ? `<button type="button" class="chip-btn" onclick="deleteSlot('${escapeHtml(s.id)}')">${s.status === "booked" ? "İptal et" : "Sil"}</button>` : ""}</span></div>`; }).join("")}</div>`).join("") || `<div style="color:var(--muted); padding:8px;">Açık randevu saatiniz yok.</div>`}`;
+      }
+      const stu = commStudent();
+      const tchs = familyTeachers(stu);
+      const mineB = c.slots.filter(s => s.student_username === stu?.username && s.status === "booked" && new Date(s.starts_at).getTime() > now - 3600e3);
+      const open = c.slots.filter(s => s.status === "open" && new Date(s.starts_at).getTime() > now && tchs.some(t => lowerU(t.username) === lowerU(s.teacher_username)))
+        .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+      const byT = {};
+      open.forEach(s => (byT[lowerU(s.teacher_username)] = byT[lowerU(s.teacher_username)] || []).push(s));
+      return `${mineB.length ? `<div class="comm-mine"><div class="hw-step-t">📌 Randevularım</div>${mineB.map(s => `<div class="comm-slot booked"><span><b>${escapeHtml(fmtDayLong(s.starts_at))} ${escapeHtml(fmtHM(s.starts_at))}</b> • ${escapeHtml(teacherName(s.teacher_username))} • ${s.duration_min} dk • ${escapeHtml(s.place)}</span><span><button type="button" class="chip-btn" onclick="cancelBooking('${escapeHtml(s.id)}')">İptal et</button></span></div>`).join("")}</div>` : ""}
+        ${Object.keys(byT).length ? Object.entries(byT).map(([tu, ss]) => `<div class="comm-day"><div class="comm-day-t">${escapeHtml(teacherName(tu))} <small>${escapeHtml(tchs.find(t => lowerU(t.username) === tu)?.roleTxt || "")}</small></div>
+            <div class="comm-chips">${ss.map(s => `<button type="button" class="chip-btn" onclick="bookSlot('${escapeHtml(s.id)}')">${escapeHtml(new Date(s.starts_at).toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }))} ${escapeHtml(fmtHM(s.starts_at))}</button>`).join("")}</div>
+            <small style="color:var(--muted);">${escapeHtml(ss[0].place)} • ${ss[0].duration_min} dk</small></div>`).join("")
+          : `<div style="color:var(--muted); padding:8px;">Öğretmenlerinizin açık randevu saati yok. Görüşme isterseniz Mesajlar bölümünden yazabilirsiniz.</div>`}`;
+    }
+
+    async function createMeetingSlots() {
+      const date = document.getElementById("msDate")?.value, time = document.getElementById("msTime")?.value || "15:00";
+      const n = clampInt(document.getElementById("msCount")?.value, 1, 16, 1), dur = clampInt(document.getElementById("msDur")?.value, 5, 120, 20);
+      const place = (document.getElementById("msPlace")?.value || "Okul").trim().slice(0, 80) || "Okul";
+      if (!date) return alert("Tarih seçin.");
+      const start = new Date(`${date}T${time}`);
+      if (Number.isNaN(start.getTime()) || start.getTime() < Date.now()) return alert("Geçmiş bir zaman seçilemez.");
+      const rows = [...Array(n)].map((_, i) => ({ id: newCommId(), teacher_username: currentUser.username, starts_at: new Date(start.getTime() + i * dur * 60000).toISOString(), duration_min: dur, place, status: "open", student_username: null, family_note: "", created_at: new Date().toISOString() }));
+      const taken = new Set(commState().slots.filter(x => lowerU(x.teacher_username) === lowerU(currentUser.username) && x.status !== "cancelled").map(x => new Date(x.starts_at).getTime()));
+      const dupN = rows.filter(r => taken.has(new Date(r.starts_at).getTime())).length;
+      rows.splice(0, rows.length, ...rows.filter(r => !taken.has(new Date(r.starts_at).getTime())));
+      if (!rows.length) return alert("Bu saatlerin hepsi zaten açık.");
+      if (dupN) showNotice(`${dupN} saat zaten açık olduğu için atlandı.`);
+      if (usingCloudData()) { const { error } = await supaClient.from("meeting_slots").insert(rows); if (error) return alert("Kaydedilemedi: " + error.message); }
+      commState().slots.push(...rows); saveState(); renderCommAll();
+      showNotice(`📅 ${rows.length} randevu saati açıldı (${fmtDayLong(rows[0].starts_at)} ${fmtHM(rows[0].starts_at)}–${fmtHM(new Date(new Date(rows[rows.length - 1].starts_at).getTime() + dur * 60000).toISOString())}).`);
+    }
+    async function setSlotStatus(id, status) {
+      if (usingCloudData()) { const { error } = await supaClient.from("meeting_slots").update({ status }).eq("id", id); if (error) return alert(error.message); }
+      const s = commState().slots.find(x => x.id === id); if (s) s.status = status; saveState(); renderCommAll();
+    }
+    async function deleteSlot(id) {
+      const s = commState().slots.find(x => x.id === id); if (!s) return;
+      if (s.status === "booked" && !confirm("Bu randevu alınmış. İptal edilsin mi? (Veliye mesajla haber vermeyi unutmayın.)")) return;
+      if (usingCloudData()) {
+        const { error } = s.status === "booked" ? await supaClient.from("meeting_slots").update({ status: "cancelled" }).eq("id", id) : await supaClient.from("meeting_slots").delete().eq("id", id);
+        if (error) return alert(error.message);
+      }
+      if (s.status === "booked") s.status = "cancelled"; else commState().slots = commState().slots.filter(x => x.id !== id);
+      saveState(); renderCommAll();
+    }
+    async function bookSlot(id) {
+      const s = commState().slots.find(x => x.id === id); if (!s) return;
+      const note = prompt(`${teacherName(s.teacher_username)} • ${fmtDayLong(s.starts_at)} ${fmtHM(s.starts_at)} için randevu alınacak.\n\nGörüşmek istediğiniz konu (isteğe bağlı):`, "");
+      if (note === null) return;
+      if (usingCloudData()) {
+        const { error } = await supaClient.rpc("book_meeting", { p_slot: id, p_note: note || "" });
+        if (error) { alert(error.message); await loadCommFromCloud(); return renderCommAll(); }
+      } else if (commState().slots.some(x => lowerU(x.teacher_username) === lowerU(s.teacher_username) && x.student_username === commMe() && x.status === "booked")) {
+        return alert("Bu öğretmenle zaten bekleyen bir randevunuz var.");
+      }
+      Object.assign(s, { status: "booked", student_username: commMe(), family_note: (note || "").slice(0, 500), booked_at: new Date().toISOString() });
+      saveState(); renderCommAll();
+      showNotice(`📅 Randevunuz alındı: ${fmtDayLong(s.starts_at)} ${fmtHM(s.starts_at)}. Öğretmene bildirildi.`);
+    }
+    async function cancelBooking(id) {
+      if (!confirm("Randevunuz iptal edilsin mi?")) return;
+      if (usingCloudData()) { const { error } = await supaClient.rpc("cancel_meeting", { p_slot: id }); if (error) return alert(error.message); }
+      const s = commState().slots.find(x => x.id === id); if (s) Object.assign(s, { status: "open", student_username: null, family_note: "", booked_at: null });
+      saveState(); renderCommAll();
+    }
+
+    // ---------- Çerçeve ----------
+    function renderCommInto(boxId) {
+      const box = document.getElementById(boxId);
+      if (!box || !currentUser) return;
+      const isTeacher = currentUser.role === "teacher";
+      const tab = state.commTab || "ann";
+      const ua = annUnreadCount(), um = msgUnreadCount();
+      const myBooked = isTeacher ? commState().slots.filter(s => lowerU(s.teacher_username) === lowerU(currentUser.username) && s.status === "booked" && new Date(s.starts_at) > new Date()).length : 0;
+      box.innerHTML = `<div class="chip-row comm-tabs">
+          <button type="button" class="chip-btn ${tab === "ann" ? "hw-tab-on" : ""}" onclick="state.commTab='ann'; renderCommAll();">📣 Duyurular ${ua ? `<span class="pill pill-red">${ua}</span>` : ""}</button>
+          <button type="button" class="chip-btn ${tab === "msg" ? "hw-tab-on" : ""}" onclick="state.commTab='msg'; renderCommAll();">💬 Mesajlar ${um ? `<span class="pill pill-red">${um}</span>` : ""}</button>
+          <button type="button" class="chip-btn ${tab === "meet" ? "hw-tab-on" : ""}" onclick="state.commTab='meet'; renderCommAll();">📅 Görüşmeler ${myBooked ? `<span class="pill pill-blue">${myBooked}</span>` : ""}</button>
+        </div>
+        <div class="comm-pane">${tab === "msg" ? renderMsgPane(isTeacher) : (tab === "meet" ? renderMeetPane(isTeacher) : renderAnnPane(isTeacher))}</div>`;
+    }
+    function updateCommBadges() {
+      const n = (currentUser?.role === "teacher" ? 0 : annUnreadCount()) + msgUnreadCount();
+      [["commTabBadge", currentUser?.role === "teacher"], ["stuCommTabBadge", currentUser?.role === "student"], ["parentCommBadge", currentUser?.role === "parent"]].forEach(([id, on]) => {
+        const el = document.getElementById(id); if (!el) return;
+        el.textContent = n || ""; el.classList.toggle("hidden", !on || !n);
+      });
+    }
+    function renderCommAll() {
+      const target = currentUser?.role === "parent" ? "parentCommBox" : "commBox";
+      ["commBox", "parentCommBox"].forEach(id => { if (id !== target) { const el = document.getElementById(id); if (el) el.innerHTML = ""; } });
+      renderCommInto(target);
+      updateCommBadges();
+    }
+    let commTimer = null;
+    function debouncedComm() {
+      clearTimeout(commTimer);
+      commTimer = setTimeout(async () => {
+        const typing = document.activeElement && ["msgBody", "annBody", "annTitle"].includes(document.activeElement.id);
+        await loadCommFromCloud();
+        if (!typing) renderCommAll(); else updateCommBadges();
+      }, 800);
+    }
+
     function renderStudentTopicWeakness(stu) {
       const box = document.getElementById("stuTopicWeaknessBox");
       if (!box) return;
@@ -8022,6 +8466,7 @@
         document.getElementById("analyticsExamsCard")?.classList.add("hidden");
         document.getElementById("teacherHomeworkCard")?.classList.add("hidden");
         document.getElementById("studentHomeworkCard")?.classList.add("hidden");
+        document.getElementById("commCard")?.classList.add("hidden");
         return;
       }
 
@@ -8033,7 +8478,8 @@
           entry: "secTab_entry",
           reports: "secTab_reports",
           analytics: "secTab_analytics",
-          admin: "secTab_admin"
+          admin: "secTab_admin",
+          comm: "secTab_comm"
         };
         Object.entries(tMap).forEach(([key, btnId]) => {
           document.getElementById(btnId)?.classList.toggle("active", key === tTab);
@@ -8047,6 +8493,7 @@
         document.getElementById("studentHomeworkCard")?.classList.add("hidden");
         document.getElementById("teacherReportsWrapper")?.classList.toggle("hidden", tTab !== "reports");
         document.getElementById("teacherAdminCard")?.classList.toggle("hidden", tTab !== "admin");
+        document.getElementById("commCard")?.classList.toggle("hidden", tTab !== "comm");
 
         const showAnalytics = tTab === "analytics";
         document.getElementById("analyticsChartCard")?.classList.toggle("hidden", !showAnalytics);
@@ -8059,7 +8506,8 @@
           stu_coach: "stuTab_coach",
           stu_homework: "stuTab_homework",
           stu_analytics: "stuTab_analytics",
-          stu_exams: "stuTab_exams"
+          stu_exams: "stuTab_exams",
+          stu_comm: "stuTab_comm"
         };
         Object.entries(sMap).forEach(([key, btnId]) => {
           document.getElementById(btnId)?.classList.toggle("active", key === sTab);
@@ -8073,6 +8521,7 @@
         document.getElementById("studentControls")?.classList.toggle("hidden", sTab !== "stu_entry");
         document.getElementById("studentCoachCard")?.classList.toggle("hidden", sTab !== "stu_coach");
         document.getElementById("studentHomeworkCard")?.classList.toggle("hidden", sTab !== "stu_homework");
+        document.getElementById("commCard")?.classList.toggle("hidden", sTab !== "stu_comm");
         document.getElementById("teacherHomeworkCard")?.classList.add("hidden");
         document.getElementById("analyticsChartCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
         document.getElementById("analyticsRankingCard")?.classList.toggle("hidden", sTab !== "stu_analytics");
@@ -8093,6 +8542,7 @@
       renderDashboard();
       if (tabKey === "homework") renderTeacherHomework();
       if (tabKey === "stu_homework") renderStudentHomework();
+      if (tabKey === "comm" || tabKey === "stu_comm") renderCommAll();
       const layout = document.getElementById("appLayout");
       if (layout && layout.getBoundingClientRect().top < 0) {
         layout.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -8231,6 +8681,9 @@
             showNotice("Yeni bir şifre talebi geldi.");
           }
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => debouncedComm())
+        .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, () => debouncedComm())
+        .on("postgres_changes", { event: "*", schema: "public", table: "meeting_slots" }, () => debouncedComm())
         .subscribe();
     }
 
@@ -11065,6 +11518,8 @@ notify pgrst, 'reload schema';`;
       tgState.pendingLink = {};
       await loadTelegramState();
       await loadConsents();
+      await loadCommFromCloud();
+      renderCommAll();
       if (isTeacher) renderLinkStatusPanel();
       if (isSuperAdmin) renderSystemStatus();
       if (!isTeacher) setTimeout(() => maybeAskConsent(), 300);

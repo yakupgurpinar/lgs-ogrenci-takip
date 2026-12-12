@@ -1115,6 +1115,11 @@
     .ls-ok { color:#16a34a; font-weight:800; } .ls-no { color:#dc2626; font-weight:800; }
     .ss-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; margin-top:10px; }
     .ss-card { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .sie-summary { margin-top:10px; padding:8px 10px; border-radius:10px; background:var(--surface-2); font-size:0.84rem; }
+    .bulk-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; border:1px dashed var(--border); border-radius:12px; margin-bottom:8px; font-size:0.84rem; }
+    .bulk-bar.on { border-style:solid; border-color:var(--primary); background:rgba(37,99,235,.06); }
+    .bulk-bar select, .bulk-bar input { max-width:200px; min-height:34px; padding:4px 8px; font-size:0.82rem; }
+    tr.row-sel td { background:rgba(37,99,235,.07); }
     .report-up { color:#15803d; font-weight:700; } .report-down { color:#b91c1c; font-weight:700; }
     @media (max-width:640px) { .report-kpis { grid-template-columns:repeat(2, 1fr); } .report-two { grid-template-columns:1fr; } .report-page { padding:18px; } }
     @media print {
@@ -1285,6 +1290,7 @@
           <small id="detailStudentMeta" class="section-desc"></small>
         </div>
         <div class="row-actions" style="margin:0;">
+          <button type="button" id="sieOpenBtn" class="hidden" onclick="openStudentInfoEditor(detailTargetStudentId)">✏️ Bilgileri düzenle</button>
           <button type="button" id="srReportBtn" class="primary hidden" onclick="openStudentWeeklyReport(detailTargetStudentId)">📄 Haftalık Öğrenci Raporu</button>
           <button type="button" class="primary" onclick="openParentMeetingReport(detailTargetStudentId)">🖨️ Veli Görüşme Raporu</button>
           <button type="button" onclick="closeStudentDetailModal()" aria-label="Pencereyi kapat">✕ Kapat</button>
@@ -2438,7 +2444,7 @@
         </details>
 
         <details id="studentListPanel" class="panel hidden" open>
-          <summary>📋 Öğrenci Listesi <small>Düzenleme, şifre sıfırlama ve silme</small></summary>
+          <summary>📋 Öğrenci Listesi <small>Bilgi güncelleme, sınıf/mentör değişikliği (tekli ve toplu), şifre, silme</small></summary>
           <div class="panel-body">
             <div id="superAdminStudentList"></div>
           </div>
@@ -6248,6 +6254,228 @@
         <div class="table-wrap"><table class="ls-table"><thead><tr><th>Tablo</th><th>Yedekte</th><th>Şu an</th><th>Sonuç</th></tr></thead>
           <tbody>${(d.tables || []).map(t => `<tr><td>${escapeHtml(t.table)}</td><td>${t.backup ?? "—"}</td><td>${t.live ?? "—"}</td><td>${t.ok ? `<span class="ls-ok">✔</span>` : `<span class="ls-no" title="${escapeHtml(t.error || "")}">✘ ${escapeHtml(String(t.error || "").slice(0, 60))}</span>`}</td></tr>`).join("")}</tbody></table></div>`);
       ov.querySelector(".hw-dlg").style.maxWidth = "620px";
+    }
+
+    // =========================================================
+    // SÜPER ADMİN: ÖĞRENCİ BİLGİ GÜNCELLEME (tekli + toplu)
+    // =========================================================
+    let stuListSel = new Set();
+    const NEW_BRANCH = "__new__";
+
+    function branchOptionsHtml(selected, withKeep = false) {
+      const list = Array.from(new Set([...(state.branches || []), ...state.students.map(s => s.branch)].filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      return `${withKeep ? `<option value="">— değiştirme —</option>` : ""}${list.map(b => `<option value="${escapeHtml(b)}" ${b === selected ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}<option value="${NEW_BRANCH}">➕ Yeni şube…</option>`;
+    }
+    function mentorOptionsHtml(selected, withKeep = false) {
+      return `${withKeep ? `<option value="">— değiştirme —</option>` : ""}${state.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"))
+        .map(t => `<option value="${escapeHtml(t.username)}" ${lowerU(t.username) === lowerU(selected) ? "selected" : ""}>${escapeHtml(t.name)} (${escapeHtml(t.username)})</option>`).join("")}`;
+    }
+    function teacherName(u) { return (state.teachers.find(t => lowerU(t.username) === lowerU(u)) || {}).name || u || "—"; }
+
+    async function ensureBranchExists(name) {
+      if (!name) return;
+      if (!state.branches.includes(name)) state.branches.push(name);
+      if (usingCloudData()) {
+        const { error } = await supaClient.from("branches").upsert({ name }, { onConflict: "name" });
+        if (error) throw new Error("Şube eklenemedi: " + error.message);
+      }
+    }
+
+    function openStudentInfoEditor(id) {
+      if (!currentUser?.superAdmin) return alert("Öğrenci bilgilerini yalnızca Süper Admin güncelleyebilir.");
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById("studentInfoEditor")?.remove();
+      const box = document.createElement("div");
+      box.id = "studentInfoEditor";
+      box.className = "modal-backdrop";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", "Öğrenci bilgisi düzenle");
+      const trk = inferStudentTrack(s);
+      box.innerHTML = `<div class="modal-card" style="max-width:640px;">
+        <div class="section-head" style="margin-bottom:6px;"><h3 style="margin:0;">✏️ Öğrenci Bilgisi — ${escapeHtml(s.name)}</h3>
+          <button type="button" onclick="document.getElementById('studentInfoEditor')?.remove()" aria-label="Kapat">✕</button></div>
+        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">Kullanıcı adı: <b>${escapeHtml(s.username || "-")}</b>${authState.active ? ` • ${s.hasAuth ? "🔒 Hesap aktif" : "Hesap açılmamış"}` : ""}</div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+          <div><label for="sieName">Ad Soyad</label><input id="sieName" value="${escapeHtml(s.name)}" maxlength="80" /></div>
+          <div><label for="sieNo">Öğrenci No</label><input id="sieNo" value="${escapeHtml(s.studentNo || "")}" inputmode="numeric" maxlength="12" /></div>
+          <div><label for="sieBranch">Sınıf / Şube</label><select id="sieBranch" onchange="document.getElementById('sieNewBranchWrap').classList.toggle('hidden', this.value !== '${NEW_BRANCH}'); sieRefreshSummary('${escapeHtml(s.id)}');">${branchOptionsHtml(s.branch)}</select></div>
+          <div id="sieNewBranchWrap" class="hidden"><label for="sieNewBranch">Yeni şube adı</label><input id="sieNewBranch" placeholder="Örn: 8-C" maxlength="30" oninput="sieRefreshSummary('${escapeHtml(s.id)}')" /></div>
+          <div><label for="sieTrack">Kademe</label><select id="sieTrack" onchange="document.getElementById('sieFieldWrap').classList.toggle('hidden', this.value !== 'YKS'); sieRefreshSummary('${escapeHtml(s.id)}');"><option ${trk === "LGS" ? "selected" : ""}>LGS</option><option ${trk === "YKS" ? "selected" : ""}>YKS</option></select></div>
+          <div id="sieFieldWrap" class="${trk === "YKS" ? "" : "hidden"}"><label for="sieField">YKS Alanı</label><select id="sieField" onchange="sieRefreshSummary('${escapeHtml(s.id)}')">${[["SAY", "Sayısal"], ["EA", "Eşit Ağırlık"], ["SOZ", "Sözel"]].map(([f, l]) => `<option value="${f}" ${inferStudentFieldType(s) === f ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div><label for="sieMentor">Mentör (rehber) öğretmen</label><select id="sieMentor" onchange="sieRefreshSummary('${escapeHtml(s.id)}')">${mentorOptionsHtml(s.mentorUsername)}</select></div>
+        </div>
+        <div id="sieSummary" class="sie-summary"></div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">Sınıf değişince öğrenci yeni sınıfın ödevlerini görür ve yeni sınıfın ders öğretmenlerine bağlanır; eski ödev geçmişi ve tüm kayıtları korunur. Mentör değişince öğrenciyi yeni mentör takip eder. Öğrenci numarası değişirse öğrenci ve veli yeni numarayla giriş yapar; şifre değişmez.</small>
+        <div class="row-actions">
+          <button type="button" class="primary" onclick="saveStudentInfo('${escapeHtml(s.id)}')">💾 Kaydet</button>
+          ${canTeacherEditStudent(s) ? `<button type="button" class="chip-btn" onclick="resetStudentPassword('${escapeHtml(s.id)}')">🔑 ${authState.active && !s.hasAuth ? "Hesap aç" : "Şifre sıfırla"}</button>` : ""}
+          <button type="button" class="chip-btn" onclick="openStudentWeeklyReport('${escapeHtml(s.id)}')">📄 Rapor</button>
+          <button type="button" onclick="document.getElementById('studentInfoEditor')?.remove()">Vazgeç</button>
+        </div>
+      </div>`;
+      box.addEventListener("click", e => { if (e.target === box) box.remove(); });
+      document.body.appendChild(box);
+      sieRefreshSummary(s.id);
+    }
+
+    function sieReadForm() {
+      const v = k => (document.getElementById(k)?.value || "").trim();
+      const br = v("sieBranch") === NEW_BRANCH ? v("sieNewBranch") : v("sieBranch");
+      const track = v("sieTrack") === "YKS" ? "YKS" : "LGS";
+      return { name: v("sieName"), no: v("sieNo"), branch: br, track, field: track === "YKS" ? (v("sieField") || "SAY") : "LGS", mentor: v("sieMentor") };
+    }
+
+    function sieChanges(s, f) {
+      const ch = [];
+      if (f.name !== s.name) ch.push(`Ad: ${s.name} → ${f.name}`);
+      if (f.no !== String(s.studentNo || "")) ch.push(`No: ${s.studentNo || "-"} → ${f.no || "-"}`);
+      if (f.branch !== s.branch) ch.push(`Şube: ${s.branch || "-"} → ${f.branch || "-"}`);
+      if (f.track !== inferStudentTrack(s)) ch.push(`Kademe: ${inferStudentTrack(s)} → ${f.track}`);
+      if (f.track === "YKS" && f.field !== inferStudentFieldType(s)) ch.push(`Alan: ${inferStudentFieldType(s)} → ${f.field}`);
+      if (lowerU(f.mentor) !== lowerU(s.mentorUsername)) ch.push(`Mentör: ${teacherName(s.mentorUsername)} → ${teacherName(f.mentor)}`);
+      return ch;
+    }
+
+    function sieRefreshSummary(id) {
+      const s = state.students.find(x => x.id === id);
+      const el = document.getElementById("sieSummary");
+      if (!s || !el) return;
+      const ch = sieChanges(s, sieReadForm());
+      el.innerHTML = ch.length ? `<b>Değişecek:</b> ${ch.map(escapeHtml).join(" • ")}` : `<span style="color:var(--muted);">Henüz değişiklik yok.</span>`;
+    }
+
+    async function saveStudentInfo(id) {
+      if (!currentUser?.superAdmin) return;
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      const f = sieReadForm();
+      if (!f.name) return alert("Ad soyad boş olamaz.");
+      if (!f.branch) return alert("Şube seçin ya da yeni şube adı yazın.");
+      if (f.no && state.students.some(x => x.id !== id && String(x.studentNo) === f.no)) return alert("Bu öğrenci numarası başka bir öğrencide kayıtlı.");
+      const ch = sieChanges(s, f);
+      if (!ch.length) { document.getElementById("studentInfoEditor")?.remove(); return showNotice("Değişiklik yok."); }
+      if (!confirm(`${s.name} için şu değişiklikler kaydedilsin mi?\n\n• ${ch.join("\n• ")}`)) return;
+      const patch = { full_name: f.name, student_no: f.no, branch: f.branch, track: f.track, field_type: f.field, mentor_username: f.mentor };
+      try {
+        await ensureBranchExists(f.branch);
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("profiles").update(patch).eq("username", s.username);
+          if (error) throw new Error(error.message);
+        }
+      } catch (err) { return alert("Kaydedilemedi: " + (err.message || "")); }
+      Object.assign(s, { name: f.name, studentNo: f.no, branch: f.branch, track: f.track, fieldType: f.field, mentorUsername: f.mentor });
+      saveState();
+      document.getElementById("studentInfoEditor")?.remove();
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`✅ ${f.name}: ${ch.join(" • ")}`);
+    }
+
+    // ---------- Öğrenci listesi: arama, filtre, toplu değişiklik ----------
+    function renderAdminStudentList() {
+      const sList = document.getElementById("superAdminStudentList");
+      if (!sList) return;
+      const q = trLow(state.stuListQ || "");
+      const brF = state.stuListBr || "";
+      const allBr = Array.from(new Set(state.students.map(s => s.branch).filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
+      const filtered = state.students
+        .filter(s => state.activeTrackFilter === "ALL" || inferStudentTrack(s) === state.activeTrackFilter)
+        .filter(s => !brF || s.branch === brF)
+        .filter(s => !q || trLow(`${s.name} ${s.studentNo} ${s.username} ${s.mentorUsername}`).includes(q))
+        .sort((a, b) => String(a.branch).localeCompare(String(b.branch), "tr", { numeric: true }) || String(a.name).localeCompare(String(b.name), "tr"));
+      stuListSel = new Set([...stuListSel].filter(id => state.students.some(s => s.id === id)));
+      const isSA = Boolean(currentUser?.superAdmin);
+      const allOn = filtered.length && filtered.every(s => stuListSel.has(s.id));
+      window.__stuListIds = filtered.map(s => s.id);
+      sList.innerHTML = `
+        <div class="grid" style="grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr); align-items:end; margin-bottom:8px;">
+          <div><label for="stuListQ">Ara</label><input id="stuListQ" value="${escapeHtml(state.stuListQ || "")}" placeholder="Ad, numara, kullanıcı adı, mentör…" oninput="state.stuListQ=this.value; clearTimeout(window.__slq); window.__slq=setTimeout(() => { window.__slqFocus = true; renderAdminStudentList(); }, 250);" /></div>
+          <div><label for="stuListBr">Şube</label><select id="stuListBr" onchange="state.stuListBr=this.value; renderAdminStudentList();"><option value="">Tüm şubeler</option>${allBr.map(b => `<option ${b === brF ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
+        </div>
+        ${isSA ? `<div class="bulk-bar ${stuListSel.size ? "on" : ""}">
+          <b>${stuListSel.size ? `${stuListSel.size} öğrenci seçili` : "Toplu değişiklik için öğrenci seçin"}</b>
+          <select id="bulkBranch" aria-label="Yeni şube" onchange="document.getElementById('bulkNewBranch').classList.toggle('hidden', this.value !== '${NEW_BRANCH}')">${branchOptionsHtml("", true)}</select>
+          <input id="bulkNewBranch" class="hidden" placeholder="Yeni şube adı" maxlength="30" style="max-width:150px;" />
+          <select id="bulkMentor" aria-label="Yeni mentör">${mentorOptionsHtml("", true)}</select>
+          <select id="bulkTrack" aria-label="Yeni kademe"><option value="">— kademe değiştirme —</option><option>LGS</option><option value="YKS:SAY">YKS • Sayısal</option><option value="YKS:EA">YKS • Eşit Ağırlık</option><option value="YKS:SOZ">YKS • Sözel</option></select>
+          <button type="button" class="primary" onclick="applyBulkStudentChange()" ${stuListSel.size ? "" : "disabled"}>Seçilenlere uygula</button>
+          ${stuListSel.size ? `<button type="button" class="chip-btn" onclick="stuListSel.clear(); renderAdminStudentList();">Seçimi temizle</button>` : ""}
+        </div>` : ""}
+        <div class="table-wrap">
+          <table>
+            <thead><tr>${isSA ? `<th style="width:28px;"><input type="checkbox" aria-label="Tümünü seç" ${allOn ? "checked" : ""} onchange="toggleAllStu(this.checked)" style="width:auto; min-height:0;" /></th>` : ""}<th>Kademe/Alan</th><th>No</th><th>Ad Soyad</th><th>Şube</th><th>Mentör</th><th>${authState.active ? "Hesap" : "Şifre"}</th><th>İşlem</th></tr></thead>
+            <tbody>
+              ${filtered.map(s => {
+                const trk = inferStudentTrack(s);
+                const fld = trk === "YKS" ? ` (${inferStudentFieldType(s)})` : "";
+                const canEdit = canTeacherEditStudent(s);
+                const sid = escapeHtml(s.id);
+                return `<tr class="${stuListSel.has(s.id) ? "row-sel" : ""}">
+                  ${isSA ? `<td><input type="checkbox" aria-label="${escapeHtml(s.name)} seç" ${stuListSel.has(s.id) ? "checked" : ""} onchange="this.checked ? stuListSel.add('${sid}') : stuListSel.delete('${sid}'); renderAdminStudentList();" style="width:auto; min-height:0;" /></td>` : ""}
+                  <td><span class="pill ${trk === "YKS" ? "pill-purple" : "pill-blue"}">${escapeHtml(trk)}${escapeHtml(fld)}</span></td>
+                  <td>${escapeHtml(s.studentNo || "-")}</td>
+                  <td><strong>${escapeHtml(s.name)}</strong></td>
+                  <td>${escapeHtml(s.branch)}</td>
+                  <td>${escapeHtml(teacherName(s.mentorUsername))}</td>
+                  <td>${authState.active ? (s.hasAuth ? '<span class="pill pill-green">🔒 Hesap aktif</span>' : '<span class="pill pill-amber">Hesap yok</span>') : `<code>${escapeHtml(s.password || "123")}</code>`}</td>
+                  <td style="white-space:nowrap;">
+                    ${isSA ? `<button type="button" class="link-btn" onclick="openStudentInfoEditor('${sid}')">✏️ Düzenle</button>` : ""}
+                    ${canEdit ? `<button type="button" class="link-btn" onclick="resetStudentPassword('${sid}')">${authState.active && !s.hasAuth ? "Hesap Aç" : "Şifre Sıfırla"}</button>` : ""}
+                    ${isSA ? `<button type="button" class="link-btn" onclick="openStudentWeeklyReport('${sid}')">📄 Rapor</button> <button type="button" class="danger" style="padding:5px 9px; min-height:30px;" onclick="deleteStudentAccount('${sid}')">Sil</button>` : ""}
+                  </td>
+                </tr>`;
+              }).join("") || `<tr><td colspan="8" style="color:var(--muted);">Bu filtrede öğrenci yok.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <small style="color:var(--muted); display:block; margin-top:6px;">${filtered.length} öğrenci gösteriliyor. Yıl sonunda sınıf atlatmak için şubeyi filtreleyip "Tümünü seç" ve yeni şubeyi seçerek tek seferde taşıyabilirsiniz.</small>`;
+      if (window.__slqFocus) { window.__slqFocus = false; const inp = document.getElementById("stuListQ"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+    }
+
+    function toggleAllStu(on) {
+      (window.__stuListIds || []).forEach(id => on ? stuListSel.add(id) : stuListSel.delete(id));
+      renderAdminStudentList();
+    }
+
+    async function applyBulkStudentChange() {
+      if (!currentUser?.superAdmin) return;
+      const studs = state.students.filter(s => stuListSel.has(s.id));
+      if (!studs.length) return alert("Önce öğrenci seçin.");
+      const brSel = document.getElementById("bulkBranch")?.value || "";
+      const branch = brSel === NEW_BRANCH ? (document.getElementById("bulkNewBranch")?.value || "").trim() : brSel;
+      if (brSel === NEW_BRANCH && !branch) return alert("Yeni şube adını yazın.");
+      const mentor = document.getElementById("bulkMentor")?.value || "";
+      const trSel = document.getElementById("bulkTrack")?.value || "";
+      const patch = {};
+      const desc = [];
+      if (branch) { patch.branch = branch; desc.push(`şube → ${branch}`); }
+      if (mentor) { patch.mentor_username = mentor; desc.push(`mentör → ${teacherName(mentor)}`); }
+      if (trSel) {
+        const [t, f] = trSel.split(":");
+        patch.track = t; patch.field_type = t === "YKS" ? (f || "SAY") : "LGS";
+        desc.push(`kademe → ${t}${t === "YKS" ? " " + patch.field_type : ""}`);
+      }
+      if (!desc.length) return alert("Değiştirilecek en az bir alan seçin (şube, mentör ya da kademe).");
+      if (!confirm(`${studs.length} öğrenci için: ${desc.join(", ")}\n\n${studs.slice(0, 12).map(s => "• " + s.name + " (" + s.branch + ")").join("\n")}${studs.length > 12 ? `\n… ve ${studs.length - 12} öğrenci daha` : ""}\n\nUygulansın mı?`)) return;
+      try {
+        if (patch.branch) await ensureBranchExists(patch.branch);
+        if (usingCloudData()) {
+          const { error } = await supaClient.from("profiles").update(patch).in("username", studs.map(s => s.username));
+          if (error) throw new Error(error.message);
+        }
+      } catch (err) { return alert("Uygulanamadı: " + (err.message || "")); }
+      studs.forEach(s => {
+        if (patch.branch) s.branch = patch.branch;
+        if (patch.mentor_username) s.mentorUsername = patch.mentor_username;
+        if (patch.track) { s.track = patch.track; s.fieldType = patch.field_type; }
+      });
+      stuListSel.clear();
+      saveState();
+      populateTeacherSelectors();
+      renderDashboard();
+      showNotice(`✅ ${studs.length} öğrenci güncellendi: ${desc.join(", ")}`);
     }
 
     function renderStudentTopicWeakness(stu) {
@@ -10184,6 +10412,7 @@ notify pgrst, 'reload schema';`;
       document.getElementById("linkStatusPanel")?.classList.toggle("hidden", !isTeacher);
       ["examDatesPanel", "studentAddPanel", "studentImportPanel", "studentListPanel"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !isSuperAdmin));
       document.getElementById("srReportBtn")?.classList.toggle("hidden", !isSuperAdmin);
+      document.getElementById("sieOpenBtn")?.classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("superAdminControls").classList.toggle("hidden", !isSuperAdmin);
       document.getElementById("passwordRequestsPanel")?.classList.toggle("hidden", !(isSuperAdmin && authState.active));
       passwordRequests = [];
@@ -11201,86 +11430,10 @@ notify pgrst, 'reload schema';`;
         `;
       }
 
-      const sList = document.getElementById("superAdminStudentList");
-      if (sList) {
-        const filtered = state.students.filter(s => state.activeTrackFilter === "ALL" || inferStudentTrack(s) === state.activeTrackFilter);
-        sList.innerHTML = `
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Kademe/Alan</th><th>No</th><th>Ad Soyad</th><th>Şube</th><th>Mentör</th><th>${authState.active ? "Hesap" : "Şifre"}</th><th>İşlem</th></tr></thead>
-              <tbody>
-                ${filtered.map(s => {
-                  const trk = inferStudentTrack(s);
-                  const fld = trk === "YKS" ? ` (${inferStudentFieldType(s)})` : "";
-                  const canEdit = canTeacherEditStudent(s);
-                  return `
-                    <tr>
-                      <td><span class="pill ${trk === "YKS" ? "pill-purple" : "pill-blue"}">${escapeHtml(trk)}${escapeHtml(fld)}</span></td>
-                      <td>${escapeHtml(s.studentNo || "-")}</td>
-                      <td><strong>${escapeHtml(s.name)}</strong></td>
-                      <td>${escapeHtml(s.branch)}</td>
-                      <td>${escapeHtml(s.mentorUsername || "-")}</td>
-                      <td>${authState.active ? (s.hasAuth ? '<span class="pill pill-green">🔒 Hesap aktif</span>' : '<span class="pill pill-amber">Hesap yok</span>') : `<code>${escapeHtml(s.password || "123")}</code>`}</td>
-                      <td style="white-space:nowrap;">
-                        ${canEdit ? `<button type="button" class="link-btn" onclick="resetStudentPassword('${escapeHtml(s.id)}')">${authState.active && !s.hasAuth ? "Hesap Aç" : "Şifre Sıfırla"}</button>` : ""}
-                        ${currentUser?.superAdmin ? `<button type="button" class="link-btn" onclick="openStudentWeeklyReport('${escapeHtml(s.id)}')">📄 Rapor</button> <button type="button" class="link-btn" onclick="openStudentInfoEditor('${escapeHtml(s.id)}')">Düzenle</button> <button type="button" class="danger" style="padding:5px 9px; min-height:30px;" onclick="deleteStudentAccount('${escapeHtml(s.id)}')">Sil</button>` : ""}
-                      </td>
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
+      renderAdminStudentList();
     }
 
-    function openStudentInfoEditor(id) {
-      if (!currentUser?.superAdmin) return alert("Öğrenci bilgilerini yalnızca Süper Admin güncelleyebilir.");
-      const s = state.students.find(x => x.id === id);
-      if (!s) return;
-      document.getElementById("studentInfoEditor")?.remove();
-      const box = document.createElement("div");
-      box.id = "studentInfoEditor";
-      box.className = "modal-backdrop";
-      box.setAttribute("role", "dialog");
-      const trk = inferStudentTrack(s);
-      box.innerHTML = `<div class="modal-card" style="max-width:560px;">
-        <h3 style="margin-top:0;">✏️ Öğrenci Bilgisi — ${escapeHtml(s.name)}</h3>
-        <div class="grid">
-          <div><label for="sieName">Ad Soyad</label><input id="sieName" value="${escapeHtml(s.name)}" /></div>
-          <div><label for="sieNo">Öğrenci No</label><input id="sieNo" value="${escapeHtml(s.studentNo || "")}" /></div>
-          <div><label for="sieBranch">Şube</label><select id="sieBranch">${Array.from(new Set([...state.branches, s.branch].filter(Boolean))).map(b => `<option ${b === s.branch ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}</select></div>
-          <div><label for="sieTrack">Kademe</label><select id="sieTrack"><option ${trk === "LGS" ? "selected" : ""}>LGS</option><option ${trk === "YKS" ? "selected" : ""}>YKS</option></select></div>
-          <div><label for="sieField">YKS Alanı</label><select id="sieField">${["SAY", "EA", "SOZ"].map(f => `<option ${inferStudentFieldType(s) === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
-          <div><label for="sieMentor">Mentör</label><select id="sieMentor">${state.teachers.map(t => `<option value="${escapeHtml(t.username)}" ${t.username === s.mentorUsername ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}</select></div>
-        </div>
-        <small style="color:var(--muted); display:block; margin-top:8px;">Kullanıcı adı ve şifre değişmez. Öğrenci numarası değişirse öğrenci ve veli yeni numarayla giriş yapar.</small>
-        <div class="row-actions"><button type="button" class="primary" onclick="saveStudentInfo('${escapeHtml(s.id)}')">Kaydet</button><button type="button" onclick="document.getElementById('studentInfoEditor')?.remove()">Vazgeç</button></div>
-      </div>`;
-      box.addEventListener("click", e => { if (e.target === box) box.remove(); });
-      document.body.appendChild(box);
-    }
 
-    async function saveStudentInfo(id) {
-      if (!currentUser?.superAdmin) return;
-      const s = state.students.find(x => x.id === id);
-      if (!s) return;
-      const v = k => (document.getElementById(k)?.value || "").trim();
-      const name = v("sieName"), no = v("sieNo");
-      if (!name) return alert("Ad soyad boş olamaz.");
-      if (no && state.students.some(x => x.id !== id && String(x.studentNo) === no)) return alert("Bu öğrenci numarası başka bir öğrencide kayıtlı.");
-      const patch = { full_name: name, student_no: no, branch: v("sieBranch"), track: v("sieTrack") || "LGS", field_type: v("sieTrack") === "YKS" ? v("sieField") : "LGS", mentor_username: v("sieMentor") };
-      if (usingCloudData()) {
-        const { error } = await supaClient.from("profiles").update(patch).eq("username", s.username);
-        if (error) return alert("Kaydedilemedi: " + error.message);
-      }
-      Object.assign(s, { name, studentNo: no, branch: patch.branch, track: patch.track, fieldType: patch.field_type, mentorUsername: patch.mentor_username });
-      saveState();
-      document.getElementById("studentInfoEditor")?.remove();
-      renderDashboard();
-      showNotice(`${name} bilgileri güncellendi.`);
-    }
 
     async function addBranch() {
       const name = document.getElementById("newBranchName").value.trim();
